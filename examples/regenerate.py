@@ -53,7 +53,9 @@ def main():
     parser.add_argument("--source", action="append", required=True, metavar="SLUG=CHECKOUT")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--cards", action="store_true")
-    parser.add_argument("--browser", type=Path)
+    renderer = parser.add_mutually_exclusive_group()
+    renderer.add_argument("--browser", type=Path)
+    renderer.add_argument("--slicer", type=Path, help="optional installed Slicer QtWebEngine renderer")
     args = parser.parse_args()
     entries = json.loads((ROOT / "examples" / "sources.json").read_text("utf-8"))
     by_slug = {e["slug"]: e for e in entries}
@@ -108,6 +110,8 @@ def main():
                            str(dest / "index.html"), "--card", str(dest / "card.png")]
                 if args.browser:
                     capture += ["--browser", str(args.browser)]
+                elif args.slicer:
+                    capture += ["--slicer", str(args.slicer)]
                 subprocess.run(capture, check=True)
                 if (dest / "card.png").read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
                     raise ValueError("Capture did not produce a valid PNG.")
