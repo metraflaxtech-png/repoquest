@@ -6,7 +6,20 @@
 
 <p align="center"><a href="#demo">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#mapping">What it makes</a> · <a href="#prompts">Prompts</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-Find a file on the map, step inside and see which files depend on it. Roads follow resolved imports. Bosses mark large or heavily referenced files. The map and the game fit in one HTML file.
+<table align="center">
+<tr>
+<td align="center"><img src="media/repoquest.webp" width="400" alt="Walk through RepoQuest as a pixel-art world"><br><strong>RepoQuest</strong></td>
+<td align="center"><img src="media/branchweft.webp" width="400" alt="Walk through Branchweft as a pixel-art world"><br><strong>Branchweft</strong></td>
+</tr>
+<tr>
+<td align="center"><img src="media/lsd.webp" width="400" alt="Walk through LSD as a pixel-art world"><br><strong>LSD</strong></td>
+<td align="center"><img src="media/color.webp" width="400" alt="Walk through Color as a pixel-art world"><br><strong>Color</strong></td>
+</tr>
+</table>
+
+<p align="center"><a href="media/demo.gif">Watch the 12-second tour</a></p>
+
+Find a file on the map, visit its keeper and open the dependency ledger to see which files import it. Challenge the stone warden at the file with the most lines. The game and its index fit in one HTML file.
 
 <a id="quickstart"></a>
 
@@ -17,7 +30,7 @@ From the root of a RepoQuest checkout, try the tool on itself. You need Python 3
 python3 cli/repoquest . -o ../repoquest.html
 ```
 
-Open `../repoquest.html` in a browser. You can disconnect first. Find `scan.py` with search, travel to it and inspect its file facts. A bridge means the scanner resolved an import, not that it traced a running program.
+Open `../repoquest.html` in a browser. You can disconnect first. Search for `scan.py`, travel to it and open its dependency ledger. The highlighted trails show resolved imports, not runtime calls. Bridges between districts let you walk across the map.
 
 Click the map to focus it. Walk with the arrow keys or WASD; press **E** to inspect and **/** to search. On a phone, use the direction pad and **Inspect**. Open **Quests** to see actual file targets. Each completed objective earns 25 XP.
 
@@ -25,6 +38,14 @@ To explore a neighboring checkout instead, point the command at its directory. T
 ```sh
 python3 cli/repoquest ../my-project --theme night --no-history -o ../night.html
 ```
+
+On macOS or Linux, add the CLI to this shell from the RepoQuest checkout. Then build a world in a neighboring project:
+```sh
+export PATH="$PWD/cli:$PATH"
+(cd ../my-project && repoquest .)
+```
+
+On Windows with the Python launcher, run `py -3 cli/repoquest . -o ../repoquest.html` from the RepoQuest checkout. Choose a new output filename when rebuilding a changed world.
 
 **Install the skill in a project.** Replace `../my-project` with an existing project directory. Preview first; the second command copies the skill. Pick a client from the table below.
 ```sh
@@ -51,22 +72,22 @@ python3 web/stage.py --output ../repoquest-site
 python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 ```
 
-Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub repository URL. Only a fresh GitHub scan uses the network. Download or copy a standalone world to play it offline.
+Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub repository URL. When the world opens, choose **Download offline HTML** to keep it. A fresh scan needs a connection to GitHub; the downloaded file does not.
 
 <a id="mapping"></a>
 
 ## What it makes
 
-| In the repository | In the world |
-| --- | --- |
-| Top-level folder | A region; files at the root share a region of their own. |
-| File | An inspectable landmark with its path, language, line count and known connections. |
-| Resolved local import | A route between files. Inspect either end to read the paths. |
-| Large or frequently imported file | A boss. Open its file facts to see why it stands out. |
-| Circular imports | A portal marking a cycle in the scanned graph. |
-| TODO or FIXME markers | A chest tied to that file's marker count. |
-| Deleted file in local Git history | A gravestone with the deleted path and a commit subject. |
-| Contributor in local Git history | A statue representing recent commits, not a total contribution score. |
+| In the repository | In the world | Field guide |
+| --- | --- | --- |
+| Top-level folder | A region; files at the root share a region of their own. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
+| File | An inspectable landmark with its path, language, line count and known connections. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
+| Resolved local import | A route between files. Inspect either end to read the paths. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
+| Large or frequently imported file | A boss. Open its file facts to see why it stands out. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| Circular imports | A portal marking a cycle in the scanned graph. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
+| TODO or FIXME markers | A chest tied to that file's marker count. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
+| Deleted file in local Git history | A gravestone with the deleted path and a commit subject. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
+| Contributor in local Git history | A statue representing recent commits, not a total contribution score. | <img src="media/legend/statue.png" width="96" height="54" alt=""> |
 
 <a id="prompts"></a>
 
@@ -84,7 +105,17 @@ Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub reposito
 
 ## Gallery
 
-The browser demo's **World shelf** reads the [gallery manifest](web/gallery.json). Each entry records the exact commit, scanned file count and region count. Prebuilt worlds don't use GitHub's anonymous quota.
+The **World shelf** opens these pinned worlds with no GitHub scan. To play offline, download the linked HTML file and open it in a browser.
+
+| World file | Files | Regions |
+| --- | ---: | ---: |
+| [RepoQuest](web/worlds/repoquest/index.html) | 50 | 7 |
+| [Branchweft](web/worlds/branchweft/index.html) | 56 | 6 |
+| [Giget](web/worlds/giget/index.html) | 32 | 5 |
+| [LSD](web/worlds/lsd/index.html) | 73 | 6 |
+| [Color](web/worlds/color/index.html) | 79 | 4 |
+| [Pipenv](web/worlds/pipenv/index.html) | 967 | 10 |
+| [pytest-xdist](web/worlds/pytest-xdist/index.html) | 62 | 7 |
 
 ## How it works
 
@@ -115,7 +146,7 @@ These are installer destinations, not a certification of every client version. I
 - **Browser scan:** up to 40 files and 2 MiB from a public GitHub repository. No private-repo token or history. A shared network may exhaust GitHub's anonymous quota; use a local checkout or a prebuilt world instead.
 - **Connections:** lightweight static rules find common imports. Dynamic paths, aliases and runtime calls can be missed; a missing route does not prove two files are unrelated.
 - **Privacy:** a world can reveal names of files and symbols, dependency edges, contributor names and deleted-file commit subjects. Inspect it before sharing. `--no-history` removes the history, not the current file index. Filtering isn't a guarantee: paths and commit subjects can themselves contain sensitive text.
-- **Git boundaries:** in an ordinary checkout, subfolder scans respect the parent repository's ignore rules. Nested checkouts are skipped. Linked worktrees and inaccessible Git metadata produce an empty, partial map rather than scanning ignored files. Outside Git there is no history; in an ordinary checkout, history covers at most 100 commits.
+- **Git boundaries:** in an ordinary checkout, subfolder scans respect the parent repository's ignore rules. Nested checkouts are skipped. Linked worktrees and inaccessible Git metadata produce an empty, partial map rather than scanning ignored files. Outside Git there is no history; in an ordinary checkout, history covers at most 100 commits. Local scans include eligible untracked files. Project ignore rules apply, but your global Git ignore file does not. To map only committed files, scan a fresh, clean checkout and inspect the result before sharing.
 
 **Optional capture:** headless export normally uses Python Playwright and an installed Chromium. The [export script](skills/repoquest/scripts/export_media.py) can instead use an existing 3D Slicer Qt WebEngine with `--slicer`. Animation also needs FFmpeg. None of these are needed to play a world or save a card from the game. Pick new output filenames:
 ```sh

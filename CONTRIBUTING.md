@@ -14,7 +14,7 @@ From the repository root, with Python 3.9 or later and Node.js 22:
 python3 -m unittest discover -s tests -p "test_*.py"
 python3 tests/integration/run_node_tests.py
 python3 web/stage.py --output ../repoquest-site
-python3 tests/integration/verify_site.py ../repoquest-site
+python3 tests/integration/verify_site.py ../repoquest-site --min-worlds 6
 ```
 
 If Chrome is installed, run `python3 tests/integration/chromium_probe.py` for the

@@ -16,6 +16,10 @@ part of a world.
 Each entry in [the gallery manifest](web/gallery.json) identifies the upstream
 repository and exact revision used for the scan. The source projects retain
 their own licenses. An appearance in the gallery does not imply endorsement.
+The eight [field-guide crops](media/legend/sources.json) record the source
+revision, subject, crop rectangle and image hash. RepoQuest itself is also
+in the gallery, under its own MIT license.
+
 When adding a world, include its license and source revision with the entry's
 provenance; preserve any notices required by assets you redistribute. Do not
 take screenshots or artwork from another project to represent a generated world.

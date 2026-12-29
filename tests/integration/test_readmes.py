@@ -1,7 +1,14 @@
 """Catch a stale command, broken local link, or missing translation in review."""
 from html.parser import HTMLParser
+import hashlib
+import json
+import os
 from pathlib import Path
 import re
+import shutil
+import struct
+import subprocess
+import tempfile
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -26,6 +33,78 @@ class Anchors(HTMLParser):
 
 
 class Readmes(unittest.TestCase):
+    def test_readme_cli_entry_point(self):
+        # Run the documented platform's command, not a Python import of its main.
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "small project"
+            project.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=project, check=True, timeout=20)
+            (project / "trail.py").write_text("def walk(): pass\n", encoding="utf-8")
+            env = {**os.environ, "PATH": str(ROOT / "cli") + os.pathsep + os.environ["PATH"]}
+            if os.name == "nt":
+                launcher = shutil.which("py")
+                if launcher is None:
+                    self.skipTest("Windows Python launcher not installed")
+                cmd = [launcher, "-3", str(ROOT / "cli" / "repoquest"), "."]
+            else:
+                cmd = ["repoquest", "."]
+            subprocess.run(cmd, cwd=project, env=env, check=True,
+                           capture_output=True, text=True, timeout=60)
+            self.assertIn("trail.py", (project / "repoquest.html").read_text("utf-8"))
+
+    def test_legend_and_hero_use_real_linked_assets(self):
+        source = json.loads((ROOT / "media/legend/sources.json").read_text("utf-8"))
+        slugs = {"region", "file", "import", "boss", "cycle", "todo", "grave", "statue"}
+        self.assertEqual(set(source), slugs)
+        for slug, info in source.items():
+            png = (ROOT / "media/legend" / (slug + ".png")).read_bytes()
+            self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", png[16:24]), (128, 72))
+            self.assertEqual(hashlib.sha256(png).hexdigest(), info["image_sha256"])
+            self.assertRegex(info["commit"], r"^[a-f0-9]{40}$")
+        for slug in ("repoquest", "branchweft", "lsd", "color"):
+            webp = (ROOT / "media" / (slug + ".webp")).read_bytes()
+            self.assertEqual((webp[:4], webp[8:12]), (b"RIFF", b"WEBP"))
+            self.assertEqual(int.from_bytes(webp[4:8], "little") + 8, len(webp))
+            self.assertLess(len(webp), 3 * 1024 * 1024)
+            count = 0
+            offset = 12
+            while offset < len(webp):
+                size = int.from_bytes(webp[offset+4:offset+8], "little")
+                count += webp[offset:offset+4] == b"ANMF"
+                offset += 8 + size + size % 2
+            self.assertEqual(offset, len(webp))
+            self.assertGreater(count, 1, "expected an animated capture of " + slug)
+        for name in NAMES:
+            parser = Anchors()
+            parser.feed((ROOT / name).read_text("utf-8"))
+            for slug in slugs:
+                self.assertEqual(parser.links.count("media/legend/" + slug + ".png"), 1, name)
+            for slug in ("repoquest", "branchweft", "lsd", "color"):
+                self.assertEqual(parser.links.count("media/" + slug + ".webp"), 1, name)
+
+    def test_gallery_rows_match_staged_worlds(self):
+        entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
+        self.assertGreaterEqual(len(entries), 6)
+        for name in NAMES:
+            text = (ROOT / name).read_text("utf-8")
+            for row in entries:
+                title = re.escape(row["title"])
+                match = re.search(
+                    rf"^\| \[{title}\]\(([^)]+)\) \| {row['files']} \| {row['regions']} \|$",
+                    text, re.M
+                )
+                self.assertIsNotNone(match, (name, row["slug"]))
+                address = urlsplit(match.group(1))
+                suffix = "/worlds/" + row["slug"] + "/"
+                if address.scheme:
+                    self.assertEqual(address.scheme, "https", name)
+                    self.assertTrue(address.netloc, name)
+                    self.assertTrue(address.path.endswith((suffix, suffix + "index.html")), name)
+                else:
+                    self.assertEqual(address.path, "web" + suffix + "index.html", name)
+            self.assertIn('href="media/demo.gif"', text)
+
     def test_examples_and_links_in_all_languages(self):
         english = (ROOT / NAMES[0]).read_text("utf-8")
         blocks = re.findall(r"```(?:sh|text)\n(.*?)\n```", english, re.S)
