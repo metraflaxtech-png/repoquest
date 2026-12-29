@@ -21,6 +21,7 @@ form.addEventListener('submit',async event=>{
     try{controller=window.RepoQuest.mount({world,theme:theme.value,root:game,lore:null})}catch{closeWorld();throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
     readout.textContent=world.repo.commit.slice(0,8)+' · '+world.repo.scanned_files+' mapped / '+world.repo.total_files+' eligible files · '+world.regions.length+(world.regions.length===1?' region · ':' regions · ')+ (world.repo.truncated?'Partial map; browser limits applied.':'No history in browser scans.');
+    if(world.warnings.length)readout.textContent += ' '+world.warnings.join(' ');
     status.textContent='World ready. Use the arrow keys or touch controls to walk.';(controller.canvas||title).focus({preventScroll:true});session.scrollIntoView({block:'start'});
   }catch(err){status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.'}
   finally{job=null;launch.disabled=false;cancel.hidden=true}

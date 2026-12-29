@@ -1,0 +1,59 @@
+name: Pages
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build static demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Stage the demo, runtime and gallery
+        run: python web/stage.py --output "$RUNNER_TEMP/site"
+      - name: Verify staged worlds and cards
+        run: python tests/integration/verify_site.py "$RUNNER_TEMP/site"
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          node-version: '22'
+      - name: Recheck release candidate before Pages deployment
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          python -m unittest discover -v -s tests -p "test_*.py"
+          python tests/integration/run_node_tests.py
+          python tests/integration/chromium_probe.py
+      - name: Check the launch gallery
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: python tests/integration/verify_site.py "$RUNNER_TEMP/site" --min-worlds 6
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy reviewed gallery
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

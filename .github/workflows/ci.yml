@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: '3.9'}
+          - {os: ubuntu-latest, python: '3.13'}
+          - {os: windows-latest, python: '3.13'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Python tests and offline CLI integration
+        run: python -m unittest discover -v -s tests -p "test_*.py"
+      - name: JavaScript and scanner parity tests
+        run: python tests/integration/run_node_tests.py
+      - name: Play a generated world offline in Chrome
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: python tests/integration/chromium_probe.py
