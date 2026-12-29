@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Build a deterministic, source-free map of a local checkout. No dependencies."""
+import argparse
+import json
+import os
+import posixpath
+import re
+import stat
+import subprocess
+import sys
+import threading
+from collections import Counter, defaultdict
+from pathlib import Path
+
+MAX_FILES, PER_FILE, MAX_BYTES = 1000, 128 * 1024, 12 * 1024 * 1024
+# Only these file types are opened. A name not ending in a known suffix is not
+# guessed to be source just because its first few bytes happen to be printable.
+LANG = {}
+for _lang, _exts in {
+    'Python':'py pyi', 'JavaScript':'js jsx mjs cjs', 'TypeScript':'ts tsx mts cts',
+    'Go':'go', 'Rust':'rs', 'Java':'java', 'Ruby':'rb', 'PHP':'php', 'C':'c h',
+    'C++':'cpp cc cxx hpp hh hxx', 'C#':'cs', 'Shell':'sh bash zsh', 'Kotlin':'kt kts',
+    'Swift':'swift', 'Scala':'scala', 'Dart':'dart', 'Lua':'lua', 'Elixir':'ex exs',
+    'Haskell':'hs', 'Julia':'jl', 'R':'r', 'Zig':'zig', 'HTML':'html htm',
+    'CSS':'css scss less', 'Vue':'vue', 'Svelte':'svelte', 'Markdown':'md markdown',
+    'Text':'txt rst adoc', 'YAML':'yml yaml', 'JSON':'json', 'TOML':'toml',
+    'XML':'xml', 'SQL':'sql', 'Config':'ini cfg conf properties',
+}.items():
+    LANG.update({e: _lang for e in _exts.split()})
+NAMES = {'makefile':'Make','dockerfile':'Docker','license':'Text','copying':'Text',
+         'readme':'Text','changelog':'Text','go.mod':'Config','gemfile':'Ruby',
+         'rakefile':'Ruby','cmakelists.txt':'CMake','justfile':'Make'}
+SKIP_DIR = set('node_modules vendor vendors target build dist out coverage __pycache__ env venv bower_components site-packages third_party generated'.split())
+SKIP_FILES = set('package-lock.json npm-shrinkwrap.json composer.lock cargo.lock yarn.lock pnpm-lock.yaml go.sum poetry.lock uv.lock world.json lore.json repoquest.html'.split())
+SECRET = re.compile(r'(?:^|[._-])(?:credentials?|secrets?|passwords?|private[-_]?keys?|service[-_]?account|id_rsa|id_ed25519)(?:[._-]|$)', re.I)
+ID = r'[A-Za-z_][A-Za-z_0-9]*'
+JS_EXT = ['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.json']
+SYMS = {
+    'Python':[(r'^\s*(?:async\s+)?def\s+('+ID+r')\b','function'),(r'^\s*class\s+('+ID+r')\b','class')],
+    'JavaScript':[(r'\b(?:function\s*\*?\s*|class\s+)('+ID+r')\b',None)],
+    'TypeScript':[(r'\b(function|class|interface|enum)\s+('+ID+r')\b','capture')],
+    'Go':[(r'^\s*func\s+(?:\([^)]*\)\s*)?('+ID+r')\b','function'),(r'^\s*type\s+('+ID+r')\b','type')],
+    'Rust':[(r'\b(fn|struct|enum|trait|mod)\s+('+ID+r')\b','capture')],
+    'Ruby':[(r'^\s*(def|class|module)\s+(?:self\.)?('+ID+r')\b','capture')],
+}
+for _lang in ('Java','C#','C++','PHP'):
+    SYMS[_lang] = [(r'\b(class|interface|enum|struct|trait|function)\s+('+ID+r')\b','capture')]
+SYMS['C']=[(r'^\s*(?:(?:static|inline|extern|const)\s+)*(?:void|int|char|long|short|double|float|unsigned|size_t|bool)\s+\**('+ID+r')\s*\(','function')]
+KINDS = {'def':'function','fn':'function','mod':'module'}
+
+
+def lang_for(path):
+    """Return the language for an eligible normalised repository-relative path."""
+    if not isinstance(path, str) or not path or len(path)>1024 or re.search(r'[\x00-\x1f\x7f\\:\ud800-\udfff]',path):
+        return None
+    parts = path.split('/')
+    if any(not p or p in ('.','..') or len(p)>255 or (p.startswith('.') and p != '.github') for p in parts):
+        return None
+    if any(p.lower() in SKIP_DIR or SECRET.search(p) for p in parts):
+        return None
+    base = parts[-1].lower()
+    if base in SKIP_FILES or re.search(r'\.(?:min|bundle)\.(?:js|css)$',base):
+        return None
+    return NAMES.get(base) or LANG.get(base.rsplit('.',1)[1] if '.' in base else '')
+
+
+def lex(text, lang):
+    """Mask comments for imports and quoted text for declarations. Never evaluate source."""
+    hash_line = lang in ('Python','Ruby','PHP','Shell','YAML','TOML','Make','Docker','Config','R','Julia','Elixir')
+    slash = lang in ('JavaScript','TypeScript','Go','Rust','Java','PHP','C','C++','C#','Kotlin','Swift','Scala','Dart','Zig','JSON','Vue','Svelte')
+    block_slash = slash or lang == 'CSS'
+    dash = lang in ('SQL','Lua','Haskell')
+    html = lang in ('HTML','XML','Markdown','Vue','Svelte')
+    quotes = "'\"" + ('`' if lang in ('JavaScript','TypeScript','Go','Ruby','Shell') else '')
+    comments, clean, mask = [], [], []
+    # Line-based to avoid treating text inside a multiline literal as syntax.
+    state = end = ''
+    for line in text.split('\n'):
+        i = 0
+        out, bare = [], []
+        while i<len(line):
+            c = line[i]
+            if state == 'comment':
+                j = line.find(end,i)
+                j = len(line) if j<0 else j+len(end)
+                comments.append(line[i:j]); out.append(' '*(j-i)); bare.append(' '*(j-i))
+                if line[i:j].endswith(end): state = ''
+                i = j
+            elif state == 'quote':
+                j = i
+                while j<len(line):
+                    if line.startswith(end,j):
+                        j += len(end); state=''; break
+                    j += 2 if line[j]=='\\' else 1
+                # Collapse continuations so a quoted pseudo-import stays inert.
+                out.append(' '*(j-i)); bare.append(' '*(j-i)); i = j
+            elif (hash_line and c=='#') or (slash and line.startswith('//',i)) or (dash and line.startswith('--',i)):
+                comments.append(line[i:]); break
+            elif (block_slash and line.startswith('/*',i)) or (html and line.startswith('<!--',i)):
+                end = '-->' if line.startswith('<!--',i) else '*/'
+                state='comment'; i+=4 if end=='-->' else 2
+                out.append(' '*len(end if end=='*/' else '<!--')); bare.append(' '*len(end if end=='*/' else '<!--'))
+            elif c in quotes:
+                end = c*3 if lang=='Python' and line.startswith(c*3,i) else c
+                j = i+len(end)
+                while j<len(line) and not line.startswith(end,j):
+                    j += 2 if line[j]=='\\' else 1
+                if j<len(line):
+                    j+=len(end); out.append(line[i:j] if len(end)==1 else ' '*(j-i))
+                else:
+                    j=len(line); out.append(' '*(j-i))
+                    if len(end)==3 or c=='`' or lang in ('Ruby','JavaScript','TypeScript','Go') and line.endswith('\\'):
+                        state='quote'
+                bare.append(' '*(j-i)); i=j
+            else:
+                j=i+1
+                while j<len(line) and line[j] not in "'\"`/#-<":
+                    j+=1
+                out.append(line[i:j]); bare.append(line[i:j]); i=j
+        cleaned=''.join(out)
+        if cleaned.strip(): clean.append(cleaned); mask.append(''.join(bare))
+    todos = sum(len(re.findall(r'\b(?:TODO|FIXME)\b', c, re.ASCII)) for c in comments)
+    return clean, mask, todos
+
+
+def symbols(lines, lang):
+    result, seen = [], set()
+    for line in lines:
+        for pat, kind in SYMS.get(lang,[]):
+            m = re.search(pat,line,re.ASCII)
+            if not m: continue
+            if kind == 'capture': k,n=m.groups(); k=KINDS.get(k,k)
+            elif kind is None: n=m[1]; k='class' if m[0].startswith('class') else 'function'
+            else: n,k=m[1],kind
+            if (k,n) not in seen:
+                seen.add((k,n)); result.append({'name':n,'kind':k})
+                if len(result)==32: return result
+    return result
+
+
+def join(*parts):
+    return posixpath.normpath(posixpath.join(*parts))
+
+
+def dependency_graph(rows, lines, masks):
+    paths = {r['path'] for r in rows}
+    langs = {r['path']: r['language'] for r in rows}
+    declarations = {r['path']:r['symbols'] for r in rows}
+    dirs = defaultdict(list)
+    packages, modules = defaultdict(list), {}
+    for p in sorted(paths):
+        d=posixpath.dirname(p); dirs[d].append(p)
+        lang=langs[p]
+        if p.rpartition('/')[2]=='go.mod':
+            for ln in lines[p]:
+                m=re.match(r'^\s*module\s+["\']?([^\s"\']+)', ln)
+                if m: modules[d]=m[1]; break
+        if lang in ('Java','C#','PHP'):
+            marker='package' if lang=='Java' else 'namespace'
+            sep='\\' if lang=='PHP' else '.'
+            ns=''
+            for ln in masks[p]:
+                m=re.search(r'\b'+marker+r'\s+([\w.\\]+)', ln,re.ASCII)
+                if m: ns=m[1].strip(sep); break
+            for s in declarations[p]:
+                if s['kind'] in ('class','interface','enum','struct','trait'):
+                    packages[(lang,ns)].append(p)
+                    packages[(lang,ns+sep+s['name'] if ns else s['name'])].append(p)
+    graph={}; limited=False; edge_budget=2_000_000
+    widths={p:len(p.encode('utf-8')) for p in paths}
+    # rows are already in path order. Integer sort keys avoid repeatedly
+    # comparing long shared directory prefixes in dense namespace imports.
+    rank={r['path']:i for i,r in enumerate(rows)}
+    min_width=min(widths.values(),default=0)
+    for row in rows:
+        p,lang=row['path'],row['language']
+        d=posixpath.dirname(p)
+        hits=set()
+        def choose(candidates):
+            for candidate in candidates:
+                if candidate in paths:
+                    hits.add(candidate); return True
+            return False
+        def py(base, module):
+            stem=join(base,module.replace('.','/')) if module else (base or '.')
+            return choose([stem+'.py',stem+'.pyi',join(stem,'__init__.py'),join(stem,'__init__.pyi')])
+        go_block=False
+        for ln,bare in zip(lines[p],masks[p]):
+            def code_matches(pattern):
+                return (m for m in re.finditer(pattern,ln,re.ASCII) if bare[m.start():m.start()+1].strip())
+            if lang=='Python':
+                m=re.match(r'^\s*from\s+([.\w]+)\s+import\s+(.+)',ln,re.ASCII)
+                if m:
+                    mod,names=m.groups(); level=len(mod)-len(mod.lstrip('.'))
+                    base=join(d,*(['..']*max(0,level-1))) if level else ''
+                    mod=mod[level:]
+                    for part in names.strip('() ').split(','):
+                        v=re.match(ID,part.strip())
+                        sub=(mod+'.' if mod else '')+(v[0] if v else '')
+                        if not v or not py(base,sub) and not (not level and py('src',sub)):
+                            if not py(base,mod) and not level: py('src',mod)
+                else:
+                    m=re.match(r'^\s*import\s+(.+)',ln)
+                    if m:
+                        for part in m[1].split(','):
+                            v=re.match(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*',part.strip(),re.ASCII)
+                            if v and not py('',v[0]): py('src',v[0])
+            elif lang in ('JavaScript','TypeScript'):
+                for m in code_matches(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}/[^"'\r\n]*)["']'''):
+                    base=join(d,m[1]); cs=[base]+[base+e for e in JS_EXT]+[join(base,'index'+e) for e in JS_EXT]
+                    if base.endswith('.js'): cs += [base[:-3]+e for e in ('.ts','.tsx')]
+                    choose(cs)
+            elif lang=='Go':
+                if re.match(r'^\s*import\s*\(',ln): go_block=True
+                is_import=go_block or re.match(r'^\s*import\s',ln)
+                if is_import:
+                    for ref in re.findall(r'["`]([^"`]+)["`]',ln):
+                        for md,mod in modules.items():
+                            if ref==mod or ref.startswith(mod+'/'):
+                                dest=join(md,ref[len(mod):].lstrip('/'))
+                                for destp in dirs['' if dest=='.' else dest]:
+                                    if destp.endswith('.go') and not destp.endswith('_test.go') and destp!=p: hits.add(destp)
+                if go_block and ')' in ln: go_block=False
+            elif lang=='Rust':
+                m=re.search(r'\bmod\s+('+ID+r')\s*;',bare)
+                if m:
+                    stem=posixpath.basename(p)[:-3]; parent=d if stem in ('main','lib','mod') else join(d,stem)
+                    base=join(parent,m[1]); choose([base+'.rs',join(base,'mod.rs')])
+                m=re.search(r'\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)',bare,re.ASCII)
+                if m:
+                    if m[1]=='crate':
+                        a=p.split('/')[:-1]; base='/'.join(a[:len(a)-a[::-1].index('src')]) if 'src' in a else ''
+                    else:
+                        stem=posixpath.basename(p)[:-3]; base=d if stem in ('main','lib','mod') else join(d,stem)
+                        if m[1]=='super': base=posixpath.dirname(base)
+                    pieces=m[2].split('::')
+                    while pieces:
+                        t=join(base,*pieces)
+                        if choose([t+'.rs',join(t,'mod.rs')]): break
+                        pieces.pop()
+            elif lang in ('Java','C#','PHP'):
+                pat={'Java':r'\bimport\s+(?:static\s+)?([\w.*]+)\s*;', 'C#':r'\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;', 'PHP':r'\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;'}[lang]
+                for m in code_matches(pat):
+                    name=m[1].rstrip('.*').strip('\\')
+                    found=packages.get((lang,name),())
+                    if not found and lang=='Java' and 'static ' in m[0]: found=packages.get((lang,name.rpartition('.')[0]),())
+                    hits.update(x for x in found if x!=p)
+                if lang=='PHP':
+                    for m in code_matches(r'''\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']'''):
+                        ref=m[2].lstrip('/') if m[1] else m[2]; choose([join(d,ref),ref])
+            elif lang=='Ruby':
+                for m in code_matches(r'''\brequire(_relative)?\s*\(?\s*["']([^"']+)["']'''):
+                    roots=[d] if m[1] else ['lib','']
+                    choose([x for root in roots for x in (join(root,m[2]),join(root,m[2])+'.rb')])
+            elif lang in ('C','C++'):
+                m=re.match(r'^\s*#\s*include\s*"([^"]+)"',ln)
+                if m: choose([join(d,m[1]),m[1],join('include',m[1])])
+        edges=[]
+        if widths[p]+min_width+32<=edge_budget:
+            for q in sorted(hits,key=rank.__getitem__):
+                if len(edges)>=64: break
+                weight=widths[p]+widths[q]+32
+                if weight<=edge_budget:
+                    edges.append(q); edge_budget-=weight
+        if len(edges)<len(hits): limited=True
+        graph[p]=edges
+    return graph,limited
+
+
+def components(graph, reverse):
+    """Iterative Kosaraju traversal, including graphs deeper than Python's stack."""
+    seen, order = set(), []
+    for p in graph:
+        if p in seen: continue
+        seen.add(p); stack=[(p,iter(graph[p]))]
+        while stack:
+            v, neighbours=stack[-1]
+            w=next(neighbours,None)
+            if w is None: order.append(v); stack.pop()
+            elif w not in seen: seen.add(w); stack.append((w,iter(graph[w])))
+    seen.clear(); cycles=[]
+    for p in reversed(order):
+        if p in seen: continue
+        members=[]; todo=[p]; seen.add(p)
+        while todo:
+            v=todo.pop(); members.append(v)
+            for w in reverse[v]:
+                if w not in seen: todo.append(w); seen.add(w)
+        if len(members)>1 or p in graph[p]: cycles.append(sorted(members))
+    return sorted(cycles)
+
+
+def safe_name(name):
+    name=str(name).strip()
+    if not name or len(name)>200 or re.search(r'[\x00-\x1f\x7f/@\\:\ud800-\udfff]',name): return 'repository'
+    return name
+
+
+def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
+    for n,hard in ((max_files,MAX_FILES),(per_file,PER_FILE),(max_bytes,MAX_BYTES)):
+        if not isinstance(n,int) or not 0 <= n <= hard: raise ValueError('scan limit exceeds supported bounds')
+    if commit is not None and not re.fullmatch('[0-9a-fA-F]{7,64}',commit): raise ValueError('invalid commit ID')
+    entries.sort(key=lambda x:x[0])
+    rows,lines,masks=[],{},{}
+    used=0; skipped=False; inaccessible=False
+    for p,size,lang in entries:
+        if len(rows)>=max_files or size>per_file or size>max_bytes-used:
+            skipped=True; continue
+        raw=read(p,size)
+        if raw is None: inaccessible=True; continue
+        if len(raw)!=size: inaccessible=True; continue
+        if b'\x00' in raw: continue
+        try: source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
+        except UnicodeDecodeError: continue
+        used+=size
+        cleaned,bare,todos=lex(source,lang); lines[p]=cleaned; masks[p]=bare
+        rows.append({'path':p,'language':lang,'bytes':size,
+                     'lines':source.count('\n')+int(bool(source) and not source.endswith('\n')),
+                     'imports':[], 'imported_by':[], 'todos':todos,'symbols':symbols(bare,lang)})
+    graph,edge_limit=dependency_graph(rows,lines,masks); incoming={p:[] for p in graph}; groups=defaultdict(list)
+    for p,edges in graph.items():
+        for q in edges: incoming[q].append(p)
+    for row in rows:
+        p=row['path']; row['imports']=graph[p]; row['imported_by']=incoming[p]
+        groups[p.split('/',1)[0] if '/' in p else '.'].append(p)
+    warnings=[]
+    if skipped: warnings.append('Scan limits omitted eligible files.')
+    if inaccessible: warnings.append('Some eligible files changed or could not be read.')
+    if edge_limit: warnings.append('Dependency link limits omitted edges; cycles may be incomplete.')
+    return {'schema_version':1,'repo':{'name':safe_name(name),'commit':commit,'total_files':len(entries),
+            'scanned_files':len(rows),'truncated':skipped or inaccessible},'files':rows,
+            'regions':[{'name':n,'paths':groups[n]} for n in sorted(groups)],
+            'cycles':components(graph,incoming),'history':None,'warnings':warnings}
+
+
+def scan_files(records, name='repository', commit=None, max_files=MAX_FILES, per_file=PER_FILE, max_bytes=MAX_BYTES):
+    """Scan a mapping of normalised relative paths to bytes; never perform I/O."""
+    entries=[(p,len(b),lang) for p,b in records.items() if (lang:=lang_for(p))]
+    return _assemble(entries,lambda p,n:records[p],name,commit,max_files,per_file,max_bytes)
+
+
+def _entries(root, exclude, allow=None):
+    entries=[]; inaccessible=False
+    # When Git supplied an allowlist, do not enumerate ignored directories.
+    prefixes=None
+    if allow is not None:
+        prefixes=set()
+        for path in allow:
+            d=posixpath.dirname(path)
+            while d and d not in prefixes:
+                prefixes.add(d); d=posixpath.dirname(d)
+    def directory(p):
+        return p not in exclude and (prefixes is None or p in prefixes) and bool(lang_for(p+'/file.txt'))
+    def entry(p,info):
+        if p not in exclude and (allow is None or p in allow) and stat.S_ISREG(info.st_mode):
+            lang=lang_for(p)
+            if lang: entries.append((p,info.st_size,lang))
+    def error(exc):
+        nonlocal inaccessible
+        inaccessible=True
+    if hasattr(os,'fwalk'):
+        # fwalk pins each directory descriptor and rejects symlink swaps.
+        for folder,dirs,files,fd in os.fwalk(root,topdown=True,onerror=error,follow_symlinks=False):
+            rel=Path(folder).relative_to(root).as_posix()
+            pre='' if rel=='.' else rel+'/'
+            dirs[:]=[d for d in dirs if directory(pre+d)]
+            for f in files:
+                p=pre+f
+                if p in exclude or not lang_for(p) or (allow is not None and p not in allow): continue
+                try: entry(p,os.stat(f,dir_fd=fd,follow_symlinks=False))
+                except OSError as exc: error(exc)
+    else:
+        for folder,dirs,files in os.walk(root,topdown=True,onerror=error,followlinks=False):
+            rel=Path(folder).relative_to(root).as_posix()
+            pre='' if rel=='.' else rel+'/'
+            dirs[:]=[d for d in dirs if directory(pre+d) and not (Path(folder)/d).is_symlink()]
+            for f in files:
+                p=pre+f
+                if p in exclude or not lang_for(p) or (allow is not None and p not in allow): continue
+                try: entry(p,(Path(folder)/f).lstat())
+                except OSError as exc: error(exc)
+    return entries,inaccessible
+
+
+def _read_bounded(root, path, size):
+    # openat + O_NOFOLLOW pins each directory and the final file where available.
+    fd=None; directory=None
+    try:
+        if os.open in os.supports_dir_fd and hasattr(os,'O_NOFOLLOW') and hasattr(os,'O_DIRECTORY'):
+            flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
+            directory=os.open(root,flags)
+            parts=path.split('/')
+            for part in parts[:-1]:
+                child=os.open(part,flags,dir_fd=directory); os.close(directory); directory=child
+            fd=os.open(parts[-1],os.O_RDONLY|os.O_NOFOLLOW|getattr(os,'O_NONBLOCK',0),dir_fd=directory)
+        else:
+            full=root.joinpath(*path.split('/'))
+            if full.resolve(strict=True)!=full: return None
+            fd=os.open(full,os.O_RDONLY|getattr(os,'O_BINARY',0)|getattr(os,'O_NONBLOCK',0))
+        info=os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size!=size: return None
+        with os.fdopen(fd,'rb') as stream:
+            fd=None
+            return stream.read(size+1)
+    except (OSError,RuntimeError): return None
+    finally:
+        if fd is not None: os.close(fd)
+        if directory is not None: os.close(directory)
+
+
+def _git(root,args,cap):
+    """Bound subprocess output, elapsed time and available Git transports."""
+    env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
+    env.update({'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':os.devnull,'GIT_TERMINAL_PROMPT':'0',
+                'GIT_ALLOW_PROTOCOL':'','GIT_NO_LAZY_FETCH':'1','GIT_OPTIONAL_LOCKS':'0','LC_ALL':'C'})
+    try:
+        proc=subprocess.Popen(['git','--no-pager','--no-replace-objects','-c','core.fsmonitor=false',
+                    '-c','core.hooksPath='+os.devnull,'-c','core.excludesFile='+os.devnull,'-c','log.showSignature=false',
+                    '--git-dir='+str(root/'.git'),'--work-tree='+str(root),*args],
+                    cwd=root,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    except OSError: return None
+    result=[]
+    def read():
+        with proc.stdout:
+            data=proc.stdout.read(cap+1)
+            if len(data)>cap: proc.kill()
+            else: result.append(data)
+    reader=threading.Thread(target=read,daemon=True); reader.start()
+    try: proc.wait(timeout=6)
+    except subprocess.TimeoutExpired: proc.kill(); proc.wait()
+    reader.join(timeout=1)
+    return result[0] if result and proc.returncode==0 else None
+
+
+def _history_field(raw, fallback):
+    # Subjects and author names are displayed, never source lines or addresses.
+    try: s=raw.decode('utf-8')
+    except UnicodeDecodeError: return fallback
+    if re.search(r'[\x00-\x1f\x7f@]|(?:^|\s)(?:/|[a-zA-Z]:[\\/]|~/)|(?:token|password|secret|api[_-]?key)\s*[:=]|(?:gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|-----BEGIN)',s,re.I):
+        return fallback
+    return s.strip()[:100] or fallback
+
+
+def git_history(root, allowed, present):
+    # No rename detection; a moved path is counted as removal + addition.
+    raw=_git(root,['log','-n','100','--no-ext-diff','--no-textconv','--no-notes','--no-renames',
+                   '--format=%x00COMMIT%x00%an%x00%s%x00','--name-status','-z','HEAD','--'],2*1024*1024)
+    if raw is None: return None
+    authors,changed,deleted=Counter(),Counter(),{}
+    parts=raw.split(b'\0'); i=0; subject='Commit'
+    while i<len(parts):
+        item=parts[i].lstrip(b'\n'); i+=1
+        if not item: continue
+        if item==b'COMMIT' and i+1<len(parts):
+            author=_history_field(parts[i],'Contributor'); subject=_history_field(parts[i+1],'Commit')
+            authors[author]+=1; i+=2; continue
+        if item not in (b'A',b'M',b'D',b'T',b'U',b'X',b'B') or i>=len(parts): continue
+        path=parts[i].decode('utf-8','replace'); i+=1
+        if not lang_for(path): continue
+        if item==b'D' and path not in present and not os.path.lexists(root/path): deleted.setdefault(path,subject)
+        elif path in allowed: changed[path]+=1
+    return {
+        'contributors':[{'name':k,'commits':v} for k,v in sorted(authors.items(),key=lambda x:(-x[1],x[0]))[:20]],
+        'deleted':[{'path':k,'subject':deleted[k]} for k in sorted(deleted)[:50]],
+        'changed':[{'path':k,'count':v} for k,v in sorted(changed.items(),key=lambda x:(-x[1],x[0]))[:50]],
+    }
+
+
+def scan_repo(path, name=None, history=True, commit=None, max_files=MAX_FILES, per_file=PER_FILE, max_bytes=MAX_BYTES, exclude=()):
+    root=Path(path).absolute()
+    if root.is_symlink() or not root.is_dir(): raise ValueError('scan path must be a real directory')
+    root=root.resolve()
+    dot=root/'.git'
+    regular_git=dot.is_dir() and not dot.is_symlink()
+    allow=None; list_failed=False
+    if regular_git:
+        names=_git(root,['ls-files','-z','--cached','--others','--exclude-standard','--'],16*1024*1024)
+        if names is None: list_failed=True; allow=set()
+        else:
+            allow={p for b in names.split(b'\0') if b for p in [os.fsdecode(b)] if lang_for(p)}
+    entries,missed=_entries(root,set(exclude),allow)
+    if regular_git and commit is None:
+        head=_git(root,['rev-parse','--verify','HEAD^{commit}'],128)
+        if head and re.fullmatch(rb'[0-9a-f]{40,64}\n?',head): commit=head.decode('ascii').strip()
+    world=_assemble(entries,lambda p,n:_read_bounded(root,p,n),root.name if name is None else name,commit,max_files,per_file,max_bytes)
+    if list_failed:
+        world['warnings'].append('Git file list unavailable; checkout files were not read.')
+        world['repo']['truncated']=True
+    if missed:
+        world['warnings'].append('Some directories could not be listed.'); world['repo']['truncated']=True
+    if regular_git and history and commit:
+        world['history']=git_history(root,{r['path'] for r in world['files']},{p for p,_,_ in entries})
+        if world['history'] is None: world['warnings'].append('Git history unavailable within the scan budget.')
+    return world
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('path',nargs='?',default='.')
+    p.add_argument('-o','--output',type=Path,help='write world JSON here (default: stdout)')
+    p.add_argument('--name',help='display name (default: directory name)')
+    p.add_argument('--commit',help='override the displayed commit with a hexadecimal identifier')
+    p.add_argument('--no-history',action='store_true',help='omit the local Git history summary')
+    p.add_argument('--max-files',type=int,default=MAX_FILES)
+    p.add_argument('--per-file',type=int,default=PER_FILE,metavar='BYTES')
+    p.add_argument('--max-bytes',type=int,default=MAX_BYTES)
+    p.add_argument('--exclude',action='append',default=[],metavar='RELATIVE_PATH')
+    a=p.parse_args(argv)
+    try:
+        if a.output:
+            try: a.exclude.append(a.output.resolve().relative_to(Path(a.path).resolve()).as_posix())
+            except ValueError: pass
+        world=scan_repo(a.path,name=a.name,history=not a.no_history,commit=a.commit,
+                        max_files=a.max_files,per_file=a.per_file,max_bytes=a.max_bytes,exclude=a.exclude)
+        data=json.dumps(world,ensure_ascii=True,indent=2)+'\n'
+        if a.output: a.output.write_bytes(data.encode('utf-8'))
+        else: sys.stdout.write(data)
+    except (OSError,ValueError) as exc: p.error(str(exc))
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

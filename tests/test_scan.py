@@ -1,0 +1,237 @@
+"""Offline scanner behaviour: resolved paths, limits, determinism, and history."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/repoquest/scripts/scan.py'
+SPEC = importlib.util.spec_from_file_location('repoquest_scanner', SCRIPT)
+scan = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(scan)
+
+
+def mapped(sources, **options):
+    return scan.scan_files({p:s.encode() if isinstance(s,str) else s for p,s in sources.items()}, **options)
+
+
+def indexed(world):
+    return {f['path']:f for f in world['files']}
+
+
+class Languages(unittest.TestCase):
+    def test_python_packages_symbols_and_cycles(self):
+        w=mapped({'pkg/a.py':'from . import b\nfrom unrelated import x\nclass Example: pass\nasync def make(): pass\n',
+                  'pkg/b.py':'from pkg.a import Example\nfrom .a import make\n',
+                  'pkg/unused.py':'import os\n'})
+        files=indexed(w)
+        self.assertEqual(files['pkg/a.py']['imports'],['pkg/b.py'])
+        self.assertEqual(files['pkg/a.py']['imported_by'],['pkg/b.py'])
+        self.assertEqual(files['pkg/a.py']['symbols'],[{'name':'Example','kind':'class'},{'name':'make','kind':'function'}])
+        self.assertEqual(w['cycles'],[['pkg/a.py','pkg/b.py']])
+        self.assertEqual(w['regions'],[{'name':'pkg','paths':list(files)}])
+
+    def test_src_layout_python(self):
+        f=indexed(mapped({'src/app/main.py':'import app.util\nfrom app.parts import other',
+                          'src/app/util.py':'','src/app/parts/other.py':''}))
+        self.assertEqual(f['src/app/main.py']['imports'],['src/app/parts/other.py','src/app/util.py'])
+
+    def test_javascript_typescript_extensions_index_and_quoted_examples(self):
+        w=mapped({'main.js':"""import { f } from './lib';
+const a = require("./helper");
+import('./types.js');
+const sample = "require('./unused')";
+/* require('./unused') */ require('./lib')
+""",'lib/index.ts':'export class Thing {}','helper.cjs':'function f() {}','types.ts':'interface Type {}','unused.js':''})
+        self.assertEqual(indexed(w)['main.js']['imports'],['helper.cjs','lib/index.ts','types.ts'])
+        self.assertEqual(indexed(w)['lib/index.ts']['symbols'][0]['kind'],'class')
+
+    def test_go_modules_and_package_edges(self):
+        f=indexed(mapped({'go.mod':'module example.test/widget\n','cmd/main.go':'''package main
+import (
+   alias "example.test/widget/lexer"
+   "fmt"
+)
+''','lexer/parse.go':'package lexer\nfunc Parse() {}','lexer/token.go':'package lexer','lexer/token_test.go':''}))
+        self.assertEqual(f['cmd/main.go']['imports'],['lexer/parse.go','lexer/token.go'])
+        self.assertEqual(f['lexer/parse.go']['symbols'],[{'name':'Parse','kind':'function'}])
+
+    def test_rust_mod_crate_and_nested_super(self):
+        f=indexed(mapped({'app/src/main.rs':'mod parser;\nuse crate::parser::read;', 'app/src/parser.rs':'mod token;\nfn read() {}',
+                          'app/src/parser/token.rs':'use super::item::Struct;', 'app/src/parser/item/mod.rs':'pub struct Struct;'}))
+        self.assertEqual(f['app/src/main.rs']['imports'],['app/src/parser.rs'])
+        self.assertEqual(f['app/src/parser.rs']['imports'],['app/src/parser/token.rs'])
+        self.assertEqual(f['app/src/parser/token.rs']['imports'],['app/src/parser/item/mod.rs'])
+
+    def test_java_csharp_and_php_namespaces(self):
+        f=indexed(mapped({'src/Main.java':'package app;\nimport app.util.Color;\nimport ext.nope.*;\nclass Main {}',
+                          'strange/Foo.java':'package app.util;\npublic class Color {}',
+                          'main.cs':'using Art.Brush;\nnamespace Demo;\nclass Program {}',
+                          'brush/Pen.cs':'namespace Art.Brush;\npublic class Pen {}',
+                          'cmd/start.php':"<?php\nuse Paint\\Pen as Draw;\nrequire_once __DIR__ . '/boot.php';",
+                          'cmd/boot.php':'<?php','lib/Pen.php':'<?php\nnamespace Paint;\nclass Pen {}'}))
+        self.assertEqual(f['src/Main.java']['imports'],['strange/Foo.java'])
+        self.assertEqual(f['main.cs']['imports'],['brush/Pen.cs'])
+        self.assertEqual(f['cmd/start.php']['imports'],['cmd/boot.php','lib/Pen.php'])
+
+    def test_c_cpp_and_ruby(self):
+        f=indexed(mapped({'src/main.c':'#include "box.h"\n#include <stdio.h>\nint main(void) {}',
+                          'src/main.cpp':'#include "box.h"','include/box.h':'','bin/main.rb':"""require 'box'
+require_relative '../boot'
+require 'uninstalled'
+""",'boot.rb':'','lib/box.rb':'module Box\nend'}))
+        self.assertEqual(f['src/main.c']['imports'],['include/box.h'])
+        self.assertEqual(f['src/main.cpp']['imports'],['include/box.h'])
+        self.assertEqual(f['src/main.c']['symbols'],[{'name':'main','kind':'function'}])
+        self.assertEqual(f['bin/main.rb']['imports'],['boot.rb','lib/box.rb'])
+
+    def test_comment_markers_not_strings_or_larger_words(self):
+        f=indexed(mapped({'a.py':'''"""# TODO
+from no import nope
+"""
+print("# NOTTODO FIXME")
+# TODO: one; FIXME: two
+# TODOS FIXME_TOO
+''','no.py':'','b.js':'''const demo = "// TODO";
+let path = `require('./no.js')`;
+/* FIXME
+   TODO */
+''','no.js':'','index.html':'<!-- TODO --> <p>FIXME</p>'}))
+        self.assertEqual([f[p]['todos'] for p in ('a.py','b.js','index.html')],[2,2,1])
+        self.assertEqual(f['a.py']['imports'],[])
+        self.assertEqual(f['b.js']['imports'],[])
+
+    def test_file_counts_bom_empty_and_order(self):
+        data={'emoji/😀.txt':'a\r\nb\r','alfa.txt':'','é.txt':b'\xef\xbb\xbfx\n','z.txt':'z','😀.txt':'','\ue000.txt':''}
+        w=mapped(data); f=indexed(w)
+        self.assertEqual([f[p]['lines'] for p in ('alfa.txt','é.txt','emoji/😀.txt','z.txt')],[0,1,2,1])
+        self.assertEqual(f['é.txt']['bytes'],5)
+        self.assertEqual(list(f),sorted(data))
+        self.assertEqual(w,mapped(dict(reversed(list(data.items())))))
+        self.assertEqual(w['repo']['total_files'],len(data))
+        self.assertIsNone(w['history'])
+
+    def test_secrets_caches_ignored_and_binary_rejected(self):
+        unsafe=['.git/config.txt','.env.local','.github/repo-secret.json','keys/private_key.json','../etc/a.py',
+                'C:/outside.py','/etc/a.py','bad\\path.py','dep/node_modules/a.js','dist/a.py','repoquest.html',
+                'bad\nname.py','foo.min.js','a.py/../b.py']
+        data={p:'should not appear' for p in unsafe}; data.update({'okay.py':'GOOD','binary.txt':b'a\0b','encoding.md':b'\xff','logo.png':b'PNG'})
+        w=mapped(data)
+        self.assertEqual(list(indexed(w)),['okay.py'])
+        self.assertEqual(w['repo']['total_files'],3)
+        self.assertFalse(w['repo']['truncated'])
+        self.assertNotIn('GOOD',json.dumps(w))
+
+    def test_caps_on_physical_bytes_and_skips_oversize(self):
+        data={'0.txt':'a'*30,'1.txt':'b'*4,'2.txt':'c'*3,'3.txt':'d'}
+        w=mapped(data,per_file=10,max_bytes=5,max_files=5)
+        self.assertEqual(list(indexed(w)),['1.txt','3.txt'])
+        self.assertEqual(w['warnings'],['Scan limits omitted eligible files.'])
+        self.assertTrue(w['repo']['truncated'])
+        self.assertEqual(w['repo']['total_files'],4)
+        self.assertEqual(list(indexed(mapped(data,max_files=1))),['0.txt'])
+        for opt in ({'max_files':1001},{'max_bytes':-1},{'per_file':131073}):
+            with self.assertRaises(ValueError): mapped(data,**opt)
+
+    def test_dense_dependency_links_bounded_and_explained(self):
+        d={f'lib/X{i:03}.cs':f'namespace Lib;\npublic class X{i:03} {{}}' for i in range(100)}
+        d['program.cs']='using Lib;\nclass Program {}'
+        w=mapped(d); f=indexed(w)
+        self.assertEqual(len(f['program.cs']['imports']),64)
+        self.assertEqual(f['lib/X063.cs']['imported_by'],['program.cs'])
+        self.assertEqual(f['lib/X064.cs']['imported_by'],[])
+        self.assertIn('Dependency link limits omitted edges; cycles may be incomplete.',w['warnings'])
+        self.assertFalse(w['repo']['truncated'])
+
+    def test_dense_long_unicode_paths_fit_offline_builder(self):
+        prefix='/'.join(['界'*60]*12)
+        data={f'{prefix}/X{i:03}.cs':f'using Lib;\nnamespace Lib;\npublic class X{i:03} {{}}' for i in range(1000)}
+        w=mapped(data); files=indexed(w)
+        actual=[(p,q) for p,f in files.items() for q in f['imports']]
+        back=[(p,q) for q,f in files.items() for p in f['imported_by']]
+        self.assertEqual(sorted(actual),sorted(back))
+        self.assertLessEqual(sum(len(p.encode())+len(q.encode())+32 for p,q in actual),2_000_000)
+        self.assertLess(len(json.dumps(w,indent=2).encode('ascii')),32*1024*1024)
+        self.assertTrue(w['warnings'])
+
+    def test_large_cycle_uses_iterative_traversal(self):
+        n=1000
+        w=mapped({f'n{i}.py':f'import n{(i+1)%n}\n' for i in range(n)})
+        self.assertEqual(len(w['cycles']),1)
+        self.assertEqual(len(w['cycles'][0]),n)
+        self.assertFalse(w['repo']['truncated'])
+
+
+class LocalScanner(unittest.TestCase):
+    def test_cli_inplace_output_and_extra_exclusions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); (root/'main.py').write_text('import helper\n'); (root/'helper.py').touch()
+            (root/'ignore').mkdir(); (root/'ignore/file.py').touch()
+            output=root/'saved.json'
+            cmd=[sys.executable,'-B',str(SCRIPT),str(root),'--name','Sample','--no-history','--exclude','ignore','-o',str(output)]
+            subprocess.run(cmd,check=True); first=output.read_bytes()
+            subprocess.run(cmd,check=True); self.assertEqual(first,output.read_bytes())
+            obj=json.loads(first); self.assertEqual(list(indexed(obj)),['helper.py','main.py'])
+            self.assertEqual(obj['repo']['name'],'Sample'); self.assertIsNone(obj['history'])
+            failure=subprocess.run(cmd+['--max-files','1001'],capture_output=True)
+            self.assertNotEqual(failure.returncode,0)
+
+    @unittest.skipUnless(hasattr(os,'symlink'),'symlink unavailable')
+    def test_symlinks_skipped(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'src'; root.mkdir(); elsewhere=Path(temp)/'else'; elsewhere.mkdir()
+            (elsewhere/'hidden.py').write_text('def not_read(): pass')
+            try:
+                (root/'leak.py').symlink_to(elsewhere/'hidden.py')
+                (root/'cycle').symlink_to(root,target_is_directory=True)
+                (root/'link').symlink_to(elsewhere,target_is_directory=True)
+            except OSError: self.skipTest('symlink permission unavailable')
+            (root/'real.py').touch()
+            self.assertEqual(list(indexed(scan.scan_repo(root))),['real.py'])
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_history_actual_repository_and_privacy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            def git(*args):
+                return subprocess.run(['git','-c','user.name=Tester','-c','user.email=none@example.test',
+                    '-c','commit.gpgsign=false','-c','core.hooksPath='+os.devnull,'-C',temp,*args],
+                    capture_output=True,check=True).stdout.decode().strip()
+            git('init','-q'); (root/'old.py').touch(); (root/'main.py').touch()
+            git('add','--','old.py','main.py'); git('commit','-qm','Initial files')
+            (root/'old.py').unlink(); (root/'main.py').write_text('# TODO\n')
+            git('add','-u'); git('commit','-qm','Remove old helper')
+            w=scan.scan_repo(root); h=w['history']
+            self.assertEqual(h['contributors'],[{'name':'Tester','commits':2}])
+            self.assertEqual(h['deleted'],[{'path':'old.py','subject':'Remove old helper'}])
+            self.assertEqual(h['changed'],[{'path':'main.py','count':2}])
+            self.assertEqual(w['repo']['commit'],git('rev-parse','HEAD'))
+            self.assertNotIn('none@example',json.dumps(w))
+            self.assertIsNone(scan.scan_repo(root,history=False)['history'])
+            self.assertEqual(w,scan.scan_repo(root))
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_git_ignore_and_untracked_local_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            subprocess.run(['git','-C',temp,'init','-q'],check=True)
+            (root/'.gitignore').write_text('private-data/\nsettings.txt\n')
+            (root/'private-data').mkdir(); (root/'private-data/private.py').touch()
+            (root/'settings.txt').write_text('not part of the checkout map')
+            (root/'untracked.py').touch(); (root/'tracked.py').touch()
+            subprocess.run(['git','-C',temp,'add','--','tracked.py'],check=True)
+            w=scan.scan_repo(root)
+            self.assertEqual(list(indexed(w)),['tracked.py','untracked.py'])
+            self.assertEqual(w['repo']['total_files'],2)
+
+    def test_metadata_redacts_addresses_and_tokenlike_subjects(self):
+        for s in (b'author@example.test',b'Fix /Users/name/private/file',b'token=testing',b'subject\x01control'):
+            self.assertEqual(scan._history_field(s,'hidden'),'hidden')
+
+
+if __name__ == '__main__':
+    unittest.main()
