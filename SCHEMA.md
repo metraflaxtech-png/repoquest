@@ -1,14 +1,14 @@
 # World data contract — version 1
 
-UTF-8 JSON with stable key/array order. Paths are POSIX-relative, no absolute paths, source excerpts, secrets, or executable HTML. Every file name and fact is untrusted data; render text using canvas or textContent, not HTML. Do not follow symlinks. Browser and Python scanners use the same deterministic core, sorted path order (code-point order, not locale), LF/CRLF normalized. Compare core output from *same name, commit, identical input files*; history may be unavailable in the bounded public browser mode (explicit null/reason, never fabricated).
+UTF-8 JSON with stable key/array order. Paths are POSIX-relative; the scan does not include raw source excerpts or execute project files. File paths, symbol names and history metadata may nevertheless contain sensitive text; inspect before sharing and use `--no-history` to omit history. Redaction is best effort, not a guarantee. Every file name and fact is untrusted data; render text using canvas or textContent, not HTML. Do not follow symlinks. Browser and Python scanners use the same deterministic core, sorted path order (code-point order, not locale), LF/CRLF normalized. Compare core output from *same name, commit, identical input files*; history may be unavailable in the bounded public browser mode (explicit null/reason, never fabricated).
 
 ```json
 {
   "schema_version": 1,
   "repo": {"name":"sample","commit":null,"total_files":2,"scanned_files":2,"truncated":false},
   "files":[
-    {"path":"src/main.py","language":"Python","lines":8,"imports":["src/util.py"],"imported_by":[],"todos":1,"symbols":[{"name":"main","kind":"function"}]},
-    {"path":"src/util.py","language":"Python","lines":3,"imports":[],"imported_by":["src/main.py"],"todos":0,"symbols":[]}
+    {"path":"src/main.py","language":"Python","bytes":100,"lines":8,"imports":["src/util.py"],"imported_by":[],"todos":1,"symbols":[{"name":"main","kind":"function"}]},
+    {"path":"src/util.py","language":"Python","bytes":35,"lines":3,"imports":[],"imported_by":["src/main.py"],"todos":0,"symbols":[]}
   ],
   "regions":[{"name":"src","paths":["src/main.py","src/util.py"]}],
   "cycles":[],
@@ -17,4 +17,12 @@ UTF-8 JSON with stable key/array order. Paths are POSIX-relative, no absolute pa
 }
 ```
 
-Files sorted by path, imports/imported_by are sorted and distinct resolved in-repo file paths (unresolved external references not edges), symbols sorted or source occurrence order documented consistently. Regions use each top-level folder; files in root have region name ".". Cycles: sorted arrays of paths for each nontrivial strongly connected component (self-edges allowed if actually detected). History null when unavailable or disabled, otherwise capped sorted arrays, no email addresses, no raw contents. Warnings are strings, may reflect retrieval mode. Deterministic scan limits: scan at most 1000 source/text files with per-file 128 KiB and total 12 MiB cap, skip binaries/symlinks/dependency caches and generated output; record total eligible count/truncation. Cap browser API raw fetch reasonably for anonymous quota; identical core outputs under same limits and supported files, explicitly state limits. Engine may group large regions; search any scanned file; do not claim omitted files are visible. Boss rankings by lines/imported_by, all quests actual file paths. Optional lore mapping `{"npc":{"src/main.py":"..."}, "quests":[]}` only if valid and grounded; never execute. Build embeds JSON escaped against script closing, JS/CSS inline. Engine interface `window.RepoQuest.mount({world, theme, root, lore})`, returns controller with `exportCard()` (Canvas or data URL), `flythrough()` or deterministic demo action for capture; coordinate exact API between lanes.
+Files are sorted by path, imports/imported_by are sorted and distinct resolved in-repository file paths (unresolved or dynamic references are not edges), and symbols follow source occurrence order. Regions use each top-level folder; files in root have region name ".". Cycles are sorted arrays of paths for retained strongly connected components. History is null when unavailable or disabled; otherwise it contains bounded names and subjects from the last 100 local commits, with best-effort redaction.
+
+Local defaults: 1,000 eligible text/source files, 128 KiB per file, 12 MiB attempted source bytes. Binaries, symlinks, dependency caches and ignored files in ordinary Git checkouts are excluded; unsafe Git metadata causes enumeration to fail closed. Linked worktree gitfiles are not followed; export a source-only snapshot if needed. See warnings for truncation including edge-budget exclusions.
+
+Browser transport uses lower anonymous GitHub API limits (40 blob attempts and 2 MiB), no credentials or history. Same-input core parity requires identical name, commit, input bytes and scan limits; retrieval limits can yield different coverage. File count and metadata describe only the indexed scope. Search indexes all scanned paths, not omitted files. Boss rankings use lines and incoming edges; quest paths come from actual data.
+
+Optional lore uses `{"npc":{"src/main.py":"..."}, "quests":[]}`; use `build.py --lore-options src/main.py` to get allowed facts and quest titles. The builder validates facts and does not execute lore. Standalone HTML embeds JSON escaped against script-closing delimiters and inlines JS/CSS.
+
+Engine interface: `window.RepoQuest.mount({world, theme, root, lore})` returns a controller including `canvas`, `exportCard()` (Canvas), `seekTour(seconds)`, `endTour()`, `fastTravel(path)`, `setTheme(name)` and `destroy()`. Same tour time yields deterministic frames for the same input. All three themes contain original procedural pixel art.
