@@ -1,5 +1,6 @@
 """Validate staged static worlds and cards without opening a network connection."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -8,10 +9,40 @@ import struct
 from test_cli_world import WorldHTML
 
 
+def check_assets(root):
+    page = (root / "index.html").read_text("utf-8")
+    paths = re.findall(r'(?:src|href)="\./(assets-[0-9a-f]{24}/[^"]+)"', page)
+    folders = {path.split("/", 1)[0] for path in paths}
+    if len(folders) != 1:
+        raise ValueError("expected a single versioned site asset namespace")
+    folder = root / folders.pop()
+    required = {"app.mjs", "site.css", "wayfinder.svg", "mark.svg",
+                "runtime/engine.js", "runtime/engine.css"}
+    if {p.split("/", 1)[1] for p in paths} != required:
+        raise ValueError("the index does not use all versioned site assets")
+    assets = required | {"github.mjs", "scan.mjs", "export.mjs", "runtime/pack.mjs"}
+    digest = hashlib.sha256()
+    for asset in sorted(assets):
+        src = folder / asset
+        if not src.is_file() or src.read_bytes() != (root / asset).read_bytes():
+            raise ValueError("versioned and root asset differ: " + asset)
+        digest.update(asset.encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256(src.read_bytes()).digest())
+        if src.suffix != ".mjs":
+            continue
+        for spec in re.findall(r"^\s*import(?:[^\n;]*?\sfrom)?\s+['\"]([^'\"]+)['\"]", src.read_text("utf-8"), re.M):
+            target = (src.parent / spec).resolve()
+            if not spec.startswith("./") or folder.resolve() not in target.parents or not target.is_file():
+                raise ValueError("unresolved or mixed-version module import: " + spec)
+    if folder.name != "assets-" + digest.hexdigest()[:24]:
+        raise ValueError("the asset namespace does not match its content")
+
+
 def check(root, minimum):
     for path in ("index.html", "gallery.json", "runtime/engine.js", "runtime/engine.css"):
         if not (root / path).is_file() or not (root / path).stat().st_size:
             raise ValueError("missing staged file: " + path)
+    check_assets(root)
     manifest = json.loads((root / "gallery.json").read_text("utf-8"))
     if not isinstance(manifest, list) or len(manifest) < minimum:
         raise ValueError(f"expected at least {minimum} gallery worlds")

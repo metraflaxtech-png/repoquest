@@ -1,10 +1,37 @@
 #!/usr/bin/env python3
 """Stage the static Pages site without network access or a bundler."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
+
+ASSETS = (
+    'app.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'site.css',
+    'wayfinder.svg', 'mark.svg', 'runtime/engine.js',
+    'runtime/engine.css', 'runtime/pack.mjs',
+)
+
+
+def versioned_assets(output):
+    """Keep the entire module graph on one immutable, content-derived path."""
+    digest = hashlib.sha256()
+    for name in sorted(ASSETS):
+        # Separate member names and hash fixed-length byte digests.
+        digest.update(name.encode('utf-8') + b'\0')
+        digest.update(hashlib.sha256((output / name).read_bytes()).digest())
+    folder = 'assets-' + digest.hexdigest()[:24]
+    for name in ASSETS:
+        dest = output / folder / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(output / name, dest)
+    index = output / 'index.html'
+    page = index.read_text(encoding='utf-8')
+    for name in ASSETS:
+        page = page.replace('="./' + name + '"', '="./' + folder + '/' + name + '"')
+    index.write_text(page, encoding='utf-8')
+    return folder
 
 
 def stage(output, gallery_dir=None):
@@ -53,6 +80,10 @@ def stage(output, gallery_dir=None):
         'css': runtime / 'engine.css'}.items()}
     # Local project assets only. A click can export without fetching anything.
     (output / 'runtime/pack.mjs').write_text('export default ' + json.dumps(pack) + ';\n', encoding='utf-8')
+    # The root manifest/gallery and original asset URLs remain available.
+    # A fresh index uses a whole new JS/CSS namespace when any dependency
+    # changes, avoiding cached mixtures of code and renderer template.
+    versioned_assets(output)
     (output / '.nojekyll').touch()
     return len(entries)
 
