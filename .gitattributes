@@ -1,0 +1,9 @@
+# Captured world and engine digests must match on every checkout.
+web/worlds/**/index.html text eol=lf
+skills/repoquest/assets/** text eol=lf
+
+# Captures are binary artifacts, never subject to text conversion.
+web/worlds/**/*.png -text
+media/**/*.png -text
+media/*.webp -text
+media/*.gif -text
