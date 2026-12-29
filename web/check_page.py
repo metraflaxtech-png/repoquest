@@ -41,7 +41,7 @@ def verify(site, executable=None, screenshots=None):
             for width, height in [(1280, 800), (390, 844), (320, 640)]:
                 ctx = browser.new_context(viewport={'width': width, 'height': height},
                                           has_touch=width < 500, service_workers='block',
-                                          reduced_motion='reduce')
+                                          reduced_motion='no-preference')
                 errors, upstream, unexpected = [], [], []
                 def route(r):
                     url = r.request.url
@@ -97,6 +97,13 @@ def verify(site, executable=None, screenshots=None):
                     box = scene.bounding_box()
                     assert box and 0 <= box['y'] < height / 2 and box['width'] > min(270, width * .8)
                     assert box['y'] + box['height'] < page.locator('#repository').bounding_box()['y']
+                    # The visitor has not clicked, scrolled or focused a control.
+                    # Prove the real first-screen canvas autonomously changes.
+                    initial = scene.evaluate('c=>c.toDataURL()')
+                    page.wait_for_function("s=>document.querySelector('#preview-scene').toDataURL()!==s", arg=initial)
+                    assert page.get_by_role('button', name='Pause preview').is_visible()
+                    page.emulate_media(reduced_motion='reduce')
+                    page.get_by_role('button', name='Resume preview').wait_for()
                     still = scene.evaluate('c=>c.toDataURL()')
                     page.wait_for_timeout(350)
                     assert scene.evaluate('c=>c.toDataURL()') == still, 'reduced motion must start still'
@@ -158,7 +165,7 @@ def verify(site, executable=None, screenshots=None):
                 assert not errors, errors
                 assert not unexpected, unexpected
                 assert len(upstream) == 5, upstream
-                print(f'{width}×{height}: staged page, gallery index, no overflow, mocked repository, real canvas, palette, close, error state')
+                print(f'{width}×{height}: autoplay before input, reduced-motion pause/resume, live play, cancellation, gallery, scan, offline export and no overflow')
                 ctx.close()
         finally:
             browser.close()

@@ -34,6 +34,10 @@ jobs:
           python -m unittest discover -v -s tests -p "test_*.py"
           python tests/integration/run_node_tests.py
           python tests/integration/chromium_probe.py
+          python -m pip install --disable-pip-version-check playwright==1.62.0
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME"
+          python web/check_page.py "$RUNNER_TEMP/site" --browser "$CHROME"
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:

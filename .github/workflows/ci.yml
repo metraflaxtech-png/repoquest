@@ -38,3 +38,11 @@ jobs:
       - name: Play a generated world offline in Chrome
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: python tests/integration/chromium_probe.py
+      - name: Play the staged Pages demo in Chrome
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.62.0
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME"
+          python web/stage.py --output "$RUNNER_TEMP/repoquest-site"
+          python web/check_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
