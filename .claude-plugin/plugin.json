@@ -1,0 +1,7 @@
+{
+  "name": "repoquest",
+  "description": "Walk through a local repository as a pixel-art world.",
+  "version": "1.0.0",
+  "author": {"name": "Sangram More"},
+  "license": "MIT"
+}

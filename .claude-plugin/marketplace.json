@@ -1,0 +1,11 @@
+{
+  "name": "repoquest-tools",
+  "owner": {"name": "Sangram More"},
+  "plugins": [
+    {
+      "name": "repoquest",
+      "source": "./",
+      "description": "Build and play a local repository as an offline pixel-art quest."
+    }
+  ]
+}

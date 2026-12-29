@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- repoquest:world:v1 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@ · RepoQuest</title>
+<style>
+html,body{margin:0;min-height:100%;background:#203536}
+body{min-height:100vh;color:#f5edd9;background:radial-gradient(ellipse at top,#365453 0,#203536 70%);font:16px/1.5 system-ui,sans-serif}
+body[data-palette=night]{background:radial-gradient(ellipse at top,#39445a 0,#202735 70%)}
+body[data-palette=autumn]{background:radial-gradient(ellipse at top,#634b40 0,#342e2c 70%)}
+#game{padding:clamp(12px,3vw,46px) clamp(8px,2vw,28px)}
+noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
+@media(max-width:520px){#game{padding:0}}
+@@CSS@@
+</style>
+</head>
+<body data-palette="@@THEME@@">
+<main id="game" aria-label="RepoQuest world"></main>
+<noscript>This world needs JavaScript to draw its map. Open this file in a browser and enable JavaScript.</noscript>
+<script type="application/json" id="repoquest-data">@@DATA@@</script>
+<script>@@JS@@</script>
+<script>
+(() => {
+  const {world, theme, lore} = JSON.parse(document.getElementById('repoquest-data').textContent);
+  window.repoquestGame = window.RepoQuest.mount({world, theme, lore, root: document.getElementById('game')});
+})();
+</script>
+</body>
+</html>
