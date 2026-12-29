@@ -315,11 +315,36 @@
     function searchPanel(){
       heading('WAYFINDER','Find a file','Choose a result to travel straight to its door.');
       const box=el('input','rq-search');box.type='search';box.placeholder='Search paths or filenames…';box.setAttribute('aria-label','Search scanned files');box.value=query;content.append(box);
-      const hits=el('div','rq-hits');content.append(hits);
-      function results(){query=box.value;replace(hits);const k=query.trim().toLowerCase(),matches=a.objects.filter(o=>o.f.path.toLowerCase().includes(k));
-        const note=el('small','rq-muted',matches.length+' match'+(matches.length===1?'':'es')+(matches.length>60?' · first 60 shown':''));note.setAttribute('aria-live','polite');hits.append(note);
-        for(const o of matches.slice(0,60)){const b=btn(o.f.path,()=>fastTravel(o.f.path),'rq-rowbtn');hits.append(b);}}
+      const note=el('small','rq-muted rq-hitcount'),nav=el('div','rq-pages'),hits=el('div','rq-hits');
+      note.setAttribute('role','status');nav.setAttribute('role','group');nav.setAttribute('aria-label','Search result pages');
+      const pageSize=60;let page=0,matches=[];
+      const prev=btn('Previous page',()=>{if(page>0){page--;showPage();}},'rq-pagebtn');
+      const next=btn('Next page',()=>{if((page+1)*pageSize<matches.length){page++;showPage();}},'rq-pagebtn');
+      nav.append(prev,next);content.append(note,nav,hits);
+      function showPage(){replace(hits);const start=page*pageSize,end=Math.min(start+pageSize,matches.length);
+        note.textContent=matches.length?(start+1)+'–'+end+' of '+matches.length+' match'+(matches.length===1?'':'es'):'No matching files.';
+        nav.hidden=matches.length<=pageSize;prev.disabled=page===0;next.disabled=end>=matches.length;
+        for(const o of matches.slice(start,end))hits.append(btn(o.f.path,()=>fastTravel(o.f.path),'rq-rowbtn'));
+      }
+      function results(){query=box.value;page=0;const folded=query.toLowerCase(),k=folded.trim(),exact=[],fold=[],other=[];
+        for(const o of a.objects){const path=o.f.path,lower=path.toLowerCase();
+          if(path===query)exact.push(o);
+          else if(lower===folded)fold.push(o);
+          else if(lower.includes(k))other.push(o);
+        }
+        matches=exact.concat(fold,other);showPage();
+      }
       box.addEventListener('input',results);results();
+    }
+    function scanNotes(){
+      const scope=el('div','rq-scan'),total=Number.isInteger(world.repo.total_files)?world.repo.total_files:a.objects.length;
+      const partial=world.repo.truncated||total>a.objects.length;
+      scope.append(el('strong','',a.objects.length+' of '+total+' eligible files'+(partial?' · partial scan':'')));
+      const warnings=list(world.warnings);
+      if(partial)scope.append(el('p','','Files outside this scan and their dependency links are not mapped.'));
+      for(const w of warnings)scope.append(el('p','',String(w)));
+      if(!world.history)scope.append(el('p','','History not included in this scan.'));
+      content.append(scope);
     }
     function panel(){
       s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;
@@ -327,7 +352,8 @@
       if(tab==='Search'){searchPanel();return;}
       if(tab==='Quests'){heading('EXPEDITION NOTES','Quest log',qs.length?'Each completed objective earns 25 XP. Select a route to travel.':'No file-based quests in an empty scan.');
         qs.forEach(q=>{const b=btn('',()=>fastTravel(q.path),'rq-quest');b.append(el('span','rq-qmark',q.done()?'✓':'◇'));const body=el('span');body.append(el('strong','',q.label),el('small','',q.desc));b.append(body);content.append(b);});return;}
-      if(!a.start){heading('EMPTY ATLAS','No mapped files','This scan contains no supported text files. Try a source folder or check the scan warnings.');for(const w of list(world.warnings).slice(0,5))content.append(el('p','rq-copy',String(w)));return;}
+      scanNotes();
+      if(!a.start){heading('EMPTY ATLAS','No mapped files','This scan contains no supported text files. Try a source folder or check the scan warnings.');return;}
       if(view==='complete'){heading('FIELD ATLAS  /  COMPLETE','Atlas completed','Every marked objective is complete. Your chart records the files, routes and districts you explored.');action('Save completion card ↓',downloadCard);action('Keep exploring',()=>{view='welcome';panel();},true);return;}
       if(view==='relic'&&selection){const o=selection,stat=o.kind==='statue';heading('ARCHIVE GARDEN',stat?'Contributor statue':'File gravestone',stat?String(o.a.name):String(o.a.path));facts(stat?[['Recorded commits',String(o.a.commits)]]:[['Commit subject',o.a.subject||'(no subject recorded)']]);
         content.append(el('h4','','Archive garden'));for(const q of a.relics){action(q.kind==='statue'?String(q.a.name):String(q.a.path),()=>{player.x=q.x;player.y=q.y+4;selection=q;refreshPosition();panel();paint();},true);}return;}

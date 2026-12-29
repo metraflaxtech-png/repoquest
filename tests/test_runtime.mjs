@@ -88,3 +88,31 @@ test('empty world and every path in a capped large world are handled as text',()
   const {game,root,click}=rig(files);click('Search');const box=root.querySelector('input');box.value='<b>';box.send('input');click(files[999].path);
   assert.equal(game.getState().path,files[999].path);assert.equal(game.fastTravel('not-scanned'),false);assert.equal(root.find(e=>e.tagName==='B'),undefined);
 });
+
+test('search ranks exact paths first and all other matches are reachable',()=>{
+  const files=Array.from({length:145},(_,i)=>({path:'prefix'+i+'/zz/main.py'}));
+  files.push({path:'zz/Main.PY'},{path:'zz/main.py'});
+  const {game,root,click}=rig(files);click('Search');
+  const box=root.querySelector('input');box.value='zz/main.py';box.send('input');
+  const hit=root.find(e=>e.className==='rq-hits');
+  const page=()=>hit.kids.filter(e=>e.className==='rq-rowbtn').map(e=>e.textContent);
+  assert.equal(page()[0],'zz/main.py');
+  assert.equal(page()[1],'zz/Main.PY');
+  const distinct=new Set(page());
+  click('Next page');for(const p of page())distinct.add(p);
+  click('Next page');for(const p of page())distinct.add(p);
+  assert.equal(distinct.size,files.length);
+  click('Previous page');click('Previous page');click('zz/main.py');
+  assert.equal(game.getState().path,'zz/main.py');
+});
+
+test('non-empty and inspected field guides expose incomplete graph and scan warnings',()=>{
+ const {root,game}=rig([{path:'src/a.py'}],{world:{
+   repo:{name:'Partial atlas',scanned_files:1,total_files:171,truncated:true},history:null,
+   warnings:['Dependency link limits omitted edges; cycles may be incomplete.','<b>warning</b>']
+ }});
+ function scope(){assert.match(root.textContent,/1 of 171 eligible files/);
+   assert.match(root.textContent,/partial scan/i);assert.match(root.textContent,/cycles may be incomplete/);assert.match(root.textContent,/History not included/);
+   assert.match(root.textContent,/<b>warning<\/b>/);assert.equal(root.find(e=>e.tagName==='B'),undefined);}
+ scope();game.fastTravel('src/a.py');scope();
+});
