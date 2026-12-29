@@ -258,21 +258,42 @@
     const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
     for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
     const regions=[],lookup=new Map(),objects=[];
-    const keys=[...grouped.keys()].sort();const across=Math.max(1,Math.ceil(Math.sqrt(keys.length)));
-    const widths=[],heights=[];
+    const keys=[...grouped.keys()].sort(), gap=22, margin=14;
+    const isEntry=f=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(f.path);
+    const entryKey=keys.find(k=>grouped.get(k).some(isEntry))||keys[0],hist=w.history||{};
+    const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
+    const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
     for(const [i,k] of keys.entries()){
-      const g=grouped.get(k),cols=clamp(Math.ceil(Math.sqrt(g.length*1.4)),3,24),rows=Math.ceil(g.length/cols);
-      const r={id:i,key:k,files:g,cols,rows,c:i%across,d:Math.floor(i/across),w:cols*62+66,h:Math.max(152,rows*56+94),bio:(i+seed%6)%6,homes:[],deco:[]};
-      widths[r.c]=Math.max(widths[r.c]||0,r.w);heights[r.d]=Math.max(heights[r.d]||0,r.h);regions.push(r);}
-    const offsets=a=>a.map((_,i)=>32+a.slice(0,i).reduce((sum,n)=>sum+n+48,0));
-    const xs=offsets(widths),ys=offsets(heights), bridges=[];
-    for(const r of regions){r.x=xs[r.c];r.y=ys[r.d];r.gate=r.y+87;
-      for(const [i,f] of r.files.entries()){const s=hash(f.path), x=r.x+49+i%r.cols*62,y=r.y+Math.floor(i/r.cols)*56+70;
+      const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
+      const w=Math.max(146,cols*62+38),h=rows*56+80+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
+      regions.push({id:i,key:k,files:g,cols,rows,w,h,firstX:Math.floor((w-(cols-1)*62)/2),
+        bio:(i+seed%6)%6,homes:[],deco:[]});}
+    // Pack tall districts first. Each shelf has its own width and a single
+    // west spine: unlike a rectangular grid, a large district doesn't impose
+    // its dimensions on every district in the same column.
+    const limit=Math.max(146,...regions.map(r=>r.w),Math.ceil(Math.sqrt(regions.reduce((v,r)=>v+(r.w+gap)*(r.h+gap),0)*1.45)));
+    const shelves=[];
+    for(const r of regions.slice().sort((l,r)=>r.h-l.h||r.w-l.w||l.id-r.id)){
+      let row=shelves.find(q=>q.w+gap+r.w<=limit);
+      if(!row){row={w:0,h:r.h,regions:[]};shelves.push(row);}
+      r.c=row.regions.length;row.w+=(r.c?gap:0)+r.w;row.regions.push(r);
+    }
+    let bottom=margin,width=0;
+    const bridges=[];
+    for(const [i,row] of shelves.entries()){
+      let left=margin;
+      for(const r of row.regions){r.d=i;r.x=left;r.y=bottom;r.gate=r.y+87;
+        if(r.c)bridges.push({x:left-gap-8,y:r.gate-4,w:gap+16,h:11,horiz:true});
+        left+=r.w+gap;
+      }
+      if(i)bridges.push({x:margin+19,y:bottom-gap-8,w:12,h:gap+16,horiz:false});
+      width=Math.max(width,row.w);bottom+=row.h+gap;
+    }
+    for(const r of regions){
+      for(const [i,f] of r.files.entries()){const s=hash(f.path),x=r.x+r.firstX+i%r.cols*62,y=r.y+Math.floor(i/r.cols)*56+70;
         const o={x,y,r,f,s,half:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))/2),12,20),wall:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))),12,25)};if(lookup.has(f.path))continue;
         o.role=structure(f);o.art=owns(LANGUAGE_STYLES,f.language)?LANGUAGE_STYLES[f.language]:UNKNOWN_STYLE;o.keeper=costume(s);
         lookup.set(f.path,o);r.homes.push(o);objects.push(o);}
-      if(r.c){const left=regions[r.id-1];bridges.push({x:left.x+left.w-8,y:r.gate-4,w:r.x-left.x-left.w+16,h:11,horiz:true});}
-      if(r.d){const up=regions[r.id-across];bridges.push({x:r.x+19,y:up.y+up.h-8,w:12,h:r.y-up.y-up.h+16,horiz:false});}
       for(let i=0;i<r.w*r.h/780;i++){let v=noise(i,r.id,seed),x=r.x+12+v%(r.w-24),y=r.y+14+noise(v,i)%(r.h-28);
         if((Math.abs(x-r.x-110)<18&&Math.abs(y-r.y-29)<18)||x<r.x+32||Math.abs((y-r.y+56-31)%56)<10||y>r.y+48&&y<r.y+56*r.rows+36)continue;
         r.deco.push({x,y,k:v%7,n:v});}
@@ -286,24 +307,84 @@
     if(giant)guardians.add(giant);
     if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
     const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
-    const start=objects.find(o=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(o.f.path))||objects[0];
+    const start=objects.find(o=>isEntry(o.f))||objects[0];
     const home=start?start.r:regions[0],history=w.history||{}, relics=[];
     const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
-    if(home){[...people.map(a=>({kind:'statue',a})),...dead.map(a=>({kind:'grave',a}))].forEach((v,i)=>{const x=home.x+42+(i%10)*18, y=home.y+home.h-16;
-      if(x<home.x+home.w-12)relics.push({...v,x,y,r:home});});}
+    if(home){
+      // Ten real archive entries still fit even in a one-file village.
+      // Wrap the garden behind the last street rather than dropping records.
+      const slots=archiveSlots(home.w);
+      [...people.map(a=>({kind:'statue',a})),...dead.map(a=>({kind:'grave',a}))].forEach((v,i)=>
+        relics.push({...v,x:home.x+42+(i%slots)*18,y:home.y+home.h-16-Math.floor(i/slots)*26,r:home}));
+    }
     return {seed,regions,objects,lookup,bridges,cycles,giant,hub,guardians,start,relics,
-      width:widths.reduce((a,b)=>a+b+48,48),height:heights.reduce((a,b)=>a+b+48,48)};
+      spine:margin+25,width:width+margin*2,height:Math.max(2*margin,bottom+margin-gap)};
   }
-  function shoreline(c,r,p){
+  function shoreline(c,r,p,cam){
     function plate(y,inset,col){const x=r.x+inset,w=r.w-2*inset,h=r.h-2*inset;const sy=r.y+y+inset;
       rect(c,x+10,sy,w-20,h,col);rect(c,x+5,sy+3,w-10,h-6,col);rect(c,x+2,sy+6,w-4,h-12,col);rect(c,x,sy+10,w,h-20,col);}
-    plate(3,-3,p.foam);plate(2,-1,p.cliff);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
+    plate(6,-3,p.shade);plate(4,-2,p.cliff);plate(1,-1,p.sand);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
+    const lo=r.x+8+Math.max(0,Math.floor((cam.x-r.x-20)/13))*13,hi=Math.min(r.x+r.w-10,cam.x+W+8);
+    for(let xx=lo;xx<hi;xx+=13){const n=noise(xx,r.id);
+      rect(c,xx,r.y+r.h+1,3+n%6,1,p.sand);if(n%3===0)rect(c,xx+3,r.y+r.h-2,2,4,p.cliff);}
   }
   function landAt(a,x,y){return a.regions.find(r=>x>=r.x+4&&x<r.x+r.w-4&&y>=r.y+5&&y<r.y+r.h-5);}
   const inBox=(b,x,y)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
   function path(c,x,y,w,h,p){rect(c,x,y,w,h,p.pathDark);rect(c,x+1,y,w-2,h-1,p.path);rect(c,x+2,y+1,w-4,1,p.pathLight);}
+  // Dense, non-walkable wilderness extends past the last district. Its
+  // features live on world coordinates (not the viewport), so they stay put
+  // while the camera moves. Work is bounded by the visible area, not repo size.
+  function hinterland(c,a,p,cam,t){
+    const x0=cam.x-28,y0=cam.y-26,x1=cam.x+W+28,y1=cam.y+H+26;
+    rect(c,cam.x,cam.y,W,H,p.shade);
+    const visible=a.regions.filter(r=>r.x<x1&&r.x+r.w>x0&&r.y<y1&&r.y+r.h>y0);
+    const covered=(x,y,w,h)=>visible.some(r=>x>=r.x+5&&y>=r.y+6&&x+w<=r.x+r.w-5&&y+h<=r.y+r.h-6);
+    // A winding, narrow creek. A sandy shelf on one bank and animated
+    // reflections on the other keep water recognisable at village scale.
+    const creek=(x)=>Math.round(82+Math.sin(x/96+(a.seed%83)) *24+Math.sin(x/36)*8);
+    const period=193;
+    for(let x=Math.floor(x0/8)*8;x<x1;x+=8){
+      const yy=creek(x);
+      for(let y=yy+Math.floor((y0-yy)/period)*period;y<y1;y+=period){
+        if(covered(x,y-4,9,24))continue;
+        const n=noise(x>>3,y,a.seed),w=11+n%3;
+        rect(c,x,y-3,8,w+8,p.cliff);rect(c,x,y-2,8,w+5,p.sand);
+        rect(c,x,y,8,w,p.sea);if(n%3!==1)rect(c,x+(Math.floor(t*2)+n)%4,y+2+n%5,3,1,p.wave);
+        if(n%5===1)rect(c,x+4,y-1,3,1,p.foam);
+      }
+    }
+    // Small groves overlap at irregular offsets; no impassable tree is
+    // drawn on a real street. Banks, clearings and outcrops break up the canopy.
+    for(let j=Math.floor(y0/19);j<=Math.floor(y1/19);j++)for(let i=Math.floor(x0/24);i<=Math.floor(x1/24);i++){
+      const n=noise(i,j,a.seed^1437),x=i*24+(n&15),y=j*19+((n>>>4)%10);
+      if(covered(x-14,y-21,29,25))continue;
+      const bank=((y-creek(x))%period+period)%period;
+      if(bank<18||bank>period-4){
+        if(n%3===0){rect(c,x,y-5,1,5,p.leaf);rect(c,x+2,y-7,1,7,p.crown);rect(c,x+1,y-8,3,2,p.sand);}
+        continue;
+      }
+      if(n%7===0){
+        const w=5+n%10;
+        rect(c,x-3,y-1,w+4,3,p.ink);rect(c,x-2,y-4,w,5,p.cliff);rect(c,x,y-6,w-3,5,p.grassDark[4]);
+        rect(c,x+1,y-6,w-4,1,p.grass[4]);rect(c,x+w-3,y-3,2,4,p.cliff);continue;
+      }
+      if(n%5===0||n%7===3){rect(c,x-2,y-1,5,2,p.leaf);rect(c,x-2,y-3,2,2,p.crown);rect(c,x+2,y-2,2,2,p.tip);if(n%3===1){rect(c,x-2,y-4,2,1,p.sand);rect(c,x+3,y-3,2,1,p.sand);}continue;}
+      const dx=n%4,sz=7+(n>>>7)%6;
+      rect(c,x-1,y-6,3,7,p.ink);rect(c,x,y-3,2,3,p.cliff);
+      if(n&1){ // pine: three staggered tiers
+        for(let v=0;v<3;v++){const half=3+v*2+(sz>>2),top=y-19+v*5;
+          rect(c,x-half+2,top+1,half*2-3,3,p.leaf);rect(c,x-half,top+3,half*2,3,p.leaf);
+          rect(c,x-half+2,top+1,half,2,p.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
+        rect(c,x-2,y-20,4,2,p.crown);
+      }else{ // broadleaf: a bright crown with two separated leaf clusters
+        rect(c,x-sz+2,y-17,sz*2-3,11,p.leaf);rect(c,x-sz,y-14,sz*2,6,p.leaf);
+        rect(c,x-sz+4,y-19,sz+2,8,p.crown);rect(c,x-sz+2,y-16,sz,4,p.crown);
+        rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,p.tip);
+      }
+    }
+  }
   function terrain(c,a,r,p,cam,t){
-    shoreline(c,r,p);
+    shoreline(c,r,p,cam);
     const gx=Math.max(r.x+8,cam.x-8),gy=Math.max(r.y+5,cam.y-8),ex=Math.min(r.x+r.w-8,cam.x+W+10),ey=Math.min(r.y+r.h-7,cam.y+H+10);
     for(let yy=Math.floor(gy/8)*8;yy<ey;yy+=8)for(let xx=Math.floor(gx/8)*8;xx<ex;xx+=8){
       const n=noise(xx>>3,yy>>3,a.seed);
@@ -507,18 +588,17 @@
     const add=(x,y)=>{const prev=points[points.length-1];if(x!==prev[0]||y!==prev[1])points.push([x,y]);};
     if(r===dest&&from.y===to.y){add(to.x,to.y+17);add(to.x,to.y+5);return points;}
     add(r.x+25,from.y+17);
-    if(r!==dest){const n=Math.ceil(Math.sqrt(a.regions.length)),turn=a.regions[r.d*n+dest.c];
-      if(turn&&turn.d===r.d){add(r.x+25,r.gate);add(turn.x+25,r.gate);add(turn.x+25,dest.gate);}
-      else {add(r.x+25,dest.gate);add(dest.x+25,dest.gate);}}
+    if(r!==dest){
+      add(r.x+25,r.gate);
+      if(r.d!==dest.d){add(a.spine,r.gate);add(a.spine,dest.gate);}
+      add(dest.x+25,dest.gate);
+    }
     add(dest.x+25,to.y+17);add(to.x,to.y+17);add(to.x,to.y+5);return points;
   }
   function render(s,t){
     const {c,a,player,p}=s,cam={x:Math.round(a.width<W?(a.width-W)/2:clamp(player.x-W*.5,6,a.width-W+8)),y:Math.round(a.height<H?(a.height-H)/2:clamp(player.y-H*.55,-4,a.height-H+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+W+m&&y>=cam.y-m&&y<=cam.y+H+m;
     s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,W,H,p.sea);c.save();c.translate(-cam.x,-cam.y);
-    for(let yy=Math.floor(cam.y/12)*12;yy<cam.y+H+12;yy+=12)for(let xx=Math.floor(cam.x/21)*21;xx<cam.x+W+21;xx+=21){
-      const n=noise(xx,yy,a.seed);if(n%3===0)continue;const f=(Math.floor(t*2+n)%4),x=xx+n%10,y=yy+n%6;
-      rect(c,x,y,3+f,1,p.wave);if(f!==3)rect(c,x+4+f,y-1,2,1,p.wave);
-      if(n%11===0){c.globalAlpha=.42;rect(c,x+f,y-1,2,1,p.foam);c.globalAlpha=1;}}
+    hinterland(c,a,p,cam,t);
     const actors=[];
     for(const r of a.regions){if(r.x>cam.x+W+24||r.x+r.w<cam.x-24||r.y>cam.y+H+32||r.y+r.h<cam.y-24)continue;
       terrain(c,a,r,p,cam,t);
@@ -565,7 +645,7 @@
   }
   const npcPos=o=>({x:o.x+o.half+8,y:o.y+8});
   function mapPaint(c,a,x,y,w,h,p,player){
-    rect(c,x,y,w,h,p.sea);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
+    rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
     for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
     for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),p.grass[r.bio]);
       if(w>200){const spacing=Math.max(1,Math.ceil(r.homes.length/100));for(let i=0;i<r.homes.length;i+=spacing){const o=r.homes[i];rect(c,ox+o.x*scale,oy+o.y*scale,Math.max(1,12*scale),Math.max(1,7*scale),p.shade);}}}

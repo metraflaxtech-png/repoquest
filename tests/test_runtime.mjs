@@ -17,13 +17,20 @@ function rig(files, options={}) {
   class CanvasRecorder {
     trace=2166136261;id=0;rects=[];
     add(...vs){for(const ch of vs.join('|'))this.trace=Math.imul(this.trace^ch.charCodeAt(0),16777619);}
-    setTransform(){this.trace=2166136261;this.rects=[];}
-    fillRect(...v){this.add('rect',this.fillStyle,...v);this.rects.push([this.fillStyle,...v]);}
+    setTransform(){this.trace=2166136261;this.rects=[];this.ox=0;this.oy=0;
+      if(options.mapProbe){this.stack=[];this.trails=[];this.pixels=new Uint8Array(384*216);}}
+    fillRect(...v){this.add('rect',this.fillStyle,...v);this.rects.push([this.fillStyle,...v]);
+      if(!this.pixels)return;
+      const [x,y,w,h]=v,l=Math.max(0,x+this.ox),r=Math.min(384,x+this.ox+w);
+      if(l<r)for(let row=Math.max(0,y+this.oy);row<Math.min(216,y+this.oy+h);row++)
+        this.pixels.fill(this.fillStyle==='#2d7580'?1:0,row*384+l,row*384+r);}
     fillText(...v){this.add('text',this.fillStyle,this.font,...v);}
     measureText(t){return {width:String(t).length*5};}
-    save(){} restore(){} translate(...v){this.add('at',...v);}
-    beginPath(){} rect(){} clip(){} setLineDash(){} moveTo(...v){this.add(...v);}
-    lineTo(...v){this.add(...v);} stroke(){} drawImage(c,...v){this.add(c.getContext('2d').trace,...v);}
+    save(){if(this.stack)this.stack.push([this.ox,this.oy]);}
+    restore(){if(this.stack)[this.ox,this.oy]=this.stack.pop();}
+    translate(...v){this.add('at',...v);if(this.stack){this.ox+=v[0];this.oy+=v[1];}}
+    beginPath(){if(this.trails)this.trail=[];} rect(){} clip(){} setLineDash(){} moveTo(...v){this.add(...v);if(this.trail)this.trail.push(v);}
+    lineTo(...v){this.add(...v);if(this.trail)this.trail.push(v);} stroke(){if(this.trail?.length>1)this.trails.push(this.trail);} drawImage(c,...v){this.add(c.getContext('2d').trace,...v);}
   }
   class E extends Bus {
     kids=[];dataset={};attrs={};own='';constructor(tag){super();this.tagName=tag.toUpperCase();}
@@ -222,4 +229,62 @@ test('big modules earn distinct optional seals without crowding every file',()=>
   const {game,root}=rig(files);
   function has(path){game.fastTravel(path);return !!root.find(b=>b.dataset.rqAction==='boss-challenge');}
   assert.deepEqual(files.map(f=>has(f.path)),[true,true,true,true,false,false,false,true]);
+});
+
+
+test('a single lodge opens in a furnished clearing rather than open water',()=>{
+  const {game}=rig([{path:'main.py',lines:58}],{mapProbe:true});
+  game.fastTravel('main.py');
+  const scene=game.canvas.getContext('2d'),count=scene.pixels.reduce((a,b)=>a+b,0);
+  assert.ok(count<scene.pixels.length*.12,'exterior is dominated by open water: '+count);
+  assert.ok(scene.rects.filter(([col])=>col==='#42815b'||col==='#71a760').length>50,'forested village edge');
+  const frame=()=>game.seekTour(1.75).getContext('2d').trace;
+  assert.equal(frame(),frame());
+  game.destroy();
+});
+
+test('walk the actual displayed trail across unevenly packed districts',()=>{
+  const paths=Array.from({length:28},(_,i)=>'a/file'+i+'.py').concat(['b/only.py','c/only.py','d/only.py','e/only.py','f/only.py']);
+  const start='b/only.py',dest='f/only.py',files=paths.map(path=>({path,imports:path===start?[dest]:[]}));
+  const {game,doc,win,step}=rig(files,{mapProbe:true});
+  game.fastTravel(dest);
+  const landing=game.getState().position;
+  game.fastTravel(start);
+  const trails=game.canvas.getContext('2d').trails;
+  assert.equal(trails.length,1);
+  // Animation is unnecessary for this walking check. Exercise the real
+  // keyboard integrator (including solid facades, land and bridge bounds).
+  doc.hidden=true;
+  let now=1000;
+  step(now);
+  for(const [x,y] of trails[0].slice(1)){
+    let p=game.getState().position;
+    const dx=x-p.x,dy=y-p.y;
+    assert.ok(Math.abs(dx)<.01||Math.abs(dy)<.01,'street turns on a corner');
+    const horizontal=Math.abs(dx)>.01,dist=Math.abs(horizontal?dx:dy);
+    const key=horizontal?(dx>0?'ArrowRight':'ArrowLeft'):(dy>0?'ArrowDown':'ArrowUp');
+    win.send('keydown',{key,target:doc.body});
+    let left=dist;
+    while(left>.0001){const amount=Math.min(4,left);now+=1000*amount/70;step(now);left-=amount;}
+    win.send('keyup',{key});
+    p=game.getState().position;
+    assert.ok(Math.abs(p.x-x)<.01&&Math.abs(p.y-y)<.01,'waypoint blocked at '+x+','+y);
+  }
+  const p=game.getState().position;
+  assert.ok(Math.abs(p.x-landing.x)<.01&&Math.abs(p.y-(landing.y-9))<.01);
+  game.destroy();
+});
+
+test('a full archive wraps inside a one-file home and retains every record',()=>{
+  const contributors=Array.from({length:5},(_,i)=>({name:'Keeper '+i,commits:i+1}));
+  const deleted=Array.from({length:5},(_,i)=>({path:'old/file'+i+'.py',subject:'Retire module '+i}));
+  const {game,click,root}=rig([{path:'main.py'}],{world:{history:{contributors,deleted,changed:[]}}});
+  game.fastTravel('main.py');click('Visit archive garden →');
+  const positions=new Set();
+  for(const [label,detail] of [...contributors.map(o=>[o.name,'Recorded commits']),...deleted.map(o=>[o.path,o.subject])]){
+    click(label);assert.ok(root.textContent.includes(detail));
+    const state=game.getState();assert.equal(state.region,'.');positions.add(state.position.x+','+state.position.y);
+  }
+  assert.equal(positions.size,10);
+  game.destroy();
 });
