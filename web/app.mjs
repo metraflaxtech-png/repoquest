@@ -1,0 +1,49 @@
+import {scanGitHub} from './github.mjs';
+import * as core from './scan.mjs';
+const $=id=>document.getElementById(id);
+const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
+const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
+let job=null,controller=null;
+function replace(node,...items){while(node.firstChild)node.removeChild(node.firstChild);node.append(...items)}
+function closeWorld(){
+  try { controller?.destroy(); } finally { controller=null;replace(game);session.hidden=true; }
+}
+$('close').addEventListener('click',()=>{closeWorld();status.textContent='World closed.';input.focus()});
+theme.addEventListener('change',()=>controller?.setTheme(theme.value));
+cancel.addEventListener('click',()=>job?.abort());
+form.addEventListener('submit',async event=>{
+  event.preventDefault();if(job)return;
+  job=new AbortController();launch.disabled=true;cancel.hidden=false;
+  try {
+    if(!window.RepoQuest?.mount)throw Error('The game runtime did not load. Reload this page or open a prebuilt world.');
+    const world=await scanGitHub(input.value,{core,signal:job.signal,progress:msg=>{status.textContent=msg}});
+    closeWorld();session.hidden=false;
+    try{controller=window.RepoQuest.mount({world,theme:theme.value,root:game,lore:null})}catch{closeWorld();throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
+    title.textContent=world.repo.name;
+    readout.textContent=world.repo.commit.slice(0,8)+' · '+world.repo.scanned_files+' mapped / '+world.repo.total_files+' eligible files · '+world.regions.length+(world.regions.length===1?' region · ':' regions · ')+ (world.repo.truncated?'Partial map; browser limits applied.':'No history in browser scans.');
+    status.textContent='World ready. Use the arrow keys or touch controls to walk.';(controller.canvas||title).focus({preventScroll:true});session.scrollIntoView({block:'start'});
+  }catch(err){status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.'}
+  finally{job=null;launch.disabled=false;cancel.hidden=true}
+});
+function el(tag,cls,text){
+  const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
+}
+async function gallery(){
+  const cards=$('cards');
+  try {
+    const res=await fetch('./gallery.json',{credentials:'omit',redirect:'error'});
+    if(!res.ok)throw Error();const entries=await res.json();if(!Array.isArray(entries))throw Error();
+    const fragment=document.createDocumentFragment();
+    for(const [i,item] of entries.entries()){
+      if(typeof item.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)||!item.title||typeof item.repo!=='string'||!Number.isSafeInteger(item.files)||!Number.isSafeInteger(item.regions)||!/^[a-f0-9]{40}$/i.test(item.commit))throw Error();
+      const a=el('a','card');a.href='./worlds/'+item.slug+'/index.html';
+      const img=el('img');img.alt='';img.src='./worlds/'+item.slug+'/card.png';img.loading='lazy';img.decoding='async';img.width=600;img.height=338;
+      const info=el('div','card-info');
+      info.append(el('p','eyebrow','FIELD '+String(i+1).padStart(2,'0')+' / '+item.commit.slice(0,8)),el('h3','',item.title),el('p','fine',item.repo+' · '+item.files+(item.files===1?' file · ':' files · ')+item.regions+(item.regions===1?' region':' regions')));
+      a.append(img,info);fragment.append(a);
+    }
+    if(!entries.length)fragment.append(el('p','empty fine','No prebuilt worlds are included in this edition yet. Paste a repository above to map it.'));
+    replace(cards,fragment);
+  }catch{replace(cards,el('p','empty fine','The world index could not be loaded. Paste a repository above, or reload this page.'))}
+}
+gallery();

@@ -1,0 +1,216 @@
+// Deterministic world schema v1. Mirrored by skills/repoquest/scripts/scan.py.
+// This module is pure: no DOM, network, filesystem, source evaluation or timestamps.
+const types = {
+  Python:'py pyi',JavaScript:'js jsx mjs cjs',TypeScript:'ts tsx mts cts',Go:'go',Rust:'rs',
+  Java:'java',Ruby:'rb',PHP:'php',C:'c h','C++':'cpp cc cxx hpp hh hxx','C#':'cs',Shell:'sh bash zsh',
+  Kotlin:'kt kts',Swift:'swift',Scala:'scala',Dart:'dart',Lua:'lua',Elixir:'ex exs',Haskell:'hs',
+  Julia:'jl',R:'r',Zig:'zig',HTML:'html htm',CSS:'css scss less',Vue:'vue',Svelte:'svelte',
+  Markdown:'md markdown',Text:'txt rst adoc',YAML:'yml yaml',JSON:'json',TOML:'toml',XML:'xml',
+  SQL:'sql',Config:'ini cfg conf properties'
+};
+const ext = new Map(Object.entries(types).flatMap(([lang,list])=>list.split(' ').map(x=>[x,lang])));
+const names = new Map(Object.entries({makefile:'Make',dockerfile:'Docker',license:'Text',copying:'Text',
+  readme:'Text',changelog:'Text','go.mod':'Config',gemfile:'Ruby',rakefile:'Ruby','cmakelists.txt':'CMake',justfile:'Make'}));
+const wordset = s=>new Set(s.split(' '));
+const skipDirs=wordset('node_modules vendor vendors target build dist out coverage __pycache__ env venv bower_components site-packages third_party generated');
+const skipFiles=wordset('package-lock.json npm-shrinkwrap.json composer.lock cargo.lock yarn.lock pnpm-lock.yaml go.sum poetry.lock uv.lock world.json lore.json repoquest.html');
+const secret=/(?:^|[._-])(?:credentials?|secrets?|passwords?|private[-_]?keys?|service[-_]?account|id_rsa|id_ed25519)(?:[._-]|$)/i;
+const invalidPath=/[\x00-\x1f\x7f\\:\uD800-\uDFFF]/u;
+export const LIMIT_WARNING='Scan limits omitted eligible files.';
+export function compare(a,b) {
+  if (a===b) return 0;
+  const A=a[Symbol.iterator](),B=b[Symbol.iterator]();
+  for (;;) {
+    const x=A.next(),y=B.next();
+    if(x.done || y.done) return x.done ? -1 : 1;
+    const d=x.value.codePointAt(0)-y.value.codePointAt(0); if(d) return d;
+  }
+}
+export function eligible(path) {
+  if(typeof path!=='string'||!path||[...path].length>1024||invalidPath.test(path)) return null;
+  const parts=path.split('/');
+  if(parts.some(p=>!p||p==='.'||p==='..'||[...p].length>255||(p.startsWith('.')&&p!=='.github')||skipDirs.has(p.toLowerCase())||secret.test(p))) return null;
+  const base=parts[parts.length-1].toLowerCase();
+  if(skipFiles.has(base)||/\.(?:min|bundle)\.(?:js|css)$/.test(base)) return null;
+  return names.get(base)||ext.get(base.includes('.')?base.slice(base.lastIndexOf('.')+1):'')||null;
+}
+const hashLang=wordset('Python Ruby PHP Shell YAML TOML Make Docker Config R Julia Elixir');
+const slashLang=wordset('JavaScript TypeScript Go Rust Java PHP C C++ C# Kotlin Swift Scala Dart Zig JSON Vue Svelte');
+const dashLang=wordset('SQL Lua Haskell'), htmlLang=wordset('HTML XML Markdown Vue Svelte');
+const backticks=wordset('JavaScript TypeScript Go Ruby Shell'), longLang=wordset('Ruby JavaScript TypeScript Go');
+function lex(source,lang) {
+  const clean=[],mask=[]; let state='',end='',todos=0;
+  const quotes=backticks.has(lang)?"'\"\x60":"'\"";
+  function count(s){todos+=(s.match(/\b(?:TODO|FIXME)\b/g)||[]).length}
+  for(const line of source.split('\n')){
+    let i=0,out='',bare='';
+    while(i<line.length){
+      const c=line[i];
+      if(state==='comment'){
+        let j=line.indexOf(end,i);j=j<0?line.length:j+end.length;
+        const seg=line.slice(i,j);count(seg);out+=' '.repeat(j-i);bare+=' '.repeat(j-i);if(seg.endsWith(end))state='';i=j;
+      } else if(state==='quote'){
+        let j=i;while(j<line.length){if(line.startsWith(end,j)){j+=end.length;state='';break}j+=line[j]==='\\'?2:1}
+        out+=' '.repeat(j-i);bare+=' '.repeat(j-i);i=j;
+      } else if((hashLang.has(lang)&&c==='#')||(slashLang.has(lang)&&line.startsWith('//',i))||(dashLang.has(lang)&&line.startsWith('--',i))){
+        count(line.slice(i));break;
+      } else if(((slashLang.has(lang)||lang==='CSS')&&line.startsWith('/*',i))||(htmlLang.has(lang)&&line.startsWith('<!--',i))){
+        end=line.startsWith('<!--',i)?'-->':'*/';state='comment';const len=end==='-->'?4:2;i+=len;out+=' '.repeat(len);bare+=' '.repeat(len);
+      } else if(quotes.includes(c)){
+        end=lang==='Python'&&line.startsWith(c.repeat(3),i)?c.repeat(3):c;
+        let j=i+end.length;
+        while(j<line.length&&!line.startsWith(end,j))j+=line[j]==='\\'?2:1;
+        if(j<line.length){j+=end.length;out+=end.length===1?line.slice(i,j):' '.repeat(j-i)}
+        else {j=line.length;out+=' '.repeat(j-i);if(end.length===3||c==='\x60'||(longLang.has(lang)&&line.endsWith('\\')))state='quote'}
+        bare+=' '.repeat(j-i);i=j;
+      } else {
+        let j=i+1;while(j<line.length&&!"'\"\x60/#-<".includes(line[j]))j++;
+        const seg=line.slice(i,j);out+=seg;bare+=seg;i=j;
+      }
+    } if(strip(out)){clean.push(out);mask.push(bare)}
+  }
+  return {clean,mask,todos};
+}
+// Python parser patterns use re.ASCII for declarations and most import statements.
+// JS's \s includes NBSP and other Unicode spaces: preserve the source scanner's contract.
+const asciiCache=new Map();
+function ascii(re){
+  const key=re.source+' / '+re.flags;
+  if(!asciiCache.has(key))asciiCache.set(key,new RegExp(re.source.split('\\s').join('[\\x09-\\x0d\\x20]').split('(.+)').join('([^\\n]+)'),re.flags));
+  return asciiCache.get(key);
+}
+const strip=s=>s.replace(/^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g,'');
+const declaration = {
+  Python:[[/^\s*(?:async\s+)?def\s+([a-zA-Z_]\w*)\b/,'function'],[/^\s*class\s+([a-zA-Z_]\w*)\b/,'class']],
+  JavaScript:[[/\b(?:function\s*\*?\s*|class\s+)([a-zA-Z_]\w*)\b/,'js']],
+  TypeScript:[[/\b(function|class|interface|enum)\s+([a-zA-Z_]\w*)\b/,'capture']],
+  Go:[[/^\s*func\s+(?:\([^)]*\)\s*)?([a-zA-Z_]\w*)\b/,'function'],[/^\s*type\s+([a-zA-Z_]\w*)\b/,'type']],
+  Rust:[[/\b(fn|struct|enum|trait|mod)\s+([a-zA-Z_]\w*)\b/,'capture']],
+  Ruby:[[/^\s*(def|class|module)\s+(?:self\.)?([a-zA-Z_]\w*)\b/,'capture']],
+  C:[[/^\s*(?:(?:static|inline|extern|const)\s+)*(?:void|int|char|long|short|double|float|unsigned|size_t|bool)\s+\**([a-zA-Z_]\w*)\s*\(/,'function']]
+};
+for(const lang of ['Java','C#','C++','PHP'])declaration[lang]=[[/\b(class|interface|enum|struct|trait|function)\s+([a-zA-Z_]\w*)\b/,'capture']];
+function symbols(lines,lang) {
+  const result=[],seen=new Set();
+  for(const line of lines)for(const [pattern,mode] of declaration[lang]||[]){
+    const m=ascii(pattern).exec(line);if(!m)continue;
+    const kind=mode==='capture'?({def:'function',fn:'function',mod:'module'}[m[1]]||m[1]):mode==='js'?(m[0].startsWith('class')?'class':'function'):mode;
+    const name=mode==='capture'?m[2]:m[1],key=kind+' '+name;
+    if(!seen.has(key)){seen.add(key);result.push({name,kind});if(result.length===32)return result}
+  }return result;
+}
+const directory=p=>p.slice(0,p.lastIndexOf('/')<0?0:p.lastIndexOf('/'));
+function join(...parts){
+  let joined=''; for(const p of parts){if(p.startsWith('/'))joined=p;else joined+=(joined&&!joined.endsWith('/')?'/':'')+p}
+  const abs=joined.startsWith('/'), out=[];
+  for(const p of joined.split('/')){if(!p||p==='.')continue;if(p==='..'){if(out.length&&out[out.length-1]!=='..')out.pop();else if(!abs)out.push(p)}else out.push(p)}
+  return (abs?'/':'')+out.join('/')||'.';
+}
+const jsExt=['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.json'];
+function edges(rows,source){
+  const paths=new Set(rows.map(r=>r.path)),dirs=new Map(),packages=new Map(),modules=new Map();
+  let budget=2_000_000,limited=false;const utf8=new TextEncoder(),widths=new Map(rows.map(r=>[r.path,utf8.encode(r.path).length]));
+  const append=(map,key,val)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(val)};
+  const namespaceLang=new Set(['Java','C#','PHP']);
+  for(const r of rows){
+    const p=r.path,d=directory(p),lang=r.language;append(dirs,d,p);
+    if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
+      for(const line of source.get(p).clean){const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(d,m[1]);break}}
+    }
+    if(namespaceLang.has(lang)){
+      let ns='';const sep=lang==='PHP'?'\\':'.',marker=lang==='Java'?'package':'namespace';
+      for(const line of source.get(p).mask){const m=ascii(new RegExp('\\b'+marker+'\\s+([\\w.\\\\]+)')).exec(line);if(m){ns=m[1];while(ns.startsWith(sep))ns=ns.slice(1);while(ns.endsWith(sep))ns=ns.slice(0,-1);break}}
+      for(const s of r.symbols)if(['class','interface','enum','struct','trait'].includes(s.kind)){
+        append(packages,lang+':'+ns,p);append(packages,lang+':'+(ns?ns+sep:'')+s.name,p);
+      }
+    }
+  }
+  for(const row of rows){
+    const p=row.path,d=directory(p),lang=row.language,hits=new Set();
+    const choose=cs=>{for(const c of cs)if(paths.has(c)){hits.add(c);return true}return false};
+    const py=(base,module)=>{const t=module?join(base,module.split('.').join('/')):base||'.';return choose([t+'.py',t+'.pyi',join(t,'__init__.py'),join(t,'__init__.pyi')])};
+    let goBlock=false;
+    const facts=source.get(p);
+    for(let i=0;i<facts.clean.length;i++){
+      const line=facts.clean[i],bare=facts.mask[i];
+      function* codeMatches(pattern){for(const m of line.matchAll(ascii(pattern)))if(strip(bare[m.index]||''))yield m}
+      if(lang==='Python'){
+        const m=ascii(/^\s*from\s+([.\w]+)\s+import\s+(.+)/).exec(line);
+        if(m){const level=/^\.*/.exec(m[1])[0].length,base=level?join(d,...Array(Math.min(1025,Math.max(0,level-1))).fill('..')):'',mod=m[1].slice(level);
+          for(const part of m[2].replace(/^[() ]+|[() ]+$/g,'').split(',')){const v=/^[A-Za-z_]\w*/.exec(strip(part));const sub=(mod?mod+'.':'')+(v?v[0]:'');if(!v||(!py(base,sub)&&!(!level&&py('src',sub)))){if(!py(base,mod)&&!level)py('src',mod)}}
+        }else{const m=/^\s*import\s+(.+)/.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
+      }else if(lang==='JavaScript'||lang==='TypeScript'){
+        for(const m of codeMatches(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}\/[^"'\r\n]*)["']/g)){
+          const base=join(d,m[1]),cs=[base,...jsExt.map(x=>base+x),...jsExt.map(x=>join(base,'index'+x))];if(base.endsWith('.js'))cs.push(base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx');choose(cs);
+        }
+      }else if(lang==='Go'){
+        if(/^\s*import\s*\(/.test(line))goBlock=true;
+        if(goBlock||/^\s*import\s/.test(line))for(const m of line.matchAll(/["\x60]([^"\x60]+)["\x60]/g)){
+          for(const [md,mod]of modules)if(m[1]===mod||m[1].startsWith(mod+'/')){
+            const dest=join(md,m[1].slice(mod.length).replace(/^\/+/,''));for(const path of dirs.get(dest==='.'?'':dest)||[])if(path.endsWith('.go')&&!path.endsWith('_test.go')&&path!==p)hits.add(path);
+          }
+        }if(goBlock&&line.includes(')'))goBlock=false;
+      }else if(lang==='Rust'){
+        const stem=p.slice(p.lastIndexOf('/')+1).slice(0,-3),parent=['main','lib','mod'].includes(stem)?d:join(d,stem);
+        const m=/\bmod\s+([A-Za-z_]\w*)\s*;/.exec(bare);if(m){const base=join(parent,m[1]);choose([base+'.rs',join(base,'mod.rs')])}
+        const u=ascii(/\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/).exec(bare);
+        if(u){const parents=p.split('/').slice(0,-1);const base=u[1]==='crate'?parents.slice(0,parents.lastIndexOf('src')+1).join('/'):u[1]==='super'?directory(parent):parent;
+          const pieces=u[2].split('::',513);while(pieces.length){const t=join(base,...pieces);if(choose([t+'.rs',join(t,'mod.rs')]))break;pieces.pop()}}
+      }else if(namespaceLang.has(lang)){
+        const pattern={'Java':/\bimport\s+(?:static\s+)?([\w.*]+)\s*;/g,'C#':/\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;/g,'PHP':/\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;/g}[lang];
+        for(const m of codeMatches(pattern)){
+          const name=m[1].replace(/[.*]+$/,'').replace(/^\\+|\\+$/g,'');let found=packages.get(lang+':'+name);
+          if(!found&&lang==='Java'&&m[0].includes('static '))found=packages.get(lang+':'+name.split('.').slice(0,-1).join('.'));
+          for(const target of found||[])if(target!==p)hits.add(target);
+        }
+        if(lang==='PHP')for(const m of codeMatches(/\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']/g)){
+          const ref=m[1]?m[2].replace(/^\/+/,''):m[2];choose([join(d,ref),ref]);
+        }
+      }else if(lang==='Ruby'){
+        for(const m of codeMatches(/\brequire(_relative)?\s*\(?\s*["']([^"']+)["']/g))
+          choose((m[1]?[d]:['lib','']).flatMap(root=>[join(root,m[2]),join(root,m[2])+'.rb']));
+      }else if(lang==='C'||lang==='C++'){
+        const m=/^\s*#\s*include\s*"([^"]+)"/.exec(line);if(m)choose([join(d,m[1]),m[1],join('include',m[1])]);
+      }
+    }
+    for(const q of [...hits].sort(compare)){
+      const cost=widths.get(p)+widths.get(q)+32;
+      if(row.imports.length>=64||cost>budget){limited=true;continue}
+      row.imports.push(q);budget-=cost;
+    }
+  }return limited;
+}
+function cycles(rows) {
+  const graph=new Map(rows.map(r=>[r.path,r])),order=[],seen=new Set(),result=[];
+  for(const row of rows){if(seen.has(row.path))continue;seen.add(row.path);const stack=[[row.path,0]];
+    while(stack.length){const top=stack[stack.length-1],neighbors=graph.get(top[0]).imports;
+      if(top[1]>=neighbors.length){order.push(top[0]);stack.pop();continue}
+      const v=neighbors[top[1]++];if(!seen.has(v)){seen.add(v);stack.push([v,0])}}
+  }
+  seen.clear();for(const p of order.reverse()){
+    if(seen.has(p))continue;const members=[],todo=[p];seen.add(p);
+    while(todo.length){const v=todo.pop();members.push(v);for(const other of graph.get(v).imported_by)if(!seen.has(other)){seen.add(other);todo.push(other)}}
+    if(members.length>1||graph.get(p).imports.includes(p))result.push(members.sort(compare));
+  }return result.sort((a,b)=>compare(a[0],b[0]));
+}
+export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024}={}) {
+  for(const [n,hard] of [[maxFiles,1000],[maxBytes,12*1024*1024],[perFile,128*1024]])
+    if(!Number.isSafeInteger(n)||n<0||n>hard)throw Error('scan limit exceeds supported bounds');
+  if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
+  const entries=[...(records instanceof Map?records:Object.entries(records))].filter(([p])=>eligible(p)).sort((a,b)=>compare(a[0],b[0]));
+  const files=[],source=new Map(),regions=new Map(),byPath=new Map(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let used=0,truncated=false;
+  for(const [p,bytes] of entries){
+    if(files.length>=maxFiles||bytes.length>perFile||bytes.length>maxBytes-used){truncated=true;continue}
+    used+=bytes.length;
+    if(bytes.includes(0))continue;let txt;try{txt=decoder.decode(bytes).replace(/\r\n?/g,'\n')}catch{continue}
+    const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);
+    const row={path:p,language:lang,bytes:bytes.length,lines:(txt.match(/\n/g)||[]).length+Number(Boolean(txt)&&!txt.endsWith('\n')),imports:[],imported_by:[],todos:facts.todos,symbols:symbols(facts.mask,lang)};
+    files.push(row);byPath.set(p,row);const reg=p.includes('/')?p.split('/')[0]:'.';
+    if(!regions.has(reg))regions.set(reg,[]);regions.get(reg).push(p);
+  }
+  const limited=edges(files,source);for(const row of files)for(const other of row.imports)byPath.get(other).imported_by.push(row.path);
+  name=strip(String(name));if(!name||[...name].length>200||/[\x00-\x1f\x7f/@\\:\uD800-\uDFFF]/u.test(name))name='repository';
+  return {schema_version:1,repo:{name,commit,total_files:entries.length,scanned_files:files.length,truncated},files,
+    regions:[...regions.keys()].sort(compare).map(n=>({name:n,paths:regions.get(n)})),cycles:cycles(files),history:null,warnings:[...(truncated?[LIMIT_WARNING]:[]),...(limited?['Dependency link limits omitted edges; cycles may be incomplete.']:[])]};
+}

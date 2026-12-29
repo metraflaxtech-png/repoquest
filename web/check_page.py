@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Exercise the actual staged Pages app in Chromium, with all requests intercepted."""
+import argparse
+import json
+import mimetypes
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+
+def verify(site, executable=None, screenshots=None):
+    from playwright.sync_api import sync_playwright
+    fixture = b'import helper\n# TODO: add a field\n'
+    helper = b'def answer():\n    return 42\n'
+    sha, tree, a, b = ('a' * 40, 'b' * 40, '1' * 40, '2' * 40)
+    pre = 'https://api.github.com/repos/atlas/fixture'
+    records = {
+        pre: {'name': 'fixture', 'private': False, 'default_branch': 'main'},
+        pre + '/commits?sha=main&per_page=1': [{'sha': sha, 'commit': {'tree': {'sha': tree}}}],
+        pre + '/git/trees/' + tree + '?recursive=1': {'truncated': False, 'tree': [
+            {'path': p, 'mode': '100644', 'type': 'blob', 'sha': h, 'size': len(raw)}
+            for p, h, raw in [('app.py', a, fixture), ('helper.py', b, helper)]]},
+        pre + '/git/blobs/' + a: fixture, pre + '/git/blobs/' + b: helper,
+    }
+    site = Path(site).resolve()
+    manifest = json.loads((site / 'gallery.json').read_text(encoding='utf-8'))
+    base = 'https://repoquest.test/atlas/'
+    if screenshots:
+        screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        args = {'headless': True}
+        if executable:
+            args['executable_path'] = executable
+        browser = p.chromium.launch(**args)
+        try:
+            for width, height in [(1280, 800), (390, 844), (320, 640)]:
+                ctx = browser.new_context(viewport={'width': width, 'height': height},
+                                          has_touch=width < 500, service_workers='block',
+                                          reduced_motion='reduce')
+                errors, upstream, unexpected = [], [], []
+                def route(r):
+                    url = r.request.url
+                    if url in records:
+                        upstream.append(url)
+                        body = records[url]
+                        if isinstance(body, bytes):
+                            r.fulfill(body=body, content_type='application/octet-stream',
+                                      headers={'Access-Control-Allow-Origin': '*'})
+                        else:
+                            r.fulfill(json=body, headers={'Access-Control-Allow-Origin': '*'})
+                    elif url == pre.replace('fixture', 'absent'):
+                        r.fulfill(status=404, body='', headers={'Access-Control-Allow-Origin': '*'})
+                    elif url.startswith(base):
+                        name = unquote(urlsplit(url).path)[len('/atlas/'):] or 'index.html'
+                        src = (site / name).resolve()
+                        if site not in src.parents or not src.is_file():
+                            unexpected.append(url)
+                            r.abort()
+                        else:
+                            mime = 'text/javascript' if src.suffix in ('.mjs', '.js') else mimetypes.guess_type(src.name)[0] or 'application/octet-stream'
+                            r.fulfill(body=src.read_bytes(), content_type=mime)
+                    else:
+                        unexpected.append(url)
+                        r.abort()
+                ctx.route('**/*', route)
+                page = ctx.new_page()
+                page.on('pageerror', lambda exc: errors.append(str(exc)))
+                page.goto(base)
+                if manifest:
+                    page.locator('.card').first.wait_for()
+                    assert page.locator('.card').count() == len(manifest)
+                else:
+                    page.locator('#cards .empty').wait_for()
+                def no_overflow():
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'overflow at ' + str(width)
+                no_overflow()
+                assert not upstream, 'Landing unexpectedly requested GitHub'
+                if screenshots:
+                    page.screenshot(path=str(screenshots / ('landing-' + str(width) + '.png')))
+                page.locator('#repository').fill('atlas/fixture')
+                page.locator('#launch').click()
+                page.locator('#game canvas').first.wait_for()
+                assert page.locator('#playing').inner_text() == 'fixture'
+                assert '2 mapped / 2 eligible' in page.locator('#readout').inner_text()
+                assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
+                page.locator('#theme').select_option('night')
+                assert page.locator('#game .rq').get_attribute('data-theme') == 'night'
+                no_overflow()
+                if screenshots:
+                    page.screenshot(path=str(screenshots / ('session-' + str(width) + '.png')))
+                page.locator('#close').click()
+                assert page.locator('#play').is_hidden()
+                page.locator('#repository').fill('atlas/absent')
+                page.locator('#launch').click()
+                page.get_by_text('Repository or revision not found.', exact=False).wait_for()
+                assert not errors, errors
+                assert not unexpected, unexpected
+                assert len(upstream) == 5, upstream
+                print(f'{width}×{height}: staged page, gallery index, no overflow, mocked repository, real canvas, palette, close, error state')
+                ctx.close()
+        finally:
+            browser.close()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('site', type=Path)
+    parser.add_argument('--browser', help='Installed Chromium executable (default: Playwright browser)')
+    parser.add_argument('--screenshots', type=Path, help='Optional local screenshot directory')
+    args = parser.parse_args()
+    verify(args.site, args.browser, args.screenshots)
