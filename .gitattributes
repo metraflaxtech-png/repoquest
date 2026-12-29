@@ -7,3 +7,6 @@ web/worlds/**/*.png -text
 media/**/*.png -text
 media/*.webp -text
 media/*.gif -text
+
+# Keep the executable CLI shebang portable, including autocrlf checkouts.
+cli/repoquest text eol=lf
