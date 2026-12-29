@@ -18,6 +18,9 @@ SCRIPTS = ROOT / "skills/repoquest/scripts"
 spec = importlib.util.spec_from_file_location("rq_export_media", SCRIPTS / "export_media.py")
 media = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(media)
+gspec = importlib.util.spec_from_file_location("rq_capture_gallery", ROOT / "media/capture_gallery.py")
+gallery = importlib.util.module_from_spec(gspec)
+gspec.loader.exec_module(gallery)
 
 
 class MediaTests(unittest.TestCase):
@@ -62,6 +65,19 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(dest.read_bytes(), b"arrived while rendering")
         self.assertFalse(list(self.folder.glob(".repoquest-*")))
 
+    def test_symlink_destination_leaves_target_intact(self):
+        target = self.folder / "original.png"
+        target.write_bytes(b"original")
+        link = self.folder / "link.png"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            media.options([str(self.html), "--card", str(link)])
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(target.read_bytes(), b"original")
+
     def test_capture_failure_cleans_stage(self):
         dest = self.folder / "card.png"
         with patch.object(media, "capture", side_effect=ValueError("no browser")):
@@ -88,10 +104,31 @@ class MediaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             media.png_data("data:image/png;base64,d29ybGQ=")
 
+    def test_gallery_checks_embedded_pin_and_nonempty_world(self):
+        pin = {"title": "Test", "commit": "a"*40, "theme": "night"}
+        data = {"theme": "night", "world": {"files": [{"path": "main.py"}],
+                "repo": {"commit": pin["commit"], "name": "Test", "scanned_files": 1}}}
+        def write():
+            self.html.write_text('<script type="application/json" id="repoquest-data">' +
+                                 json.dumps(data) + '</script>', encoding="utf-8")
+        write()
+        self.assertEqual(len(gallery.source_hash(self.html, pin)), 64)
+        for field in ("commit", "title", "theme"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                gallery.source_hash(self.html, dict(pin, **{field: "wrong"}))
+        data["world"]["files"] = []
+        data["world"]["repo"]["scanned_files"] = 0
+        write()
+        with self.assertRaises(ValueError):
+            gallery.source_hash(self.html, pin)
+
     @unittest.skipUnless(os.environ.get("REPOQUEST_TEST_MEDIA") == "1", "set REPOQUEST_TEST_MEDIA=1 for installed Chromium/FFmpeg")
     def test_actual_world_to_card_and_animation(self):
         src = self.folder / "src"
         src.mkdir()
+        # Scope this real scan to the fixture even if the temporary directory
+        # itself lives inside another checkout or restricted workspace.
+        subprocess.run(["git", "init", "--quiet", str(src)], check=True)
         shutil.copyfile(SCRIPTS/"export_media.py", src/"export_media.py")
         world = self.folder/"scan.json"
         subprocess.run([sys.executable, str(SCRIPTS/"scan.py"), str(src), "-o", str(world)], check=True)

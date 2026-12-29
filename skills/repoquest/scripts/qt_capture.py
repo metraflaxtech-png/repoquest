@@ -41,15 +41,19 @@ def run(job):
             raise ValueError("page evaluation timed out")
         return str(result)
 
-    widget.setHtml("<!doctype html><meta charset=utf-8><title>Offline capture</title>")
-    deadline = time.monotonic() + 5
-    while evaluate("document.title") != "Offline capture":
-        if time.monotonic() > deadline:
-            raise ValueError("offscreen document did not load")
-        time.sleep(.01)
-    renderer = evaluate("navigator.userAgent")
+    renderer = ""
     i, shape = 0, None
     for n, source in enumerate(job["html"]):
+        title = "Offline capture " + str(n)
+        widget.setHtml("<!doctype html><meta charset=utf-8><title>" + title + "</title>")
+        deadline = time.monotonic() + 5
+        while evaluate("document.title") != title:
+            if time.monotonic() > deadline:
+                raise ValueError("offscreen document did not load")
+            time.sleep(.01)
+        if evaluate("typeof window.repoquestGame") != "undefined":
+            raise ValueError("previous world did not unload")
+        renderer = evaluate("navigator.userAgent")
         src = Path(source)
         html = src.read_text("utf-8")
         # Reject unrelated local HTML rather than treating a marker-less page
