@@ -77,7 +77,8 @@ def check(root, minimum, strict_current_gallery=False):
             raise ValueError("gallery world does not match its manifest: " + slug)
         if strict_current_gallery:
             pin = by_slug[slug]
-            if any(pin[key] != item[key] for key in ("slug", "title", "repo", "commit")) or payload["theme"] != pin["theme"]:
+            if (any(pin[key] != item[key] for key in ("slug", "title", "repo", "commit"))
+                    or payload["theme"] != pin["theme"] or world["repo"]["name"] != pin["title"]):
                 raise ValueError("gallery world differs from its source pin: " + slug)
             rebuilt = builder["render"](world, payload["theme"], payload["lore"])
             if source != rebuilt:

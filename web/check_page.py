@@ -106,7 +106,7 @@ def verify(site, executable=None, screenshots=None):
                     page.get_by_role('button', name='Resume preview').wait_for()
                     still = scene.evaluate('c=>c.toDataURL()')
                     page.wait_for_timeout(350)
-                    assert scene.evaluate('c=>c.toDataURL()') == still, 'reduced motion must start still'
+                    assert scene.evaluate('c=>c.toDataURL()') == still, 'reduced motion must pause the preview'
                     page.get_by_role('button', name='Resume preview').click()
                     page.wait_for_function("s=>document.querySelector('#preview-scene').toDataURL()!==s", arg=still)
                     page.get_by_role('button', name='Pause preview').click()
