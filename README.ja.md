@@ -4,7 +4,7 @@
 
 <p align="center"><strong>コードベースを、ブラウザーで遊べるドット絵の冒険マップに。</strong><br>Claude Code、Codex、Gemini CLI、Grok などのコーディングエージェント向け。API キーは不要です。</p>
 
-<p align="center"><a href="#demo">デモで遊ぶ</a> · <a href="#quickstart">クイックスタート</a> · <a href="#mapping">マップの見方</a> · <a href="#prompts">頼み方の例</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">デモで遊ぶ</a> · <a href="#quickstart">クイックスタート</a> · <a href="#mapping">マップの見方</a> · <a href="#prompts">頼み方の例</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
 
 <table align="center">
 <tr>
@@ -18,6 +18,8 @@
 </table>
 
 <p align="center"><a href="media/demo.gif">12 秒のマップツアーを見る</a></p>
+
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">公開 GitHub リポジトリの URL を貼り付けるだけで遊べます。インストールは不要です。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
 
 地図でファイルを見つけたら、番人を訪ねて依存関係の台帳を開いてみてください。どのファイルからインポートされているかが分かります。行数が最も多いファイルでは石の番人に挑戦できます。ゲームもファイル索引も、HTML ファイルひとつに収まります。
 
@@ -105,17 +107,17 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 ## ギャラリー
 
-**World shelf** には、特定のコミットから作ったマップが並んでいます。GitHub を再スキャンする必要はありません。リンク先の HTML ファイルをダウンロードすると、ブラウザーでオフラインでも遊べます。
+特定のコミットから作ったマップは、GitHub を再スキャンせずに遊べます。オフラインで遊ぶには、右端の HTML ファイルをダウンロードしてブラウザーで開いてください。
 
-| マップの HTML | ファイル数 | エリア数 |
-| --- | ---: | ---: |
-| [RepoQuest](web/worlds/repoquest/index.html) | 50 | 7 |
-| [Branchweft](web/worlds/branchweft/index.html) | 56 | 6 |
-| [Giget](web/worlds/giget/index.html) | 32 | 5 |
-| [LSD](web/worlds/lsd/index.html) | 73 | 6 |
-| [Color](web/worlds/color/index.html) | 79 | 4 |
-| [Pipenv](web/worlds/pipenv/index.html) | 967 | 10 |
-| [pytest-xdist](web/worlds/pytest-xdist/index.html) | 62 | 7 |
+| マップ | ファイル数 | エリア数 | オフライン HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
 ## 仕組み
 

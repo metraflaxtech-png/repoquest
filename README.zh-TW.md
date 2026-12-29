@@ -4,7 +4,7 @@
 
 <p align="center"><strong>把程式碼變成一場像素冒險，在瀏覽器裡邊探索邊認識專案。</strong><br>適用於 Claude Code、Codex、Gemini CLI、Grok 等程式開發助理。不需要 API 金鑰。</p>
 
-<p align="center"><a href="#demo">試玩</a> · <a href="#quickstart">快速上手</a> · <a href="#mapping">地圖圖例</a> · <a href="#prompts">提示範例</a> · <a href="#gallery">地圖集</a> · <a href="CHANGELOG.md">更新紀錄</a></p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">試玩</a> · <a href="#quickstart">快速上手</a> · <a href="#mapping">地圖圖例</a> · <a href="#prompts">提示範例</a> · <a href="#gallery">地圖集</a> · <a href="CHANGELOG.md">更新紀錄</a></p>
 
 <table align="center">
 <tr>
@@ -18,6 +18,8 @@
 </table>
 
 <p align="center"><a href="media/demo.gif">觀看 12 秒地圖導覽</a></p>
+
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">貼上任意公開 GitHub 儲存庫即可試玩，無需安裝。</a></strong><br><a href="#demo">在本機執行示範</a></p>
 
 在地圖上找到檔案，拜訪守門人，翻開相依關係簿，就能查看哪些檔案匯入了它。行數最多的檔案旁還有石像守衛等你挑戰。遊戲和檔案索引都在同一個 HTML 檔裡。
 
@@ -105,17 +107,17 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 ## 地圖集
 
-**World shelf** 收錄的是固定版本的地圖，不需要重新掃描 GitHub。也可以下載以下連結中的 HTML 檔，在瀏覽器中離線開啟。
+這些地圖均來自固定版本，遊玩時不必掃描 GitHub。若要離線遊玩，請下載最後一欄的 HTML 檔，並在瀏覽器中開啟。
 
-| 世界檔案 | 檔案數 | 區域數 |
-| --- | ---: | ---: |
-| [RepoQuest](web/worlds/repoquest/index.html) | 50 | 7 |
-| [Branchweft](web/worlds/branchweft/index.html) | 56 | 6 |
-| [Giget](web/worlds/giget/index.html) | 32 | 5 |
-| [LSD](web/worlds/lsd/index.html) | 73 | 6 |
-| [Color](web/worlds/color/index.html) | 79 | 4 |
-| [Pipenv](web/worlds/pipenv/index.html) | 967 | 10 |
-| [pytest-xdist](web/worlds/pytest-xdist/index.html) | 62 | 7 |
+| 世界 | 檔案數 | 區域數 | 離線 HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
 ## 運作方式
 

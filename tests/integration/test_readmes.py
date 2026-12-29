@@ -86,23 +86,17 @@ class Readmes(unittest.TestCase):
     def test_gallery_rows_match_staged_worlds(self):
         entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
         self.assertGreaterEqual(len(entries), 6)
+        base = "https://metraflaxtech-png.github.io/repoquest/"
         for name in NAMES:
             text = (ROOT / name).read_text("utf-8")
             for row in entries:
-                title = re.escape(row["title"])
-                match = re.search(
-                    rf"^\| \[{title}\]\(([^)]+)\) \| {row['files']} \| {row['regions']} \|$",
-                    text, re.M
-                )
-                self.assertIsNotNone(match, (name, row["slug"]))
-                address = urlsplit(match.group(1))
-                suffix = "/worlds/" + row["slug"] + "/"
-                if address.scheme:
-                    self.assertEqual(address.scheme, "https", name)
-                    self.assertTrue(address.netloc, name)
-                    self.assertTrue(address.path.endswith((suffix, suffix + "index.html")), name)
-                else:
-                    self.assertEqual(address.path, "web" + suffix + "index.html", name)
+                slug, title = row["slug"], row["title"]
+                address = base + "worlds/" + slug + "/index.html"
+                archived = "web/worlds/" + slug + "/index.html"
+                expected = f"| [{title}]({address}) | {row['files']} | {row['regions']} | [HTML]({archived}) |"
+                self.assertIn(expected, text, name)
+                self.assertTrue((ROOT / archived).is_file())
+            self.assertEqual(text.count(f'href="{base}"'), 2, name)
             self.assertIn('href="media/demo.gif"', text)
 
     def test_examples_and_links_in_all_languages(self):

@@ -4,7 +4,7 @@
 
 <p align="center"><strong>把代码仓库变成像素冒险，在浏览器里边走边读代码。</strong><br>面向 Claude Code、Codex、Gemini CLI、Grok 等编程助手。无需 API 密钥。</p>
 
-<p align="center"><a href="#demo">试玩</a> · <a href="#quickstart">快速上手</a> · <a href="#mapping">地图图例</a> · <a href="#prompts">提示词</a> · <a href="#gallery">地图集</a> · <a href="CHANGELOG.md">更新日志</a></p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">试玩</a> · <a href="#quickstart">快速上手</a> · <a href="#mapping">地图图例</a> · <a href="#prompts">提示词</a> · <a href="#gallery">地图集</a> · <a href="CHANGELOG.md">更新日志</a></p>
 
 <table align="center">
 <tr>
@@ -18,6 +18,8 @@
 </table>
 
 <p align="center"><a href="media/demo.gif">观看 12 秒地图导览</a></p>
+
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">粘贴任意公开 GitHub 仓库即可试玩，无需安装。</a></strong><br><a href="#demo">在本地运行演示</a></p>
 
 在地图上找到文件，拜访看守人，翻开依赖簿，就能看到哪些文件导入了它。行数最多的文件旁还有一个石像守卫等你挑战。游戏和文件索引都装在一个 HTML 文件里。
 
@@ -105,17 +107,17 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 ## 地图集
 
-**World shelf** 里收录的是固定版本的地图，游玩时不需要扫描 GitHub。也可以下载下面链接中的 HTML 文件，在浏览器中离线打开。
+这些地图均基于固定版本，游玩时无需扫描 GitHub。若要离线游玩，请下载最后一列的 HTML 文件，在浏览器中打开。
 
-| 世界文件 | 文件数 | 区域数 |
-| --- | ---: | ---: |
-| [RepoQuest](web/worlds/repoquest/index.html) | 50 | 7 |
-| [Branchweft](web/worlds/branchweft/index.html) | 56 | 6 |
-| [Giget](web/worlds/giget/index.html) | 32 | 5 |
-| [LSD](web/worlds/lsd/index.html) | 73 | 6 |
-| [Color](web/worlds/color/index.html) | 79 | 4 |
-| [Pipenv](web/worlds/pipenv/index.html) | 967 | 10 |
-| [pytest-xdist](web/worlds/pytest-xdist/index.html) | 62 | 7 |
+| 世界 | 文件数 | 区域数 | 离线 HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
 ## 工作原理
 

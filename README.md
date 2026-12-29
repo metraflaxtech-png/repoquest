@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Turn a codebase into a pixel-art quest you can play in your browser.</strong><br>For Claude Code, Codex, Gemini CLI, Grok and other coding agents. No API key needed.</p>
 
-<p align="center"><a href="#demo">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#mapping">What it makes</a> · <a href="#prompts">Prompts</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#mapping">What it makes</a> · <a href="#prompts">Prompts</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 <table align="center">
 <tr>
@@ -18,6 +18,8 @@
 </table>
 
 <p align="center"><a href="media/demo.gif">Watch the 12-second tour</a></p>
+
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Paste any public GitHub repository and play it. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
 
 Find a file on the map, visit its keeper and open the dependency ledger to see which files import it. Challenge the stone warden at the file with the most lines. The game and its index fit in one HTML file.
 
@@ -105,17 +107,17 @@ Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub reposito
 
 ## Gallery
 
-The **World shelf** opens these pinned worlds with no GitHub scan. To play offline, download the linked HTML file and open it in a browser.
+Play these pinned worlds with no GitHub scan. To play offline, download the corresponding HTML file in the last column and open it in a browser.
 
-| World file | Files | Regions |
-| --- | ---: | ---: |
-| [RepoQuest](web/worlds/repoquest/index.html) | 50 | 7 |
-| [Branchweft](web/worlds/branchweft/index.html) | 56 | 6 |
-| [Giget](web/worlds/giget/index.html) | 32 | 5 |
-| [LSD](web/worlds/lsd/index.html) | 73 | 6 |
-| [Color](web/worlds/color/index.html) | 79 | 4 |
-| [Pipenv](web/worlds/pipenv/index.html) | 967 | 10 |
-| [pytest-xdist](web/worlds/pytest-xdist/index.html) | 62 | 7 |
+| World | Files | Regions | Offline HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
 ## How it works
 
