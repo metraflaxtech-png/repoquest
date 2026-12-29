@@ -17,6 +17,9 @@ def main():
     ap.add_argument("--theme", choices=("overworld", "night", "autumn"), default="overworld")
     ap.add_argument("--no-history", action="store_true", help="leave Git history out of the world")
     ap.add_argument("--lore", type=Path, help="attach optional checked field notes")
+    browsers = ap.add_mutually_exclusive_group()
+    browsers.add_argument("--browser", metavar="EXECUTABLE", help="Chromium to use for media capture")
+    browsers.add_argument("--slicer", metavar="EXECUTABLE", help="use 3D Slicer Qt WebEngine for media capture")
     for flag, suffix in EXPORTS.items():
         ap.add_argument("--" + flag, nargs="?", const="", metavar="FILE",
                         help=f"also write {suffix} (default: beside the HTML)")
@@ -30,6 +33,8 @@ def main():
         if path.suffix.lower() != suffix or path.exists() or path.is_symlink():
             ap.error(f"--{flag} needs a new {suffix} file")
         exports[flag] = path
+    if (a.browser or a.slicer) and not exports:
+        ap.error("a capture backend requires --card, --gif or --webm")
     try:
         src = a.path.resolve(strict=True)
         if not a.path.is_dir() or a.path.is_symlink():
@@ -54,6 +59,10 @@ def main():
             subprocess.run(cmd, check=True)
         if exports:
             cmd = [sys.executable, "-I", str(SCRIPTS / "export_media.py"), str(a.output)]
+            if a.slicer:
+                cmd.extend(["--slicer", a.slicer])
+            if a.browser:
+                cmd.extend(["--browser", a.browser])
             for flag, out in exports.items():
                 cmd.extend(["--" + flag, str(out)])
             subprocess.run(cmd, check=True)
