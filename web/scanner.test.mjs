@@ -22,7 +22,7 @@ const fixture=new Map(Object.entries({
   'main.c':'#include "helper.h"\nint main() {}','include/helper.h':'/* TODO: proof */\n','cx.cpp':'#include "helper.h"',
   'notes.md':'TODO not a code comment. <!-- FIXME: yes -->','examples/夜.txt':'星\rstar','examples/𐀀.txt':'test','examples/.txt':'test',
   'space-bom.txt':'\ufeff\ufeff','strange.py':'s="TODO"\n# FIXME FIXME\n',
-  'tricky.py':'\u00a0def not_a_declaration(): pass\n\ufeffdef not_one_either(): pass\nfrom\u00a0py import leaf\n',
+  'tricky.py':'\u00a0def not_a_declaration(): pass\n\ufeffdef not_one_either(): pass\nfrom\u00a0py import leaf\n\ufeffimport py.leaf\n',
   'light.js':"const m = require\u00a0('./ghost');\n",
   'pressure.js':'const text = `\nrequire("./ghost")\n`;\n',
   'widgets.val':'unsupported','world.json':'ignored','secrets.py':'ignored','private-key.json':'ignored','.git/config.py':'ignored',

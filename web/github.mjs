@@ -4,7 +4,7 @@ const HEX = /^[a-f0-9]{40}$/i;
 const BAD_NAME = /^(\.|\.\.)$/;
 const OWNER = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const REPO = /^[a-z\d_.-]{1,100}$/i;
-export const LIMITS = Object.freeze({files: 40, perFile: 128 * 1024, bytes: 2 * 1024 * 1024,
+export const LIMITS = Object.freeze({files: 40, fetches: 40, perFile: 128 * 1024, bytes: 2 * 1024 * 1024,
   treeBytes: 8 * 1024 * 1024, metaBytes: 1024 * 1024, timeout: 90000});
 export function parseRepo(input) {
   let value = String(input).trim();
@@ -48,6 +48,12 @@ const cache = new Map();
 export function clearWorldCache() { cache.clear(); }
 export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal, progress=()=>{}, limits=LIMITS}={}) {
   const {owner, repo} = parseRepo(input);
+  // A smaller accepted-file limit may still require more than that many
+  // reads: NUL/invalid UTF-8 blobs cost quota and bytes but aren't mapped.
+  limits={...LIMITS,...limits};
+  for (const [key, maximum] of Object.entries(LIMITS))
+    if(!Number.isSafeInteger(limits[key])||limits[key]<0||limits[key]>maximum)
+      throw Error('Browser scan budget exceeds the supported limit.');
   const controller = new AbortController();
   const abort = () => controller.abort(signal.reason);
   if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, {once:true});
@@ -89,7 +95,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     const refs = await request(prefix + 'commits?sha=' + encodeURIComponent(meta.default_branch) + '&per_page=1', limits.metaBytes);
     const sha = refs[0]?.sha, tree = refs[0]?.commit?.tree?.sha;
     if (typeof sha !== 'string' || typeof tree !== 'string' || !HEX.test(sha) || !HEX.test(tree)) throw Error('GitHub did not return a pinned revision. Try a prebuilt world.');
-    const key = [owner.toLowerCase(), meta.name, sha, limits.files, limits.perFile, limits.bytes].join('/');
+    const key = [owner.toLowerCase(), meta.name, sha, limits.files, limits.fetches, limits.perFile, limits.bytes].join('/');
     if (cache.has(key)) { const world = cache.get(key); cache.delete(key); cache.set(key, world); return world; }
     progress('Reading the file tree…');
     const listing = await request(prefix + 'git/trees/' + tree + '?recursive=1', limits.treeBytes);
@@ -97,16 +103,22 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     if (listing.truncated) throw Error('GitHub truncated this repository’s tree. Use the local CLI for a reproducible world.');
     const candidates = listing.tree.filter(e => e && e.type === 'blob' && (e.mode === '100644' || e.mode === '100755') && core.eligible(e.path));
     candidates.sort((a,b) => core.compare(a.path,b.path));
-    const records = new Map(); let bytes = 0;
-    // Account for every fetched blob, even if decoding later identifies it as binary.
+    for (let i=0; i<candidates.length; i++) {
+      const e=candidates[i];
+      if (!Number.isSafeInteger(e.size) || e.size < 0 || typeof e.sha !== 'string' || !HEX.test(e.sha))
+        throw Error('GitHub returned an invalid file entry.');
+      if (i && e.path === candidates[i-1].path) throw Error('GitHub returned a duplicate file path.');
+    }
+    const records = new Map(); let bytes = 0, accepted = 0, requestLimited = false;
+    // Limit attempts separately from valid text. Every read costs bytes.
     for (const e of candidates) {
-      if (!Number.isSafeInteger(e.size) || e.size < 0 || !HEX.test(e.sha)) throw Error('GitHub returned an invalid file entry.');
-      if (records.size >= limits.files) break;
+      if (accepted >= limits.files) break;
       if (e.size > limits.perFile || bytes + e.size > limits.bytes) continue;
-      progress('Reading files · ' + (records.size+1) + ' / ' + Math.min(candidates.length, limits.files));
+      if (records.size >= limits.fetches) { requestLimited = true; break; }
+      progress('Reading files · ' + (records.size+1) + ' / ' + Math.min(candidates.length, limits.fetches));
       const data = await request(prefix + 'git/blobs/' + e.sha, e.size, true);
       if (data.length !== e.size) throw Error('A file did not match its pinned tree entry. Try the local CLI.');
-      records.set(e.path, data); bytes += data.length;
+      records.set(e.path, data); bytes += data.length; if(core.readText(data)!==null)accepted++;
     }
     const world = core.scan(records, {name:meta.name, commit:sha, maxFiles:limits.files, maxBytes:limits.bytes, perFile:limits.perFile});
     if (records.size < candidates.length) {
@@ -114,6 +126,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
       world.repo.total_files = candidates.length;
       if (!world.warnings.includes(core.LIMIT_WARNING)) world.warnings.unshift(core.LIMIT_WARNING);
     }
+    if(requestLimited)world.warnings.push('Browser request budget omitted eligible files; use the local CLI for a larger map.');
     if (!world.files.length) throw Error('No supported text files fit the browser limits. Choose another repository or use the local CLI.');
     cache.set(key, world);
     while (cache.size > 3) cache.delete(cache.keys().next().value);

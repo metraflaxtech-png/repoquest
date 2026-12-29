@@ -71,3 +71,23 @@ test('full browser transport equals the on-disk CLI for the same pinned bytes an
     assert.equal(run.error,undefined);assert.equal(run.status,0,run.stderr);assert.deepEqual(got,JSON.parse(run.stdout));
   }finally{rmSync(root,{recursive:true,force:true})}
 });
+
+test('invalid text reads do not consume the accepted-file count',async()=>{
+  clearWorldCache();const bytes={'a.txt':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
+  const {fetcher,calls}=network({files:bytes});
+  const got=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:2}});
+  const expected=core.scan(new Map(Object.entries(bytes).map(([p,b])=>[p,typeof b==='string'?raw(b):b])),{name:'map',commit:SHA,maxFiles:2,maxBytes:LIMITS.bytes,perFile:LIMITS.perFile});
+  assert.deepEqual(got,expected);assert.equal(calls.length,6);
+});
+test('attempt budget stays hard when binary files consume it',async()=>{
+  clearWorldCache();const bytes={'a.txt':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
+  const {fetcher,calls}=network({files:bytes});
+  const got=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:2,fetches:2}});
+  assert.equal(calls.length,5);assert.equal(got.repo.scanned_files,1);assert.equal(got.repo.total_files,3);assert(got.repo.truncated);
+  assert(got.warnings.some(w=>/request budget/.test(w)));
+});
+test('reject duplicate eligible tree paths before fetching blobs',async()=>{
+  clearWorldCache();const file={path:'same.py',size:4,type:'blob',mode:'100644',sha:blob(0)};
+  const {fetcher,calls}=network({listing:{tree:[file,{...file,sha:blob(1)}]}});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher}),/duplicate file path/);assert.equal(calls.length,3);
+});

@@ -79,6 +79,8 @@ function ascii(re){
   if(!asciiCache.has(key))asciiCache.set(key,new RegExp(re.source.split('\\s').join('[\\x09-\\x0d\\x20]').split('(.+)').join('([^\\n]+)'),re.flags));
   return asciiCache.get(key);
 }
+const pythonSpace='[\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const plainPyImport = new RegExp('^'+pythonSpace+'*import'+pythonSpace+'+([^\\n]+)');
 const strip=s=>s.replace(/^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g,'');
 const declaration = {
   Python:[[/^\s*(?:async\s+)?def\s+([a-zA-Z_]\w*)\b/,'function'],[/^\s*class\s+([a-zA-Z_]\w*)\b/,'class']],
@@ -138,7 +140,7 @@ function edges(rows,source){
         const m=ascii(/^\s*from\s+([.\w]+)\s+import\s+(.+)/).exec(line);
         if(m){const level=/^\.*/.exec(m[1])[0].length,base=level?join(d,...Array(Math.min(1025,Math.max(0,level-1))).fill('..')):'',mod=m[1].slice(level);
           for(const part of m[2].replace(/^[() ]+|[() ]+$/g,'').split(',')){const v=/^[A-Za-z_]\w*/.exec(strip(part));const sub=(mod?mod+'.':'')+(v?v[0]:'');if(!v||(!py(base,sub)&&!(!level&&py('src',sub)))){if(!py(base,mod)&&!level)py('src',mod)}}
-        }else{const m=/^\s*import\s+(.+)/.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
+        }else{const m=plainPyImport.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
       }else if(lang==='JavaScript'||lang==='TypeScript'){
         for(const m of codeMatches(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}\/[^"'\r\n]*)["']/g)){
           const base=join(d,m[1]),cs=[base,...jsExt.map(x=>base+x),...jsExt.map(x=>join(base,'index'+x))];if(base.endsWith('.js'))cs.push(base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx');choose(cs);
@@ -193,17 +195,22 @@ function cycles(rows) {
     if(members.length>1||graph.get(p).imports.includes(p))result.push(members.sort(compare));
   }return result.sort((a,b)=>compare(a[0],b[0]));
 }
+const decoder=new TextDecoder('utf-8',{fatal:true});
+export function readText(bytes) {
+  if(bytes.includes(0))return null;
+  try{return decoder.decode(bytes).replace(/\r\n?/g,'\n')}catch{return null}
+}
 export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024}={}) {
   for(const [n,hard] of [[maxFiles,1000],[maxBytes,12*1024*1024],[perFile,128*1024]])
     if(!Number.isSafeInteger(n)||n<0||n>hard)throw Error('scan limit exceeds supported bounds');
   if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
   const entries=[...(records instanceof Map?records:Object.entries(records))].filter(([p])=>eligible(p)).sort((a,b)=>compare(a[0],b[0]));
-  const files=[],source=new Map(),regions=new Map(),byPath=new Map(),decoder=new TextDecoder('utf-8',{fatal:true});
+  const files=[],source=new Map(),regions=new Map(),byPath=new Map();
   let used=0,truncated=false;
   for(const [p,bytes] of entries){
     if(files.length>=maxFiles||bytes.length>perFile||bytes.length>maxBytes-used){truncated=true;continue}
     used+=bytes.length;
-    if(bytes.includes(0))continue;let txt;try{txt=decoder.decode(bytes).replace(/\r\n?/g,'\n')}catch{continue}
+    const txt=readText(bytes);if(txt===null)continue;
     const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);
     const row={path:p,language:lang,bytes:bytes.length,lines:(txt.match(/\n/g)||[]).length+Number(Boolean(txt)&&!txt.endsWith('\n')),imports:[],imported_by:[],todos:facts.todos,symbols:symbols(facts.mask,lang)};
     files.push(row);byPath.set(p,row);const reg=p.includes('/')?p.split('/')[0]:'.';
