@@ -31,13 +31,13 @@ const fixture=new Map(Object.entries({
 }).map(([p,s])=>[p,typeof s==='string'?encoder.encode(s):s]));
 const py=process.env.PYTHON||(process.platform==='win32'?'python':'python3');
 const script=fileURLToPath(new URL('../skills/repoquest/scripts/scan.py',import.meta.url));
-function pythonWorld(records,options={}){
+function pythonWorld(records,options={},env=process.env){
   const code=`import base64,json,runpy,sys
-d=json.load(sys.stdin)
+d=json.load(sys.stdin.buffer)
 records={p:base64.b64decode(b) for p,b in d['records']}
 print(json.dumps(runpy.run_path(sys.argv[1])['scan_files'](records,**d['options']),ensure_ascii=True))
 `;
-  const run=spawnSync(py,['-c',code,script],{encoding:'utf8',input:JSON.stringify({records:[...records].map(([p,b])=>[p,Buffer.from(b).toString('base64')]),options}),maxBuffer:32*1024*1024});
+  const run=spawnSync(py,['-c',code,script],{encoding:'utf8',input:JSON.stringify({records:[...records].map(([p,b])=>[p,Buffer.from(b).toString('base64')]),options}),maxBuffer:32*1024*1024,env});
   assert.equal(run.error,undefined);assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout);
 }
 test('world matches Python: 10 import families, BOM, lines, Unicode sort, exclusions, binary data, landmarks',()=>{
@@ -48,6 +48,11 @@ test('world matches Python: 10 import families, BOM, lines, Unicode sort, exclus
   assert.deepEqual(got.files.find(r=>r.path==='program.py').imports,['src/proj/hidden.py']);
   assert(got.cycles.some(c=>c.join('|')==='py/leaf.py|py/service.py'));
   assert.equal(got.history,null);assert.equal(got.files.some(r=>r.path==='bad.txt'),false);
+});
+test('UTF-8 fixture JSON is independent of the Python stdin locale',()=>{
+  const data=new Map([['examples/夜.txt',encoder.encode('one')],['examples/𐀀.txt',encoder.encode('two')]]);
+  const env={...process.env,PYTHONIOENCODING:'cp1252',PYTHONUTF8:'0'};
+  assert.deepEqual(scan(data),pythonWorld(data,{},env));
 });
 test('caps skip oversize, continue past oversized/invalid files, preserve deterministic total/truncation',()=>{
   const got=scan(fixture,{name:'map',maxFiles:6,perFile:64,maxBytes:127});
