@@ -17,7 +17,7 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">12초 지도 투어 보기</a></p>
+<p align="center"><a href="media/demo.gif">12초 지도 투어 보기</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">1분 전체 투어 보기(MP4)</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">공개 GitHub 저장소 주소를 붙여 넣으면 설치 없이 플레이할 수 있습니다.</a></strong><br><a href="#demo">로컬에서 데모 실행</a></p>
 
@@ -156,3 +156,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 ```
 
 [내보내기 가이드](skills/repoquest/references/export.md) · [기여 안내](CONTRIBUTING.md) · [MIT 라이선스](LICENSE) · [제3자 고지](THIRD_PARTY_NOTICES.md)
+
+## GitHub 스타 기록
+
+![실제로 확인한 GitHub 공개 스타 수](media/star-history.svg)
+
+각 점은 확인 시점의 GitHub 공개 스타 수입니다. 설치 수나 이용자 수를 뜻하지 않습니다. [GitHub 스타 목록](https://github.com/metraflaxtech-png/repoquest/stargazers).

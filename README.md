@@ -17,7 +17,7 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">Watch the 12-second tour</a></p>
+<p align="center"><a href="media/demo.gif">Watch the 12-second tour</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">Watch the full one-minute tour (MP4)</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Paste any public GitHub repository and play it. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
 
@@ -156,3 +156,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 ```
 
 [Export guide](skills/repoquest/references/export.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Star history
+
+![Observed public GitHub star counts](media/star-history.svg)
+
+Each point is a checked public GitHub count, not an install or usage metric. [GitHub stargazers](https://github.com/metraflaxtech-png/repoquest/stargazers).

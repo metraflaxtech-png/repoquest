@@ -17,7 +17,7 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">12 秒のマップツアーを見る</a></p>
+<p align="center"><a href="media/demo.gif">12 秒のマップツアーを見る</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">1 分間のツアーを見る（MP4）</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">公開 GitHub リポジトリの URL を貼り付けるだけで遊べます。インストールは不要です。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
 
@@ -156,3 +156,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 ```
 
 [書き出しガイド](skills/repoquest/references/export.md) · [コントリビューション](CONTRIBUTING.md) · [MIT ライセンス](LICENSE) · [第三者の権利表記](THIRD_PARTY_NOTICES.md)
+
+## GitHub スターの記録
+
+![確認した GitHub の公開スター数](media/star-history.svg)
+
+各点は確認時点の GitHub の公開スター数です。インストール数や利用者数を表すものではありません。 [GitHub のスター一覧](https://github.com/metraflaxtech-png/repoquest/stargazers).

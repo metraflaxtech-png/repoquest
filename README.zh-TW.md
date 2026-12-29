@@ -17,7 +17,7 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">觀看 12 秒地圖導覽</a></p>
+<p align="center"><a href="media/demo.gif">觀看 12 秒地圖導覽</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">觀看完整的一分鐘導覽（MP4）</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">貼上任意公開 GitHub 儲存庫即可試玩，無需安裝。</a></strong><br><a href="#demo">在本機執行示範</a></p>
 
@@ -156,3 +156,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 ```
 
 [匯出指南](skills/repoquest/references/export.md) · [貢獻指南](CONTRIBUTING.md) · [MIT 授權條款](LICENSE) · [第三方聲明](THIRD_PARTY_NOTICES.md)
+
+## GitHub 星標紀錄
+
+![實際查得的 GitHub 公開星標數](media/star-history.svg)
+
+每個點都是一次實際查得的 GitHub 公開星標數，不代表安裝量或使用人數。 [GitHub 星標使用者](https://github.com/metraflaxtech-png/repoquest/stargazers).

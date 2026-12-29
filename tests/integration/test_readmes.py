@@ -98,6 +98,29 @@ class Readmes(unittest.TestCase):
                 self.assertTrue((ROOT / archived).is_file())
             self.assertEqual(text.count(f'href="{base}"'), 2, name)
             self.assertIn('href="media/demo.gif"', text)
+            self.assertIn('href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4"', text)
+
+    def test_star_history_is_exact_observed_data(self):
+        from datetime import datetime
+        import xml.etree.ElementTree as ET
+        base = ROOT / "media"
+        observations = json.loads((base / "star-history.json").read_text("utf-8"))
+        self.assertEqual(observations["schema_version"], 1)
+        self.assertEqual(observations["source"], "https://api.github.com/repos/metraflaxtech-png/repoquest")
+        rows = observations["observations"]
+        self.assertTrue(rows)
+        stamps = [datetime.strptime(r["observed_at"], "%Y-%m-%dT%H:%MZ") for r in rows]
+        self.assertEqual(stamps, sorted(set(stamps)))
+        self.assertTrue(all(type(r["stars"]) is int and r["stars"] >= 0 for r in rows))
+        self.assertTrue(all(a["stars"] != b["stars"] for a, b in zip(rows, rows[1:])))
+        svg = ET.parse(base / "star-history.svg").getroot()
+        points = svg.findall(".//{http://www.w3.org/2000/svg}circle")
+        self.assertEqual([(p.attrib["data-observed-at"], int(p.attrib["data-stars"])) for p in points],
+                         [(r["observed_at"], r["stars"]) for r in rows])
+        for name in NAMES:
+            text = (ROOT / name).read_text("utf-8")
+            self.assertEqual(text.count("](media/star-history.svg)"), 1)
+            self.assertIn("](https://github.com/metraflaxtech-png/repoquest/stargazers)", text)
 
     def test_examples_and_links_in_all_languages(self):
         english = (ROOT / NAMES[0]).read_text("utf-8")
