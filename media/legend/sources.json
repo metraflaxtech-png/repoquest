@@ -5,12 +5,17 @@
     "subject": "src/branchweft/cli.py",
     "canvas": "share card",
     "crop_xywh": [
-      647,
-      328,
-      249,
-      113
+      645,
+      318,
+      256,
+      144
     ],
-    "image_sha256": "423a452a2311cae27f3b3be39e51aebdd66145d0669c3635172cf7d04c36e692"
+    "facts": {
+      "districts": 6
+    },
+    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "37338ce67ad4312a4ca1ad1730ce8e4d485f4ffb5faf3086d9886dff1850f0bd"
   },
   "file": {
     "repo": "metraflaxtech-png/branchweft",
@@ -18,12 +23,18 @@
     "subject": "src/branchweft/cli.py",
     "canvas": "game",
     "crop_xywh": [
-      166,
-      65,
-      53,
-      42
+      152,
+      50,
+      80,
+      45
     ],
-    "image_sha256": "74b3304cead8cceb2df7dec1bc9bb74e6cac7658053bc9b817994c3838e9e29b"
+    "facts": {
+      "language": "Python",
+      "lines": 306
+    },
+    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "89bec83d718b962bca04ab7fe282202f20681abf7c6d0be3e8591dd5ecddee9e"
   },
   "import": {
     "repo": "pytest-dev/pytest-xdist",
@@ -31,12 +42,18 @@
     "subject": "src/xdist/scheduler/__init__.py",
     "canvas": "game",
     "crop_xywh": [
-      148,
-      90,
-      100,
-      60
+      136,
+      84,
+      112,
+      63
     ],
-    "image_sha256": "de560995925bcfa8387c72930c8cfc42da381f0d6b9e349c0e642287a39bbf12"
+    "facts": {
+      "target": "src/xdist/scheduler/each.py",
+      "direction": "imports"
+    },
+    "source_html_sha256": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "48ba5df7dd686b69c3f669b1f92299a02bb9eb9fc33a1a7bf2ed234c74341545"
   },
   "boss": {
     "repo": "metraflaxtech-png/branchweft",
@@ -44,12 +61,18 @@
     "subject": "tests/test_cli.py",
     "canvas": "game",
     "crop_xywh": [
-      150,
-      74,
-      34,
-      39
+      3,
+      51,
+      144,
+      81
     ],
-    "image_sha256": "42ca852dca9c710a1943c2a8a14dc0719fc9c059e5f54d8b72025b11cd0c9e45"
+    "facts": {
+      "kind": "Prism moth",
+      "phase": "question"
+    },
+    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "2082d0e2e8c0d96bc281c3fde54777ba26dc41589d3105e60dcfe703059e4e4d"
   },
   "cycle": {
     "repo": "pytest-dev/pytest-xdist",
@@ -57,12 +80,17 @@
     "subject": "src/xdist/dsession.py",
     "canvas": "game",
     "crop_xywh": [
-      168,
-      98,
-      18,
-      20
+      151,
+      83,
+      32,
+      18
     ],
-    "image_sha256": "0cc5356acbc239d0d63ed747ac4cb4e7aeaea9ad5ab9852a416fb2a43953639c"
+    "facts": {
+      "target": "src/xdist/newhooks.py"
+    },
+    "source_html_sha256": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "ce0c90cbdf48fdd59645fff84caffe4a48f2bb015ca5ace77bd8c8cd1adc289a"
   },
   "todo": {
     "repo": "unjs/giget",
@@ -70,12 +98,17 @@
     "subject": "src/_utils.ts",
     "canvas": "game",
     "crop_xywh": [
-      196,
-      102,
-      17,
-      15
+      189,
+      82,
+      32,
+      18
     ],
-    "image_sha256": "6e764e2e8e6bce8eb15b971c57a7254f77bfcee3982f0273012f9c53ff7d8a6c"
+    "facts": {
+      "markers": 1
+    },
+    "source_html_sha256": "a0f91973ca41dea13242c6a4f0f0ab781d192b8cb0ae08e473dfc672d9db8004",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "84ce0bd4fed7eeada31f3e9c6b1373d87b5839998f16c5c06d1090f7f6db02a0"
   },
   "grave": {
     "repo": "metraflaxtech-png/branchweft",
@@ -83,12 +116,17 @@
     "subject": ".github/workflows/publish.yml",
     "canvas": "game",
     "crop_xywh": [
-      202,
-      103,
-      16,
-      16
+      149,
+      99,
+      32,
+      18
     ],
-    "image_sha256": "0845d7d034f21a967733f212355eb428baf551ff80557a738bbde6ff3b798fc9"
+    "facts": {
+      "commit_subject": "Install Branchweft from GitHub Release assets"
+    },
+    "source_html_sha256": "0a5d2d45de587cb9365fd8522e99bddcb38e6f18bd6f6c02d3db84586cc1810c",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "15f808ffed284a8a4f61923e1f663c72c230bb710c5d4e075785fe4560b14ae3"
   },
   "statue": {
     "repo": "metraflaxtech-png/branchweft",
@@ -96,11 +134,16 @@
     "subject": "Sangram More",
     "canvas": "game",
     "crop_xywh": [
-      166,
-      97,
-      16,
-      20
+      203,
+      99,
+      32,
+      18
     ],
-    "image_sha256": "1f8f88bad3a0bd07122ab9d342a2293cf6f36e5340ff799c3be839376cc8eb20"
+    "facts": {
+      "recorded_commits": 4
+    },
+    "source_html_sha256": "0a5d2d45de587cb9365fd8522e99bddcb38e6f18bd6f6c02d3db84586cc1810c",
+    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "image_sha256": "58cabbe38d91b5544fae8f63cf8d5c3c460bdcaebf829801bd6ecc0806c29596"
   }
 }
