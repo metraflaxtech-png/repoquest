@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'skills/repoquest/scripts/scan.py'
 SPEC = importlib.util.spec_from_file_location('repoquest_scanner', SCRIPT)
@@ -137,6 +138,20 @@ let path = `require('./no.js')`;
         for opt in ({'max_files':1001},{'max_bytes':-1},{'per_file':131073}):
             with self.assertRaises(ValueError): mapped(data,**opt)
 
+    def test_all_read_attempts_consume_byte_budget(self):
+        data={'a.py':b'\0abcd','b.py':b'\xffabc','c.py':b'valid','z.py':b'0'}
+        w=mapped(data,max_bytes=10)
+        self.assertEqual(list(indexed(w)),['z.py'])
+        self.assertTrue(w['repo']['truncated'])
+        self.assertIn('Scan limits omitted eligible files.',w['warnings'])
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            for p,b in data.items(): (root/p).write_bytes(b)
+            with patch.object(scan,'_read_bounded',wraps=scan._read_bounded) as reader:
+                local=scan.scan_repo(root,max_bytes=10)
+            self.assertEqual(local['files'],w['files'])
+            self.assertEqual([x.args[1] for x in reader.call_args_list],['a.py','b.py','z.py'])
+
     def test_dense_dependency_links_bounded_and_explained(self):
         d={f'lib/X{i:03}.cs':f'namespace Lib;\npublic class X{i:03} {{}}' for i in range(100)}
         d['program.cs']='using Lib;\nclass Program {}'
@@ -179,6 +194,28 @@ class LocalScanner(unittest.TestCase):
             self.assertEqual(obj['repo']['name'],'Sample'); self.assertIsNone(obj['history'])
             failure=subprocess.run(cmd+['--max-files','1001'],capture_output=True)
             self.assertNotEqual(failure.returncode,0)
+
+    def test_direct_scan_cli_will_not_overwrite_existing_or_redirected_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base=Path(temp); root=base/'src'; root.mkdir()
+            (root/'source.py').write_text('class Example: pass')
+            out=base/'world.json'; out.write_text('unrelated data')
+            cmd=[sys.executable,'-B',str(SCRIPT),str(root),'--no-history','-o']
+            result=subprocess.run(cmd+[str(out)],capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(out.read_text(),'unrelated data')
+            if hasattr(os,'symlink'):
+                link=base/'redirect.json'
+                try: link.symlink_to(out)
+                except OSError: return
+                result=subprocess.run(cmd+[str(link)],capture_output=True)
+                self.assertNotEqual(result.returncode,0)
+                self.assertEqual(out.read_text(),'unrelated data')
+                other=base/'target'; other.mkdir()
+                alias=base/'alias'; alias.symlink_to(other,target_is_directory=True)
+                result=subprocess.run(cmd+[str(alias/'new.json')],capture_output=True)
+                self.assertNotEqual(result.returncode,0)
+                self.assertEqual(list(other.iterdir()),[])
 
     @unittest.skipUnless(hasattr(os,'symlink'),'symlink unavailable')
     def test_symlinks_skipped(self):
@@ -227,6 +264,64 @@ class LocalScanner(unittest.TestCase):
             w=scan.scan_repo(root)
             self.assertEqual(list(indexed(w)),['tracked.py','untracked.py'])
             self.assertEqual(w['repo']['total_files'],2)
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_subfolder_scan_honors_parent_gitignore(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            subprocess.run(['git','-C',temp,'init','-q'],check=True)
+            sub=root/'sub'; sub.mkdir()
+            (root/'.gitignore').write_text('sub/ignored.py\nsub/hidden/\n')
+            (sub/'ignored.py').write_text('class PrivateIgnored: pass')
+            (sub/'hidden').mkdir(); (sub/'hidden/private.py').touch()
+            (sub/'allowed.py').touch(); (root/'other.py').touch()
+            w=scan.scan_repo(sub,history=False)
+            self.assertEqual(list(indexed(w)),['allowed.py'])
+            self.assertEqual(w['repo']['total_files'],1)
+            self.assertNotIn('PrivateIgnored',json.dumps(w))
+            self.assertFalse(w['warnings'])
+            self.assertEqual(scan.scan_repo(sub/'hidden')['files'],[])
+            self.assertEqual(scan.scan_repo(root/'.git')['files'],[])
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_linked_worktree_and_nested_git_metadata_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'root'; root.mkdir()
+            def git(*args):
+                return subprocess.run(['git','-c','user.name=Tester','-c','user.email=none@example.test',
+                    '-c','commit.gpgsign=false','-c','core.hooksPath='+os.devnull,'-C',str(root),*args],
+                    capture_output=True,check=True).stdout.decode().strip()
+            git('init','-q')
+            (root/'.gitignore').write_text('ignored.py\n')
+            (root/'public.py').touch()
+            git('add','--','.gitignore','public.py'); git('commit','-qm','Initial')
+            linked=Path(temp)/'linked'
+            git('worktree','add','--detach',str(linked))
+            (linked/'ignored.py').write_text('class PrivateIgnored: pass')
+            for folder in (linked,linked/'nested'):
+                folder.mkdir(exist_ok=True)
+                (folder/'other.py').touch()
+                w=scan.scan_repo(folder,history=False)
+                self.assertEqual(w['files'],[])
+                self.assertTrue(w['repo']['truncated'])
+                self.assertTrue(w['warnings'])
+
+            # A plain parent with nested Git metadata must never raw-walk that checkout.
+            parent=Path(temp)/'plain'; parent.mkdir(); nested=parent/'nested'; nested.mkdir()
+            (nested/'.git').write_text('gitdir: /do/not/follow')
+            (nested/'ignored.py').touch(); (parent/'normal.py').touch()
+            self.assertEqual(list(indexed(scan.scan_repo(parent))),['normal.py'])
+
+    @unittest.skipUnless(hasattr(os,'symlink'),'symlink unavailable')
+    def test_git_symlink_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'root'; root.mkdir(); other=Path(temp)/'elsewhere'; other.mkdir()
+            try: (root/'.git').symlink_to(other,target_is_directory=True)
+            except OSError: self.skipTest('symlink permission unavailable')
+            (root/'ignored.py').touch()
+            w=scan.scan_repo(root)
+            self.assertEqual(w['files'],[])
+            self.assertTrue(w['repo']['truncated'])
 
     def test_metadata_redacts_addresses_and_tokenlike_subjects(self):
         for s in (b'author@example.test',b'Fix /Users/name/private/file',b'token=testing',b'subject\x01control'):

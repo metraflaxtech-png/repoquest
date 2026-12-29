@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a deterministic, source-free map of a local checkout. No dependencies."""
 import argparse
+import errno
 import json
 import os
 import posixpath
@@ -8,6 +9,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -306,13 +308,14 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     for p,size,lang in entries:
         if len(rows)>=max_files or size>per_file or size>max_bytes-used:
             skipped=True; continue
+        # Reserve the physical byte size even if a read fails or cannot be decoded.
+        used+=size
         raw=read(p,size)
         if raw is None: inaccessible=True; continue
         if len(raw)!=size: inaccessible=True; continue
         if b'\x00' in raw: continue
         try: source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
         except UnicodeDecodeError: continue
-        used+=size
         cleaned,bare,todos=lex(source,lang); lines[p]=cleaned; masks[p]=bare
         rows.append({'path':p,'language':lang,'bytes':size,
                      'lines':source.count('\n')+int(bool(source) and not source.endswith('\n')),
@@ -340,7 +343,7 @@ def scan_files(records, name='repository', commit=None, max_files=MAX_FILES, per
 
 
 def _entries(root, exclude, allow=None):
-    entries=[]; inaccessible=False
+    entries=[]; inaccessible=False; nested=False
     # When Git supplied an allowlist, do not enumerate ignored directories.
     prefixes=None
     if allow is not None:
@@ -350,7 +353,22 @@ def _entries(root, exclude, allow=None):
             while d and d not in prefixes:
                 prefixes.add(d); d=posixpath.dirname(d)
     def directory(p):
-        return p not in exclude and (prefixes is None or p in prefixes) and bool(lang_for(p+'/file.txt'))
+        nonlocal nested, inaccessible
+        if p in exclude or (prefixes is not None and p not in prefixes) or not lang_for(p+'/file.txt'):
+            return False
+        # A nested checkout may have different ignore rules or redirected
+        # metadata. Never descend by treating it as an ordinary directory.
+        sub=root/p
+        if sub.is_symlink(): return False
+        try:
+            (sub/'.git').lstat()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            inaccessible=True
+            return False
+        nested=True
+        return False
     def entry(p,info):
         if p not in exclude and (allow is None or p in allow) and stat.S_ISREG(info.st_mode):
             lang=lang_for(p)
@@ -379,7 +397,7 @@ def _entries(root, exclude, allow=None):
                 if p in exclude or not lang_for(p) or (allow is not None and p not in allow): continue
                 try: entry(p,(Path(folder)/f).lstat())
                 except OSError as exc: error(exc)
-    return entries,inaccessible
+    return entries,inaccessible,nested
 
 
 def _read_bounded(root, path, size):
@@ -401,7 +419,10 @@ def _read_bounded(root, path, size):
         if not stat.S_ISREG(info.st_mode) or info.st_size!=size: return None
         with os.fdopen(fd,'rb') as stream:
             fd=None
-            return stream.read(size+1)
+            raw=stream.read(size)
+            after=os.fstat(stream.fileno())
+            if after.st_size!=size or after.st_mtime_ns!=info.st_mtime_ns: return None
+            return raw
     except (OSError,RuntimeError): return None
     finally:
         if fd is not None: os.close(fd)
@@ -414,7 +435,7 @@ def _git(root,args,cap):
     env.update({'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':os.devnull,'GIT_TERMINAL_PROMPT':'0',
                 'GIT_ALLOW_PROTOCOL':'','GIT_NO_LAZY_FETCH':'1','GIT_OPTIONAL_LOCKS':'0','LC_ALL':'C'})
     try:
-        proc=subprocess.Popen(['git','--no-pager','--no-replace-objects','-c','core.fsmonitor=false',
+        proc=subprocess.Popen(['git','--no-pager','--no-replace-objects','--literal-pathspecs','-c','core.fsmonitor=false',
                     '-c','core.hooksPath='+os.devnull,'-c','core.excludesFile='+os.devnull,'-c','log.showSignature=false',
                     '--git-dir='+str(root/'.git'),'--work-tree='+str(root),*args],
                     cwd=root,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
@@ -441,10 +462,10 @@ def _history_field(raw, fallback):
     return s.strip()[:100] or fallback
 
 
-def git_history(root, allowed, present):
+def git_history(root, allowed, present, prefix=''):
     # No rename detection; a moved path is counted as removal + addition.
     raw=_git(root,['log','-n','100','--no-ext-diff','--no-textconv','--no-notes','--no-renames',
-                   '--format=%x00COMMIT%x00%an%x00%s%x00','--name-status','-z','HEAD','--'],2*1024*1024)
+                   '--format=%x00COMMIT%x00%an%x00%s%x00','--name-status','-z','HEAD','--',*([prefix] if prefix else [])],2*1024*1024)
     if raw is None: return None
     authors,changed,deleted=Counter(),Counter(),{}
     parts=raw.split(b'\0'); i=0; subject='Commit'
@@ -455,9 +476,11 @@ def git_history(root, allowed, present):
             author=_history_field(parts[i],'Contributor'); subject=_history_field(parts[i+1],'Commit')
             authors[author]+=1; i+=2; continue
         if item not in (b'A',b'M',b'D',b'T',b'U',b'X',b'B') or i>=len(parts): continue
-        path=parts[i].decode('utf-8','replace'); i+=1
+        full=os.fsdecode(parts[i]); i+=1
+        if not full.startswith(prefix) or not lang_for(full): continue
+        path=full[len(prefix):]
         if not lang_for(path): continue
-        if item==b'D' and path not in present and not os.path.lexists(root/path): deleted.setdefault(path,subject)
+        if item==b'D' and path not in present and not os.path.lexists(root/full): deleted.setdefault(path,subject)
         elif path in allowed: changed[path]+=1
     return {
         'contributors':[{'name':k,'commits':v} for k,v in sorted(authors.items(),key=lambda x:(-x[1],x[0]))[:20]],
@@ -466,38 +489,99 @@ def git_history(root, allowed, present):
     }
 
 
+def _checkout_context(root):
+    """Find the nearest checkout marker by lstat, not by following gitfiles."""
+    for candidate in (root,*root.parents):
+        try:
+            st=(candidate/'.git').lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None,'',True
+        rel=root.relative_to(candidate).as_posix()
+        if not stat.S_ISDIR(st.st_mode) or rel=='.git' or rel.startswith('.git/'):
+            return None,'',True
+        return candidate,'' if rel=='.' else rel+'/',False
+    return None,'',False
+
+
 def scan_repo(path, name=None, history=True, commit=None, max_files=MAX_FILES, per_file=PER_FILE, max_bytes=MAX_BYTES, exclude=()):
     root=Path(path).absolute()
     if root.is_symlink() or not root.is_dir(): raise ValueError('scan path must be a real directory')
     root=root.resolve()
-    dot=root/'.git'
-    regular_git=dot.is_dir() and not dot.is_symlink()
-    allow=None; list_failed=False
-    if regular_git:
-        names=_git(root,['ls-files','-z','--cached','--others','--exclude-standard','--'],16*1024*1024)
+    git_root,prefix,unsafe=_checkout_context(root)
+    allow=set() if unsafe else None; list_failed=False
+    if git_root is not None:
+        names=_git(git_root,['ls-files','-z','--cached','--others','--exclude-standard','--',*([prefix] if prefix else [])],16*1024*1024)
         if names is None: list_failed=True; allow=set()
         else:
-            allow={p for b in names.split(b'\0') if b for p in [os.fsdecode(b)] if lang_for(p)}
-    entries,missed=_entries(root,set(exclude),allow)
-    if regular_git and commit is None:
-        head=_git(root,['rev-parse','--verify','HEAD^{commit}'],128)
+            allow={p[len(prefix):] for b in names.split(b'\0') if b for p in [os.fsdecode(b)]
+                   if p.startswith(prefix) and lang_for(p) and lang_for(p[len(prefix):])}
+    entries,missed,nested=([],False,False) if unsafe or list_failed else _entries(root,set(exclude),allow)
+    if git_root is not None and commit is None:
+        head=_git(git_root,['rev-parse','--verify','HEAD^{commit}'],128)
         if head and re.fullmatch(rb'[0-9a-f]{40,64}\n?',head): commit=head.decode('ascii').strip()
     world=_assemble(entries,lambda p,n:_read_bounded(root,p,n),root.name if name is None else name,commit,max_files,per_file,max_bytes)
+    if unsafe:
+        world['warnings'].append('Unsupported or inaccessible Git metadata; checkout files were not read. Use an ordinary local checkout.')
+        world['repo']['truncated']=True
     if list_failed:
         world['warnings'].append('Git file list unavailable; checkout files were not read.')
         world['repo']['truncated']=True
     if missed:
         world['warnings'].append('Some directories could not be listed.'); world['repo']['truncated']=True
-    if regular_git and history and commit:
-        world['history']=git_history(root,{r['path'] for r in world['files']},{p for p,_,_ in entries})
+    if nested:
+        world['warnings'].append('Nested checkout directories were not read; scan them separately.')
+        world['repo']['truncated']=True
+    if git_root is not None and history and commit and not list_failed:
+        world['history']=git_history(git_root,{r['path'] for r in world['files']},{p for p,_,_ in entries},prefix)
         if world['history'] is None: world['warnings'].append('Git history unavailable within the scan budget.')
+        else: world['warnings'].append('History names and commit subjects use best-effort redaction. Review before sharing or use --no-history.')
     return world
+
+
+def _check_output(path):
+    if any(p.is_symlink() for p in (path,*path.parents)):
+        raise ValueError('refusing a symlink output path')
+
+
+def save_world(output, data):
+    """Publish a new JSON or accept identical bytes, never replace existing data."""
+    output=Path(output).absolute()
+    _check_output(output)
+    def same():
+        _check_output(output)
+        flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)|getattr(os,'O_BINARY',0)
+        if not output.is_file(): raise ValueError('existing output is not a regular file')
+        with os.fdopen(os.open(output,flags),'rb') as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size!=len(data) or stream.read(len(data))!=data:
+                raise ValueError('output exists and differs; choose a new JSON path')
+    if output.exists():
+        same()
+        return
+    with tempfile.NamedTemporaryFile(dir=output.parent,delete=False) as temp:
+        name=Path(temp.name)
+        try: temp.write(data)
+        except BaseException:
+            temp.close(); name.unlink(missing_ok=True); raise
+    try:
+        try: os.link(name,output)
+        except FileExistsError: same()
+        except OSError as exc:
+            if exc.errno not in (errno.EPERM,errno.ENOTSUP,errno.EOPNOTSUPP,errno.ENOSYS): raise
+            try: target=output.open('xb')
+            except FileExistsError: same()
+            else:
+                with target: target.write(data)
+    finally:
+        name.unlink(missing_ok=True)
 
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('path',nargs='?',default='.')
-    p.add_argument('-o','--output',type=Path,help='write world JSON here (default: stdout)')
+    p.add_argument('-o','--output',type=Path,help='new output or identical existing JSON (default: stdout)')
     p.add_argument('--name',help='display name (default: directory name)')
     p.add_argument('--commit',help='override the displayed commit with a hexadecimal identifier')
     p.add_argument('--no-history',action='store_true',help='omit the local Git history summary')
@@ -508,12 +592,13 @@ def main(argv=None):
     a=p.parse_args(argv)
     try:
         if a.output:
+            _check_output(a.output.absolute())
             try: a.exclude.append(a.output.resolve().relative_to(Path(a.path).resolve()).as_posix())
             except ValueError: pass
         world=scan_repo(a.path,name=a.name,history=not a.no_history,commit=a.commit,
                         max_files=a.max_files,per_file=a.per_file,max_bytes=a.max_bytes,exclude=a.exclude)
         data=json.dumps(world,ensure_ascii=True,indent=2)+'\n'
-        if a.output: a.output.write_bytes(data.encode('utf-8'))
+        if a.output: save_world(a.output,data.encode('utf-8'))
         else: sys.stdout.write(data)
     except (OSError,ValueError) as exc: p.error(str(exc))
     return 0
