@@ -17,11 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">观看 12 秒地图导览</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">观看完整的一分钟导览（MP4）</a></p>
+<p align="center"><strong>真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对后获胜"></p>
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">粘贴任意公开 GitHub 仓库即可试玩，无需安装。</a></strong><br><a href="#demo">在本地运行演示</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="四个真实仓库世界，随后是真实的首领挑战与胜利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">观看完整导览（MP4）</a></p>
 
-在地图上找到文件，拜访看守人，翻开依赖簿，就能看到哪些文件导入了它。行数最多的文件旁还有一个石像守卫等你挑战。游戏和文件索引都装在一个 HTML 文件里。
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">无需安装，直接试玩，或扫描公开 GitHub 仓库中最多 80 个符合条件的文件。</a></strong><br><a href="#demo">在本地运行演示</a></p>
+
+建筑造型随语言、文件角色和大小而变化，每个看守人也有自己的外观。翻开依赖簿，沿着已记录的导入关系探索。回答真实扫描数据中的问题，挑战首领。整个世界可保存为一个 HTML 文件。
 
 <a id="quickstart"></a>
 
@@ -85,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | 顶层目录 | 一个区域；根目录下的文件另成一区。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | 文件 | 可以查看的地标，显示路径、语言、行数和已知关联。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 已解析的本地导入 | 连接两个文件的道路，可在两端查看对应路径。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 大文件或被频繁导入的文件 | 首领。查看文件信息，就能了解它为何突出。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 部分大文件或被频繁导入的文件 | 首领挑战，题目取自真实扫描数据。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 循环导入 | 传送门，对应扫描到的依赖环。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO 或 FIXME 标记 | 宝箱，对应该文件中的标记数。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | 本地 Git 历史中删除的文件 | 墓碑，保留已删除的路径和提交标题。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -111,7 +113,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 | 世界 | 文件数 | 区域数 | 离线 HTML |
 | --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 57 | 7 | [HTML](web/worlds/repoquest/index.html) |
 | [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
 | [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
 | [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
@@ -144,11 +146,9 @@ repository → scan.py → world.json → build.py → repoquest.html
 
 ## 环境要求和限制
 
-- **本地扫描：** 最多处理 1,000 个符合条件的源码或文本文件，每个文件不超过 128 KiB，总计不超过 12 MiB。跳过依赖缓存、符号链接和二进制文件。判断地图覆盖范围前，请先查看扫描警告。
-- **浏览器扫描：** 每个公开 GitHub 仓库最多读取 40 个文件，共 2 MiB。不读取 Git 历史，也不接受私有仓库令牌。共享网络可能耗尽匿名额度；此时请改用本地仓库或现成地图。
-- **关联关系：** 轻量静态规则能识别常见导入，但可能漏掉动态路径、别名和运行时调用。没有路不等于没有关系。
-- **隐私：** 地图可能披露文件名、符号名、依赖关系、贡献者姓名及删除文件时的提交标题。分享前请检查。`--no-history` 只移除历史，不会隐藏当前的文件索引。过滤规则并不保证没有敏感信息：路径和提交标题本身就可能含有敏感文字。
-- **Git 边界：** 在普通仓库中，扫描子目录会遵守上层仓库的忽略规则。嵌套仓库会被跳过；遇到关联工作树或无法读取的 Git 元数据时会返回空地图并标明扫描不完整，不会退而读取已忽略的文件。非 Git 目录没有历史；普通仓库最多读取 100 次提交。本地扫描也会收录符合条件但尚未跟踪的文件。仓库自己的忽略规则有效，但全局 Git 忽略文件不会生效。要只展示已提交文件，请扫描新检出的干净副本，并在分享前检查结果。
+- **浏览器：** 最多 80 个符合条件的文件，单个文件 128 KiB，解码后总计 2 MiB。地图会显示扫描覆盖范围；如需更大的离线地图，请使用 CLI。
+- **本地：** 最多 1,000 个符合条件的源码或文本文件，总计 12 MiB。静态导入和历史记录均有范围限制；分享前请检查地图。
+- 详见 [扫描限制与隐私说明](SCHEMA.md#scan-limits-and-privacy)。
 
 **可选导出：** 无界面导出通常使用 Python Playwright 和本机的 Chromium。也可给[导出脚本](skills/repoquest/scripts/export_media.py)传入 `--slicer`，使用已有 3D Slicer 的 Qt WebEngine。导出动画另需 FFmpeg。玩游戏或在游戏内保存分享卡不需要这些工具。请使用新的输出文件名：
 ```sh

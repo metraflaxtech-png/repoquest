@@ -14,12 +14,88 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = ("README.md", "README.zh-TW.md", "README.zh-CN.md", "README.ja.md", "README.ko.md")
+HERO = ("repoquest", "branchweft", "lsd", "color")
+RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4"
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def world_payload(path):
+    text = path.read_text("utf-8")
+    marker = '<script type="application/json" id="repoquest-data">'
+    if text.count(marker) != 1:
+        raise ValueError("unexpected embedded world marker")
+    return json.loads(text.partition(marker)[2].partition("</script>")[0])["world"]
+
+
+def webp_stats(raw):
+    """Inspect an animated extended WebP container without native libraries."""
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP" or int.from_bytes(raw[4:8],"little")+8 != len(raw):
+        raise ValueError("invalid WebP header")
+    pos, size, frames, timing, animated = 12, None, 0, 0, False
+    while pos < len(raw):
+        tag, n = raw[pos:pos+4], int.from_bytes(raw[pos+4:pos+8], "little")
+        if pos+8+n+n%2 > len(raw):
+            raise ValueError("truncated WebP chunk")
+        data = raw[pos+8:pos+8+n]
+        if tag == b"VP8X":
+            if n != 10 or size is not None: raise ValueError("invalid VP8X chunk")
+            animated = bool(data[0] & 2)
+            size = tuple(1+int.from_bytes(data[k:k+3], "little") for k in (4,7))
+        if tag == b"ANMF":
+            if n < 16: raise ValueError("short animation frame")
+            frames += 1
+            timing += int.from_bytes(data[12:15], "little")
+        pos += 8+n+n%2
+    if not animated or size is None or frames < 2:
+        raise ValueError("not an animated extended WebP")
+    return size, frames, timing
+
+
+def gif_stats(raw):
+    """Read logical size, image descriptor count and frame delays (centiseconds)."""
+    if raw[:6] not in (b"GIF87a", b"GIF89a") or len(raw)<14:
+        raise ValueError("invalid GIF header")
+    size = struct.unpack("<HH", raw[6:10])
+    pos = 13 + (3*(2 << (raw[10]&7)) if raw[10]&128 else 0)
+    frames = total = delay = 0
+    def blocks(offset):
+        while offset < len(raw):
+            n = raw[offset]; offset += 1
+            if not n: return offset
+            offset += n
+        raise ValueError("GIF sub-block missing terminator")
+    while pos < len(raw):
+        marker = raw[pos]; pos += 1
+        if marker == 0x3b:
+            if pos != len(raw): raise ValueError("unexpected data after GIF trailer")
+            return size, frames, total
+        if marker == 0x21:
+            kind = raw[pos]; pos += 1
+            if kind == 0xf9:
+                if raw[pos] != 4 or pos+6 > len(raw): raise ValueError("bad graphic control")
+                delay = int.from_bytes(raw[pos+2:pos+4], "little")
+            pos = blocks(pos)
+        elif marker == 0x2c:
+            if pos+9 > len(raw): raise ValueError("bad image descriptor")
+            packed = raw[pos+8]; pos+=9
+            if packed&128: pos += 3*(2<<(packed&7))
+            pos=blocks(pos+1)  # skip LZW code size, then data sub-blocks
+            frames+=1; total+=delay; delay=0
+        else:
+            raise ValueError("unexpected GIF block")
+    raise ValueError("GIF trailer missing")
+
 
 
 class Anchors(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.images = []
+        self.hrefs = []
         self.ids = set()
 
     def handle_starttag(self, tag, attrs):
@@ -28,8 +104,10 @@ class Anchors(HTMLParser):
             self.ids.add(a["id"])
         if tag == "a" and a.get("href"):
             self.links.append(a["href"])
+            self.hrefs.append(a["href"])
         if tag == "img" and a.get("src"):
             self.links.append(a["src"])
+            self.images.append(a["src"])
 
 
 class Readmes(unittest.TestCase):
@@ -62,30 +140,64 @@ class Readmes(unittest.TestCase):
             self.assertEqual(struct.unpack(">II", png[16:24]), (128, 72))
             self.assertEqual(hashlib.sha256(png).hexdigest(), info["image_sha256"])
             self.assertRegex(info["commit"], r"^[a-f0-9]{40}$")
-        for slug in ("repoquest", "branchweft", "lsd", "color"):
-            webp = (ROOT / "media" / (slug + ".webp")).read_bytes()
-            self.assertEqual((webp[:4], webp[8:12]), (b"RIFF", b"WEBP"))
-            self.assertEqual(int.from_bytes(webp[4:8], "little") + 8, len(webp))
-            self.assertLess(len(webp), 3 * 1024 * 1024)
-            count = 0
-            offset = 12
-            while offset < len(webp):
-                size = int.from_bytes(webp[offset+4:offset+8], "little")
-                count += webp[offset:offset+4] == b"ANMF"
-                offset += 8 + size + size % 2
-            self.assertEqual(offset, len(webp))
-            self.assertGreater(count, 1, "expected an animated capture of " + slug)
+        manifest = json.loads((ROOT/"media/capture-manifest.json").read_text("utf-8"))
+        gallery=json.loads((ROOT/"web/gallery.json").read_text("utf-8"))
+        for kind, info in source.items():
+            self.assertEqual(info["runtime_sha256"],digest(ROOT/"skills/repoquest/assets/runtime/engine.js"))
+            self.assertRegex(info["source_html_sha256"],r"^[a-f0-9]{64}$")
+            if kind in ("grave","statue"):
+                self.assertEqual(info["repo"],"metraflaxtech-png/branchweft")
+                self.assertEqual(info["commit"],"5edb88044d3747398f7d0c204b95eb13e55f07cc")
+                self.assertTrue(info["facts"])
+            else:
+                row=next(r for r in gallery if r["repo"]==info["repo"] and r["commit"]==info["commit"])
+                self.assertEqual(info["source_html_sha256"],manifest["source_html_sha256"][row["slug"]])
+                world=world_payload(ROOT/"web/worlds"/row["slug"]/"index.html")
+                fact=next(f for f in world["files"] if f["path"]==info["subject"])
+                if kind=="region":self.assertEqual(info["facts"]["districts"],len(world["regions"]))
+                if kind=="file":self.assertEqual(info["facts"],{"language":fact["language"],"lines":fact["lines"]})
+                if kind=="import":self.assertIn(info["facts"]["target"],fact["imports"])
+                if kind=="cycle":
+                    self.assertTrue(any(fact["path"] in c and info["facts"]["target"] in c for c in world["cycles"]))
+                if kind=="todo":self.assertEqual(info["facts"]["markers"],fact["todos"]);self.assertGreater(fact["todos"],0)
+                if kind=="boss":
+                    self.assertIn(info["facts"]["kind"],("Cinderwing","Prism moth","Tide basilisk"))
+                    self.assertEqual(info["facts"]["phase"],"question")
+        for slug in (*HERO, "boss"):
+            path=ROOT/"media"/(slug+".webp")
+            raw=path.read_bytes()
+            self.assertLess(len(raw),3*1024*1024)
+            shape,frames,time=webp_stats(raw)
+            self.assertIn(shape, ((768,432),(800,450)))
+            self.assertGreaterEqual(frames,40)
+            self.assertGreaterEqual(time,5000)
+            key="media/"+path.name
+            self.assertEqual((len(raw),digest(path)),(manifest["bytes"][key],manifest["sha256"][key]))
+            stats=manifest["images"]["media/"+path.name]
+            self.assertEqual(tuple(stats["size"]),shape)
+            self.assertGreaterEqual(stats["distinct"],30)
+        gif=ROOT/"media/demo.gif"
+        shape,count,time=gif_stats(gif.read_bytes())
+        self.assertIn(shape,((768,432),(800,450)))
+        self.assertLess(gif.stat().st_size,3*1024*1024)
+        self.assertGreaterEqual(count,40)
+        self.assertGreaterEqual(time,500)
+        self.assertEqual((gif.stat().st_size,digest(gif)),(manifest["bytes"]["media/demo.gif"],manifest["sha256"]["media/demo.gif"]))
+        self.assertEqual(manifest["sha256"]["release/demo.gif"],digest(gif))
         for name in NAMES:
             parser = Anchors()
             parser.feed((ROOT / name).read_text("utf-8"))
             for slug in slugs:
                 self.assertEqual(parser.links.count("media/legend/" + slug + ".png"), 1, name)
-            for slug in ("repoquest", "branchweft", "lsd", "color"):
-                self.assertEqual(parser.links.count("media/" + slug + ".webp"), 1, name)
+            for slug in (*HERO, "boss"):
+                self.assertEqual(parser.images.count("media/" + slug + ".webp"), 1, name)
+            self.assertEqual(parser.images.count("media/demo.gif"),1,name)
+            self.assertIn(RELEASE,parser.hrefs,name)
 
     def test_gallery_rows_match_staged_worlds(self):
         entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
-        self.assertGreaterEqual(len(entries), 6)
+        self.assertEqual(len(entries),7)
+        self.assertEqual({r["slug"] for r in entries},{*HERO,"giget","pipenv","pytest-xdist"})
         base = "https://metraflaxtech-png.github.io/repoquest/"
         for name in NAMES:
             text = (ROOT / name).read_text("utf-8")
@@ -97,8 +209,74 @@ class Readmes(unittest.TestCase):
                 self.assertIn(expected, text, name)
                 self.assertTrue((ROOT / archived).is_file())
             self.assertEqual(text.count(f'href="{base}"'), 2, name)
-            self.assertIn('href="media/demo.gif"', text)
-            self.assertIn('href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4"', text)
+            self.assertIn('src="media/demo.gif"', text)
+            self.assertIn(f'href="{RELEASE}"', text)
+            self.assertNotIn("/releases/download/v1.0.0/",text)
+            self.assertNotIn('href="media/demo.gif"',text)
+
+    def test_capture_inputs_match_shipped_worlds_and_runtime(self):
+        manifest=json.loads((ROOT/"media/capture-manifest.json").read_text("utf-8"))
+        gallery=json.loads((ROOT/"web/gallery.json").read_text("utf-8"))
+        self.assertEqual(set(manifest["source_html_sha256"]),{row["slug"] for row in gallery})
+        assets=ROOT/"skills/repoquest/assets"
+        expected={f.relative_to(assets).as_posix():digest(f) for f in assets.rglob("*") if f.is_file()}
+        self.assertEqual(manifest["runtime_files_sha256"],expected)
+        for row in gallery:
+            slug=row["slug"];html=ROOT/"web/worlds"/slug/"index.html"
+            self.assertEqual(digest(html),manifest["source_html_sha256"][slug])
+            world=world_payload(html)
+            self.assertEqual((world["repo"]["name"],world["repo"]["commit"]),(row["title"],row["commit"]))
+            self.assertEqual((len(world["files"]),len(world["regions"])),(row["files"],row["regions"]))
+            key=f"worlds/{slug}/card.png"
+            card=html.with_name("card.png")
+            self.assertEqual((card.stat().st_size,digest(card)),(manifest["bytes"][key],manifest["sha256"][key]))
+        self.assertEqual(manifest["schema_version"],2)
+        self.assertEqual(set(HERO),set(manifest["hero_worlds"]))
+        self.assertEqual(set(HERO),set(manifest["chapters"][:4]))
+        for key in ("demo.mp4","demo.webm"):
+            self.assertGreater(manifest["bytes"]["release/"+key],0)
+            self.assertRegex(manifest["sha256"]["release/"+key],r"^[a-f0-9]{64}$")
+            self.assertEqual(manifest["videos"][key]["size"],[768,432])
+            self.assertTrue(45<=manifest["videos"][key]["seconds"]<=75)
+
+    def test_recorded_encounter_receipt_matches_scan(self):
+        manifest=json.loads((ROOT/"media/capture-manifest.json").read_text("utf-8"))
+        proof=manifest["boss_receipt"]
+        rows=json.loads((ROOT/"web/gallery.json").read_text("utf-8"))
+        row=next(r for r in rows if r["slug"]==proof["slug"])
+        self.assertEqual(row["commit"],proof["source_commit"])
+        self.assertEqual(proof["source_html_sha256"],manifest["source_html_sha256"][row["slug"]])
+        world=world_payload(ROOT/"web/worlds"/row["slug"]/"index.html")
+        f=next(f for f in world["files"] if f["path"]==proof["path"])
+        field=proof["fact"]["field"]
+        if field in ("imports","imported_by"):actual=set(f[field])
+        elif field=="lines":actual={str(f["lines"])+" lines"}
+        else:self.fail("unknown recorded question")
+        if field=="lines":
+            self.assertEqual(proof["fact"]["values"],f["lines"])
+        else:
+            self.assertEqual(set(proof["fact"]["values"]),actual)
+        choices=set(proof["choices"])
+        self.assertEqual(len(choices),3)
+        self.assertEqual(choices&actual,{proof["correct_answer"]})
+        self.assertIn(proof["wrong_answer"],choices-actual)
+        q,wrong,victory,replay=[proof["states"][phase] for phase in ("question","wrong","victory","replay")]
+        self.assertEqual([v["phase"] for v in (q,wrong,victory,replay)],["question","wrong","victory","cleared"])
+        self.assertFalse(wrong["cleared"])
+        self.assertTrue(victory["cleared"])
+        self.assertTrue(replay["cleared"])
+        self.assertEqual(wrong["xp"],q["xp"])
+        self.assertEqual(victory["xp"],q["xp"]+25)
+        self.assertEqual(replay["xp"],victory["xp"])
+        self.assertEqual(victory["quests_done"],q["quests_done"]+1)
+        self.assertEqual(replay["quests_done"],victory["quests_done"])
+        self.assertGreaterEqual(proof["frames"],100)
+        self.assertGreaterEqual(proof["fps"],10)
+        self.assertEqual(proof["frames"]/proof["fps"],9)
+        # A file with renamed output or fabricated receipt must fail.
+        self.assertEqual(proof["size"],[768,432])
+        self.assertEqual(proof["sha256"],manifest["sha256"]["media/boss.webp"])
+        self.assertEqual(proof["sha256"],digest(ROOT/"media/boss.webp"))
 
     def test_star_history_is_exact_observed_data(self):
         from datetime import datetime
@@ -139,7 +317,11 @@ class Readmes(unittest.TestCase):
                     if url.scheme or url.netloc:
                         continue
                     if url.path:
-                        self.assertTrue((ROOT / unquote(url.path)).is_file(), (name, link))
+                        target=ROOT / unquote(url.path)
+                        self.assertTrue(target.is_file(), (name, link))
+                        if url.fragment and target.suffix == ".md":
+                            other=Anchors();other.feed(target.read_text("utf-8"))
+                            self.assertIn(unquote(url.fragment),other.ids,(name,link))
                     elif url.fragment:
                         self.assertIn(unquote(url.fragment), parser.ids, (name, link))
 

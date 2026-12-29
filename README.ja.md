@@ -17,11 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">12 秒のマップツアーを見る</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">1 分間のツアーを見る（MP4）</a></p>
+<p align="center"><strong>実際の番人との対戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、正解で勝利"></p>
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">公開 GitHub リポジトリの URL を貼り付けるだけで遊べます。インストールは不要です。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="実在する4つのリポジトリのマップと実際の番人への挑戦・勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">フルツアーを見る（MP4）</a></p>
 
-地図でファイルを見つけたら、番人を訪ねて依存関係の台帳を開いてみてください。どのファイルからインポートされているかが分かります。行数が最も多いファイルでは石の番人に挑戦できます。ゲームもファイル索引も、HTML ファイルひとつに収まります。
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">インストール不要です。デモで遊んだり、公開 GitHub リポジトリの対象ファイルを最大80件までスキャンしたりできます。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
+
+建物の姿は言語、役割、ファイルの大きさによって変わり、番人にもそれぞれ違う外見があります。依存関係の台帳を開いて、記録されたインポートをたどってみましょう。実際のスキャン結果から出題される問題に答え、番人に挑戦できます。マップは HTML ファイルひとつに保存できます。
 
 <a id="quickstart"></a>
 
@@ -85,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | トップレベルのフォルダー | ひとつのエリア。ルート直下のファイルにも専用エリアがあります。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | ファイル | 調べられる目印。パス、言語、行数、既知のつながりを表示します。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 解決できたローカルインポート | ファイル同士を結ぶ道。両端でパスを確認できます。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 大きなファイル、または参照元の多いファイル | ボス。ファイル情報を見ると、目立つ理由が分かります。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 大きなファイルや参照元の多いファイルの一部 | 実際のスキャン結果から出題される番人との対戦。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 循環インポート | スキャンで見つかった循環を表すポータル。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO・FIXME マーカー | そのファイルのマーカー数に対応する宝箱。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | ローカルの Git 履歴で削除されたファイル | 削除されたパスとコミットの件名を刻んだ墓石。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -111,7 +113,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 | マップ | ファイル数 | エリア数 | オフライン HTML |
 | --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 57 | 7 | [HTML](web/worlds/repoquest/index.html) |
 | [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
 | [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
 | [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
@@ -144,11 +146,9 @@ repository → scan.py → world.json → build.py → repoquest.html
 
 ## 必要な環境と制限
 
-- **ローカル：** 対象のソース・テキストファイルは最大 1,000 件、1 ファイル 128 KiB、合計 12 MiB までです。依存パッケージのキャッシュ、シンボリックリンク、バイナリは対象外です。リポジトリ全体について判断する前に、スキャン時の警告を確認してください。
-- **ブラウザー：** 公開 GitHub リポジトリから最大 40 ファイル、合計 2 MiB を読みます。非公開リポジトリ用のトークンや Git 履歴は使用しません。共用回線で匿名リクエスト枠を使い切った場合は、手元のチェックアウトか作成済みのマップを使ってください。
-- **つながり：** 軽量な静的ルールで一般的なインポートを検出します。動的なパス、エイリアス、実行時の呼び出しを見落とすことがあり、道がないことは関係がない証拠にはなりません。
-- **プライバシー：** マップにはファイル名、シンボル名、依存関係、貢献者名や削除時のコミット件名が含まれます。共有前に内容を確認してください。`--no-history` を付けても、現在のファイル一覧は残ります。フィルターで機密情報をすべて取り除けるわけではありません。パスやコミットの件名自体に機密情報が含まれることもあります。
-- **Git の境界：** 通常のチェックアウト内では、サブフォルダーを指定しても親リポジトリの除外ルールに従います。入れ子のチェックアウトはスキップします。リンクされたワークツリーなど、Git のメタデータを安全に読み取れない場合は、除外ファイルを読み込む代わりに不完全な空のマップを返します。Git の外では履歴はなく、通常のチェックアウトでも直近 100 コミットまでです。対象に合えば未追跡ファイルもスキャンされます。リポジトリの除外ルールは適用されますが、Git のグローバル除外ファイルは適用されません。コミット済みの内容だけを載せるには、新しくチェックアウトしたクリーンな作業ツリーを使い、共有前に結果を確認してください。
+- **ブラウザー：** 対象ファイルは最大80件、1ファイル128 KiB、展開後の合計は2 MiBです。マップに対象範囲を表示します。より大きなオフラインマップには CLI を使ってください。
+- **ローカル：** 対象のソース・テキストファイルは最大1,000件、合計12 MiBです。静的なインポートと履歴の取得には範囲の制限があります。共有前にマップを確認してください。
+- 詳しくは [スキャンの制限とプライバシー](SCHEMA.md#scan-limits-and-privacy) をご覧ください。
 
 **任意の書き出し：** ヘッドレスキャプチャーには通常、Python 版 Playwright とインストール済みの Chromium を使います。[書き出しスクリプト](skills/repoquest/scripts/export_media.py)に `--slicer` を指定して、手元の 3D Slicer の Qt WebEngine を使うこともできます。アニメーションの書き出しには FFmpeg も必要です。プレイやゲーム画面からのカード保存には不要です。出力先には新しいファイル名を指定してください。
 ```sh

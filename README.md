@@ -17,11 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">Watch the 12-second tour</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">Watch the full one-minute tour (MP4)</a></p>
+<p align="center"><strong>A real guardian encounter</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, shield held, then victory"></p>
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Paste any public GitHub repository and play it. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="Four repository worlds, then a real boss challenge and victory"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">Watch the full tour (MP4)</a></p>
 
-Find a file on the map, visit its keeper and open the dependency ledger to see which files import it. Challenge the stone warden at the file with the most lines. The game and its index fit in one HTML file.
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Play the demo, or scan up to 80 eligible files of a public GitHub repository. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
+
+Explore buildings shaped by language, role and file size, and meet distinct keepers. Open the dependency ledger to follow recorded imports. Challenge a guardian with a question about the real scan. Save the world as a single HTML file.
 
 <a id="quickstart"></a>
 
@@ -85,7 +87,7 @@ Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub reposito
 | Top-level folder | A region; files at the root share a region of their own. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | File | An inspectable landmark with its path, language, line count and known connections. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | Resolved local import | A route between files. Inspect either end to read the paths. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| Large or frequently imported file | A boss. Open its file facts to see why it stands out. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| Selected large or heavily imported files | A playable guardian encounter with a question from the scan. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | Circular imports | A portal marking a cycle in the scanned graph. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO or FIXME markers | A chest tied to that file's marker count. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | Deleted file in local Git history | A gravestone with the deleted path and a commit subject. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -111,7 +113,7 @@ Play these pinned worlds with no GitHub scan. To play offline, download the corr
 
 | World | Files | Regions | Offline HTML |
 | --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 57 | 7 | [HTML](web/worlds/repoquest/index.html) |
 | [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
 | [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
 | [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
@@ -144,11 +146,9 @@ These are installer destinations, not a certification of every client version. I
 
 ## Requirements and limits
 
-- **Local scan:** up to 1,000 eligible text/source files, 128 KiB per file, 12 MiB in total. Dependency caches, symlinks and binary files are skipped. Read the scan's warnings before drawing conclusions about a whole repository.
-- **Browser scan:** up to 40 files and 2 MiB from a public GitHub repository. No private-repo token or history. A shared network may exhaust GitHub's anonymous quota; use a local checkout or a prebuilt world instead.
-- **Connections:** lightweight static rules find common imports. Dynamic paths, aliases and runtime calls can be missed; a missing route does not prove two files are unrelated.
-- **Privacy:** a world can reveal names of files and symbols, dependency edges, contributor names and deleted-file commit subjects. Inspect it before sharing. `--no-history` removes the history, not the current file index. Filtering isn't a guarantee: paths and commit subjects can themselves contain sensitive text.
-- **Git boundaries:** in an ordinary checkout, subfolder scans respect the parent repository's ignore rules. Nested checkouts are skipped. Linked worktrees and inaccessible Git metadata produce an empty, partial map rather than scanning ignored files. Outside Git there is no history; in an ordinary checkout, history covers at most 100 commits. Local scans include eligible untracked files. Project ignore rules apply, but your global Git ignore file does not. To map only committed files, scan a fresh, clean checkout and inspect the result before sharing.
+- **Browser:** up to 80 eligible files, 128 KiB per file and 2 MiB decoded in total. The map shows coverage; for a larger offline map, use the CLI.
+- **Local:** up to 1,000 eligible text/source files and 12 MiB. Static imports and history are bounded; inspect a map before sharing it.
+- See the [scan limits and privacy details](SCHEMA.md#scan-limits-and-privacy).
 
 **Optional capture:** headless export normally uses Python Playwright and an installed Chromium. The [export script](skills/repoquest/scripts/export_media.py) can instead use an existing 3D Slicer Qt WebEngine with `--slicer`. Animation also needs FFmpeg. None of these are needed to play a world or save a card from the game. Pick new output filenames:
 ```sh

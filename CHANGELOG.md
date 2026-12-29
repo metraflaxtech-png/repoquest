@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- New file landmarks and keepers shaped by language, role and size, with animated wildlife, water, lanterns and other scenery.
+- A playable guardian challenge uses imports or line counts from the scan, with retry, hit effects and a victory screen. Large modules use a bounded, deterministic guardian set.
+- Compact districts and decorated borders make tiny maps feel like villages; bridges keep districts connected.
+- The browser demo opens on an animated preview of a pinned world. Click to take control, or scan a public repository.
+- More specific keeper dialogue, an accessible history notice, clearer scan coverage and an 80-file browser cap. Known generated RepoQuest artifacts no longer take scan-budget slots.
+- Re-recorded four world previews, a guardian encounter and a new tour; updated all five READMEs.
+
 ## 1.0.0 (2026-12-29)
 
 - Walk a local repository with the CLI, or paste a public repository into the browser demo. Save the resulting map as a single HTML file that works offline.

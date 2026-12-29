@@ -17,11 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><a href="media/demo.gif">12초 지도 투어 보기</a> · <a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.0.0/demo.mp4">1분 전체 투어 보기(MP4)</a></p>
+<p align="center"><strong>실제 수호자와의 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 정답으로 승리"></p>
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">공개 GitHub 저장소 주소를 붙여 넣으면 설치 없이 플레이할 수 있습니다.</a></strong><br><a href="#demo">로컬에서 데모 실행</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="실제 저장소 네 곳의 지도와 수호자 도전 및 승리"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">전체 투어 보기(MP4)</a></p>
 
-지도에서 파일을 찾아 관리인을 만나고 의존성 장부를 열어 보세요. 어떤 파일이 이 파일을 임포트하는지 확인할 수 있습니다. 줄 수가 가장 많은 파일에서는 돌 수호자에게 도전할 수 있습니다. 게임과 파일 색인은 HTML 파일 하나에 담깁니다.
+<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">별도 설치 없이 데모를 즐기거나 공개 GitHub 저장소에서 대상 파일을 최대 80개까지 스캔하세요.</a></strong><br><a href="#demo">로컬에서 데모 실행</a></p>
+
+언어, 파일의 역할과 크기에 따라 건물 모습이 달라지고 관리인마다 개성 있는 외형을 갖습니다. 의존성 장부를 열어 기록된 임포트를 따라가세요. 실제 스캔 결과에서 나온 문제에 답하며 수호자에게 도전하세요. 지도 전체를 HTML 파일 하나로 저장할 수 있습니다.
 
 <a id="quickstart"></a>
 
@@ -85,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | 최상위 폴더 | 하나의 지역이 됩니다. 루트에 있는 파일은 별도 지역에 모입니다. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | 파일 | 조사할 수 있는 지형지물입니다. 경로, 언어, 줄 수, 확인된 연결 관계를 보여 줍니다. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 경로가 확인된 로컬 임포트 | 파일 사이를 연결하는 길입니다. 양쪽에서 각각의 경로를 확인할 수 있습니다. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 크거나 여러 파일에서 임포트하는 파일 | 보스입니다. 파일 정보를 열면 왜 눈에 띄는지 알 수 있습니다. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 일부 대형 파일 또는 임포트가 많은 파일 | 실제 스캔 결과를 바탕으로 수호자에게 도전합니다. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 순환 임포트 | 스캔한 의존성 그래프의 순환을 나타내는 포털입니다. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO 또는 FIXME 표시 | 파일에 남은 표시 수에 대응하는 보물 상자입니다. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | 로컬 Git 이력에서 삭제된 파일 | 삭제된 경로와 커밋 제목을 적은 묘비입니다. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -111,7 +113,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 | 지도 | 파일 수 | 구역 수 | 오프라인 HTML |
 | --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 50 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 57 | 7 | [HTML](web/worlds/repoquest/index.html) |
 | [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
 | [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
 | [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
@@ -144,11 +146,9 @@ repository → scan.py → world.json → build.py → repoquest.html
 
 ## 요구 사항과 한계
 
-- **로컬 스캔:** 대상 소스·텍스트 파일은 최대 1,000개, 파일당 128 KiB, 전체 12 MiB까지 읽습니다. 의존성 캐시, 심볼릭 링크, 바이너리 파일은 건너뜁니다. 저장소 전체에 대해 결론짓기 전에 스캔 경고를 확인하세요.
-- **브라우저 스캔:** 공개 GitHub 저장소에서 최대 40개 파일, 총 2 MiB까지 읽습니다. 비공개 저장소 토큰이나 Git 이력은 사용하지 않습니다. 공용 네트워크에서 익명 요청 한도가 소진되면 로컬 저장소나 미리 만든 지도를 사용하세요.
-- **연결 관계:** 가벼운 정적 규칙으로 일반적인 임포트를 찾습니다. 동적 경로, 별칭이나 실행 중 호출은 놓칠 수 있으므로 지도에 길이 없다고 해서 두 파일이 무관하다는 뜻은 아닙니다.
-- **개인정보:** 파일과 심볼 이름, 의존 관계, 기여자 이름, 파일을 삭제한 커밋의 제목이 지도에 남을 수 있습니다. 공유 전에 확인하세요. `--no-history`는 이력만 제거하며 현재 파일 목록은 그대로 남습니다. 필터가 민감한 내용을 모두 걸러 준다고 보장할 수는 없습니다. 경로나 커밋 제목 자체에 민감한 정보가 들어 있을 수 있습니다.
-- **Git 범위:** 일반 체크아웃의 하위 폴더를 스캔할 때도 상위 저장소의 무시 규칙을 따릅니다. 중첩된 체크아웃은 건너뜁니다. 연결된 워크트리이거나 Git 메타데이터를 읽을 수 없으면 무시된 파일을 수집하는 대신 불완전한 빈 지도를 반환합니다. Git 밖에서는 이력을 읽지 않으며 일반 체크아웃에서도 최근 100개 커밋까지만 읽습니다. 로컬 스캔에는 조건에 맞는 미추적 파일도 포함됩니다. 저장소의 무시 규칙은 적용되지만 Git 전역 무시 파일은 적용되지 않습니다. 커밋된 파일만 지도에 담으려면 새로 체크아웃한 깨끗한 작업 트리를 스캔하고 공유 전에 결과를 확인하세요.
+- **브라우저:** 대상 파일 최대 80개, 파일당 128 KiB, 디코딩 후 총 2 MiB까지입니다. 지도에 스캔 범위를 표시하며, 더 큰 오프라인 지도는 CLI로 만드세요.
+- **로컬:** 대상 소스·텍스트 파일 최대 1,000개, 총 12 MiB까지입니다. 정적 임포트와 이력은 수집 범위에 한계가 있으므로 공유 전에 지도를 확인하세요.
+- 자세한 내용은 [스캔 한계 및 개인정보 보호](SCHEMA.md#scan-limits-and-privacy)를 참고하세요.
 
 **선택적 내보내기:** 헤드리스 캡처에는 보통 Python용 Playwright와 이미 설치된 Chromium을 사용합니다. [내보내기 스크립트](skills/repoquest/scripts/export_media.py)에 `--slicer`를 지정하면 설치된 3D Slicer의 Qt WebEngine을 대신 쓸 수 있습니다. 애니메이션에는 FFmpeg도 필요합니다. 게임을 하거나 게임 안에서 공유 카드를 저장하는 데는 이 도구들이 필요하지 않습니다. 새 출력 파일 이름을 지정하세요.
 ```sh
