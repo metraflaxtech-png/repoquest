@@ -57,7 +57,7 @@ test('all recorded quest facts and actions lead to completion, not just travelli
       history:{contributors:[{name:'River',commits:4}],deleted:[{path:'old.py',subject:'Remove old entry'}],changed:[]}}});
   assert.equal(game.getState().quests,8);
   game.fastTravel('src/app.py');click('Talk to keeper');click('Back to file');click('Read dependency ledger →');click('src/util.py');
-  click('Challenge the stone warden');click('36 lines');assert.match(root.textContent,/Not this ledger/);click('33 lines');
+  click('Challenge the warden');click('36 lines');assert.match(root.textContent,/Not this ledger/);click('33 lines');
   game.fastTravel('src/app.py');click('Open TODO chest');click('Back to file');click('Enter cycle portal →');
   assert.equal(game.getState().completed,true);assert.equal(game.getState().xp,200);assert.match(root.textContent,/Atlas completed/);
   game.fastTravel('src/app.py');click('Visit archive garden →');click('old.py');assert.match(root.textContent,/Remove old entry/);
@@ -170,4 +170,48 @@ test('language palette and keeper costume independently vary and repeat',()=>{
   const file={path:'src/item.go',language:'Go',lines:96},day=visual(file),night=visual(file,'night');
   assert.notDeepEqual(day.facade,night.facade);
   assert.deepEqual(night,visual(file,'night'));
+});
+
+test('guardian offers exactly one recorded import and guards score, travel and stale controls',()=>{
+  const files=[{path:'src/app.js',lines:73,imports:['src/real.js','src/also.js']},
+    {path:'src/real.js'},{path:'src/also.js'},{path:'src/other.js'},{path:'<plot>/other.js'}];
+  const {game,root,click,button,win,doc,step}=rig(files);
+  const find=(action)=>root.find(x=>x.dataset.rqAction===action);
+  game.fastTravel(files[0].path);find('boss-challenge').send('click');
+  assert.match(root.textContent,/Which file does this one import on the map/);
+  const choices=()=>find('boss-answer').parent.kids.filter(x=>x.dataset.rqAction==='boss-answer');
+  let buttons=choices(),options=buttons.map(b=>b.dataset.rqAnswer);assert.equal(new Set(options).size,3);
+  const correct=options.filter(x=>files[0].imports.includes(x));assert.equal(correct.length,1);
+  const wrong=options.find(x=>!files[0].imports.includes(x));
+  assert.ok(options.every(p=>p!==files[0].path&&files.some(f=>f.path===p)));
+  const before=game.getState();assert.equal(before.boss.phase,'question');
+  const frame=t=>game.captureFrameAt(t).getContext('2d').trace;
+  const qFrame=frame(.3);assert.equal(qFrame,frame(.3));assert.notEqual(qFrame,frame(.8));
+  win.send('keydown',{key:'ArrowRight',target:doc.body});step(1000);step(1080);click('↑');
+  assert.deepEqual(game.getState().position,before.position);
+  win.send('keydown',{key:String(options.indexOf(wrong)+1),target:doc.body});
+  assert.equal(game.getState().boss.phase,'wrong');assert.equal(game.getState().xp,before.xp);
+  const blocked=frame(.3);assert.notEqual(blocked,qFrame);
+  const stale=button(correct[0]);click('Read file facts');stale.send('click');assert.equal(game.getState().boss,null);assert.equal(game.getState().xp,before.xp);
+  find('boss-challenge').send('click');assert.deepEqual(choices().map(b=>b.dataset.rqAnswer),options);
+  const finish=button(correct[0]);finish.send('click');const winState=game.getState();
+  assert.equal(winState.boss.phase,'victory');assert.equal(winState.boss.xpAwarded,25);assert.equal(winState.xp,before.xp+25);
+  finish.send('click');stale.send('click');assert.deepEqual(game.getState(),winState);
+  const won=frame(.3);assert.notEqual(won,blocked);assert.equal(frame(.3),won);
+  game.seekTour(10.5);game.endTour();assert.deepEqual(game.getState(),winState);
+  game.fastTravel(files[0].path);find('boss-challenge').send('click');
+  assert.equal(game.getState().boss.phase,'cleared');assert.equal(game.getState().boss.xpAwarded,0);
+  assert.equal(find('boss-answer'),undefined);assert.equal(game.getState().xp,winState.xp);
+  win.send('keydown',{key:'Escape',target:doc.body});assert.equal(game.getState().boss,null);
+  game.destroy();
+});
+
+test('hub guardian asks about its actual inbound edge and does not invent bonus XP',()=>{
+  const files=[{path:'app.py',lines:170,imports:['lib/hub.py']},{path:'lib/hub.py',imported_by:['app.py']},
+    {path:'lib/one.py'},{path:'lib/two.py'}];
+  const {game,root,click}=rig(files);game.fastTravel('lib/hub.py');const xp=game.getState().xp;
+  click('Challenge the warden');assert.match(root.textContent,/Which file imports this one on the map/);
+  assert.ok(root.find(x=>x.dataset.rqAnswer==='lib/one.py'));assert.ok(root.find(x=>x.dataset.rqAnswer==='lib/two.py'));
+  click('app.py');assert.equal(game.getState().boss.phase,'victory');assert.equal(game.getState().xp,xp);
+  assert.equal(game.getState().boss.xpAwarded,0);assert.doesNotMatch(root.querySelector('aside').textContent,/\+25 XP/);
 });

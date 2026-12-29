@@ -47,8 +47,16 @@ PROBE = """<!doctype html><html lang="en"><meta charset="utf-8">
     const after=game.getState().position;must(after.direction==='right'&&after.x!==before.x,'pad move');
     press('Talk to keeper');must(root.querySelector('.rq-dialogue'),'keeper dialogue');
     press('Back to file');press('Read dependency ledger →');press('Back to file');
-    press('Challenge the stone warden');press(answer.lines+' lines');
+    press('Challenge the warden');
+    must(doc.activeElement.dataset.rqAction==='boss-answer','answer focus');
+    const shot=()=>game.captureFrameAt(.25).toDataURL('image/png');
+    const question=shot(),preBoss=game.getState().xp;
+    press((answer.lines+3)+' lines');const missed=shot();
+    must(game.getState().boss.phase==='wrong'&&game.getState().xp===preBoss&&question!==missed,'blocked attack');
+    press(answer.lines+' lines');
     const state=game.getState();
+    must(state.boss.phase==='victory'&&state.boss.xpAwarded===25&&shot()!==missed,'guardian victory');
+    must(doc.activeElement.dataset.rqAction==='boss-continue','victory focus');
     must(state.completed&&state.questsDone===5&&state.xp===125,'quest completion');
     must(pick('Save completion card ↓'),'completion card button');
     const card=game.exportCard();

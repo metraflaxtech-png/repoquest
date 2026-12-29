@@ -28,8 +28,6 @@
     '.itcccccssci.','itccccssssssi','...ccsssssi..','..itcccssssi.','itccccssssssi','..sssssssssi.','.....bbi.....','.....bbi.....'];
   const OAK=['....iiiii.....','..iittcccii...','.ittttcccsti..','ittttccctcccii','itcccttccccsci','icctccccccsssi','iccccccssscssi',
     '.iscsscccsssi.','..isssssissi..','....ibbbii....','.....ibbi.....','.....ibbi.....'];
-  const GOLEM=['...bb.....bb...','..bhhb...bhhb..','...bccbbbcbb...','..bcccchcccbb..','.bchhccccchccb.','.bcbbcccccbbcb.',
-    '.bcgybccbygbcb.','..bccbcccbccb..','..bbcccwcccbb..','.bccbbwwwbbccb.','bccchbbbbbchccb','bchccbcwcbcccbb','bbcccbwwwbccbbb','..bbbbbcbbbbb..','..bchbb.bbcbb..','.bcccbb.bbcccb.','bbbbbb...bbbbbb'];
   const HERO=['....iiii....','...irrrri...','..irrrarrri.','.irrrraarri.','....iffti...','...iffftti..','...iiifiii..','..irrrraai..','..irrrrccsi.',
     '..iskkccssi.','...ikgggki..','...ibiiibi..','...ib..ibi..','..ibb..ibbi.'];
   // Keeper costumes are selected from independent parts of the path hash.
@@ -402,8 +400,98 @@
   function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,'#79867a');rect(c,x-4,y-3,9,3,'#afaf98');
     if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
     else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
-  function boss(c,o,t,defeated){const x=o.x-o.half-9,y=o.y+4;rect(c,x-10,y-1,21,3,'#6e765e');
-    sprite(c,GOLEM,x-15,y-32-Math.floor(Math.sin(t*2)*.75),2,{b:'#484e53',c:defeated?'#758f85':'#818891',h:'#b7b5a4',g:'#ffbf6a',y:'#ffe9ab',w:defeated?'#69847b':'#c08473'});}
+  // A guardian's palette, shape and gait are seeded by its file path.
+  const GUARDIANS=[
+    {name:'Cinderwing',ink:'#3e263d',shadow:'#843956',body:'#df6857',light:'#ffc66f',spark:'#fff1b1',sky:'#412b43',rows:[
+      '...h.....h....','...hh...hh....','...bbi.ibbb...','..ibbbbbbbbi..','.ibhebbbhebi.','ibbbbbbbbbbi..','ibbbllbbbbbi..','..iillllbi....','...ibllllbi...','..ibbbllbbbi..','.ibbbbllbbbi..','.ibbbbiibbbi..','..ibbi..ibbi..','..hhi...ihhi..']},
+    {name:'Prism moth',ink:'#302948',shadow:'#675398',body:'#a57bd6',light:'#f5a9c8',spark:'#fff3a9',sky:'#332c52',rows:[
+      '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
+    {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
+      '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
+  ];
+  const guardian=o=>GUARDIANS[o.s%GUARDIANS.length];
+  function creature(c,o,x,y,k,t,cleared=false){
+    const g=guardian(o),kind=o.s%3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
+      lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
+    const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
+    rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
+    if(kind<2){
+      // A leathery stepped wing and a patterned fan have different silhouettes.
+      for(const sign of [-1,1]){
+        const bar=(dx,dy,w,h,color)=>block(sign<0?-dx-w:dx,dy,w,h,color);
+        if(!kind){
+          bar(4,-9,5,3,g.ink);bar(7,-12-lift,5,7,g.ink);bar(10,-15-lift,4,6,g.ink);bar(13,-16-lift,2,4,g.light);
+          bar(7,-10-lift,4,4,g.shadow);bar(10,-13-lift,3,3,g.body);bar(8,-9-lift,1,4,g.light);
+        }else{
+          bar(3,-13-lift,8,9,g.ink);bar(8,-15-lift,5,8,g.ink);bar(11,-13-lift,4,6,g.ink);
+          bar(4,-12-lift,8,6,g.body);bar(9,-13-lift,4,5,g.shadow);bar(8,-11-lift,3,3,g.light);
+          bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
+        }
+      }
+    }else{
+      const sway=Math.round(Math.sin(phase)*2);
+      block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
+      block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
+      for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
+    }
+    sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
+      {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
+  }
+  function boss(c,o,t,defeated){creature(c,o,o.x-o.half-9,o.y+4,1.35,t,defeated);}
+  function bossQuestion(a,o){
+    const order=(paths,salt)=>paths.slice().sort((p,q)=>noise(hash(p),salt,o.s)-noise(hash(q),salt,o.s)||(p<q?-1:p>q?1:0));
+    // Offer only one recorded edge in the specified direction. An unrecorded
+    // edge is not evidence of absence, so the prompt explicitly names the map.
+    for(const [field,prompt] of [['imports','Which file does this one import on the map?'],['imported_by','Which file imports this one on the map?']]){
+      const edges=new Set(list(o.f[field]).filter(p=>p!==o.f.path&&a.lookup.has(p)));
+      if(!edges.size)continue;
+      const other=a.objects.map(b=>b.f.path).filter(p=>p!==o.f.path&&!edges.has(p));
+      if(other.length<2)continue;
+      const correct=order([...edges],3)[0];
+      return {prompt,correct,options:order([correct,...order(other,5).slice(0,2)],9)};
+    }
+    const n=Number(o.f.lines)||0,labels=[n,n+3,n+11].map(v=>v+' lines');
+    return {prompt:'How many lines did the scan count?',correct:labels[0],options:order(labels,9)};
+  }
+  // This painted encounter belongs to the same state as the accessible
+  // controls. Captures see real answers and victories, never an invented win.
+  function battle(c,b,t,still){
+    const g=guardian(b.o),won=b.phase==='victory'||b.phase==='cleared',age=Math.max(0,t-b.effectAt);
+    const ink='#202838',gold='#edc578',paper='#fff0cc',muted='#c9c4b6';
+    rect(c,7,26,370,174,ink);rect(c,9,28,366,170,g.light);rect(c,11,30,362,166,g.sky);
+    rect(c,138,33,232,160,ink);
+    // A stepped halo and moving motes frame the creature like a bestiary plate.
+    for(let band=0;band<4;band++){const inset=band*5;rect(c,19+inset,125-inset,108-inset*2,3,g.shadow);}
+    for(let i=0;i<26;i++){const n=noise(i,37,b.o.s),x=18+n%111,y=46+noise(n,i)%76;
+      rect(c,x,y+(still?0:Math.round(Math.sin(t+i))),i%4===0?2:1,1,i%5===0?g.light:g.shadow);}
+    creature(c,b.o,75,119,3,still?0:t,won);
+    if(!still&&b.attempts&&age<.9){
+      for(let i=0;i<9;i++){const u=i*2.399,d=12+age*32;
+        rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,won?g.spark:g.light);}
+    }
+    c.textAlign='left';
+    const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;c.fillText(str,x,y,max);};
+    line('GUARDIAN / '+String(b.o.s%3+1).padStart(2,'0'),18,42,8,g.light,112,true);
+    line(g.name.toUpperCase(),18,148,10,paper,113,true);
+    line(won?'SEAL OPEN':'RUNE SHIELD',18,165,8,muted,110);
+    rect(c,18,171,107,5,g.shadow);if(!won)rect(c,19,172,105,3,g.light);
+    line(won?'VICTORY':b.phase==='wrong'?'SHIELD HELD':'RUNE CHALLENGE',148,50,13,won?g.spark:gold,214,true);
+    line(cut(b.o.f.path,42),148,65,8,paper,213);
+    if(won){
+      line(b.phase==='cleared'?'You opened this seal before.':'The guardian yields the seal.',148,88,9,paper,212);
+      line(b.xp?'Quest completed  +'+b.xp+' XP':'Seal recorded in this atlas.',148,108,9,g.light,212,true);
+      line(cut(b.question.correct,39),148,136,9,paper,210);
+      line('Continue in the field guide.',148,178,8,muted,212);
+    }else{
+      line(b.question.prompt,148,84,9,paper,213,true);
+      b.question.options.forEach((option,i)=>{
+        const chosen=b.phase==='wrong'&&b.selected===option,y=98+i*22;
+        rect(c,147,y,213,18,chosen?g.shadow:'#344153');rect(c,148,y+1,19,16,chosen?g.sky:'#475569');
+        line(String(i+1),155,y+12,9,g.spark,10,true);line(cut(option,36),171,y+12,8,paper,183);
+      });
+      line(b.phase==='wrong'?'Not this ledger. Try another rune.':'Choose a rune below or press 1–3.',148,178,8,muted,213);
+    }
+  }
   function tag(c,x,y,str,accent='#f4cc83'){
     c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+10;rect(c,x-w/2,y-10,w,12,'#263d3e');rect(c,x-w/2+1,y-10,w-2,1,accent);c.fillStyle='#fff0cb';c.textAlign='center';c.fillText(str,Math.floor(x),Math.floor(y-1));c.textAlign='left';}
   // Traverse actual perpendicular streets. Across districts, trails use the same
@@ -445,7 +533,7 @@
         actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
         const path=o.f.path, n=npcPos(o);
         actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper)});
-        if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)actors.push({y:o.y+4,draw:()=>boss(c,o,t,s.beaten.has(path))});
+        if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
         if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
         if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
       }
@@ -466,6 +554,7 @@
       c.font='bold 8px monospace';const bw=Math.ceil(c.measureText(txt).width)+10;rect(c,n.x-bw/2,sy-9,bw,12,'#263d3e');rect(c,n.x-bw/2+1,sy-8,bw-2,10,'#f3dfac');
       rect(c,n.x-1,sy+2,4,2,'#f3dfac');c.fillStyle='#3a4a40';c.textAlign='center';c.fillText(txt,n.x,sy);c.textAlign='left';}
     c.restore();
+    if(s.encounter&&!s.tourMessage)battle(c,s.encounter,t,s.still);
     if(s.tourMessage){const {head,body}=s.tourMessage; rect(c,8,H-38,W-16,30,'#263a3d');rect(c,8,H-38,3,30,'#ebc17c');c.textAlign='left';c.font='bold 8px monospace';c.fillStyle='#eac182';c.fillText(cut(head,58),18,H-26);c.font='9px monospace';c.fillStyle='#fff3dc';c.fillText(cut(body,62),18,H-14);}
   }
   const npcPos=o=>({x:o.x+o.half+8,y:o.y+8});
@@ -494,7 +583,7 @@
     function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
     for(const [key,letter,ar] of [['up','↑','north'],['left','←','west'],['down','↓','south'],['right','→','east']]){
       const b=btn(letter,()=>{},'rq-pad-'+key);b.setAttribute('aria-label','Walk '+ar);pad.append(b);
-      on(b,'pointerdown',e=>{e.preventDefault();if(!a.start)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
+      on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
       const release=()=>keys.delete(key);on(b,'pointerup',release);on(b,'lostpointercapture',release);on(b,'pointercancel',release);
       on(b,'click',e=>{if(e.detail===0&&a.start){move(key,9);refreshPosition();paint();}});
     }
@@ -508,8 +597,8 @@
     for(const key of Object.keys(THEMES)){const op=el('option','',key[0].toUpperCase()+key.slice(1));op.value=key;swatch.append(op);}swatch.value=theme;
     const shareBtn=btn('Save share card ↓',downloadCard,'rq-textbtn');foot.append(footnote,swatch,shareBtn);shell.append(foot);
     const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
-    const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),tourMessage:null};
-    let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,detail='',last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
+    const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches),tourMessage:null};
+    let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
     let completed=false,query='';const visited=new Set(),talked=new Set(),read=new Set(),routes=new Set(),extraQuest=new Set();
     const qs=[];
     function quest(id,label,desc,path,done){if(path&&a.lookup.has(path))qs.push({id,label,desc,path,done});}
@@ -518,7 +607,7 @@
       quest('start','Sign the guestbook','Inspect the entry lodge at '+f+'.',f,()=>visited.has(f));
       quest('talk','Meet the keeper','Speak to the file keeper at '+f+'.',f,()=>talked.has(f));
       quest('ledger','Read the ledger','Read the dependency ledger for '+hubPath+'.',hubPath,()=>read.has(hubPath));
-      quest('boss','Face the stone warden','Answer the guardian of '+bossPath+'.',bossPath,()=>s.beaten.has(bossPath));
+      quest('boss','Break the guardian’s seal','Answer the guardian of '+bossPath+'.',bossPath,()=>s.beaten.has(bossPath));
       const n=Math.min(3,a.objects.length);
       quest('survey','Chart the district','Visit '+n+' distinct file '+(n===1?'lodge.':'lodges.'),f,()=>visited.size>=n);
       const edge=a.objects.find(o=>list(o.f.imports).some(p=>a.lookup.has(p)));
@@ -528,13 +617,13 @@
       for(const [i,q] of list(lore&&lore.quests).slice(0,8).entries())if(q&&typeof q.title==='string'&&q.title.length<=120&&a.lookup.has(q.path))quest('lore'+i,q.title,'Visit '+q.path+'.',q.path,()=>q.title==='Find the chest at '+q.path?s.chests.has(q.path):visited.has(q.path));
     }
     const say=t=>{live.textContent=t;};
-    function syncScore(){const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
+    function syncScore(keepView=false){const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;if(!keepView)view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
     function setTabs(){for(const [k,b] of tabBtns)b.setAttribute('aria-pressed',String(k===tab));}
-    function switchTab(t){if(touring)endTour();tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
+    function switchTab(t){if(touring)endTour();if(s.encounter){s.encounter=null;view='file';paint();}tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
     function heading(k,h,text){if(k)content.append(el('div','rq-kicker',k));content.append(el('h3','',h));if(text)content.append(el('p','rq-copy',text));}
-    function action(label,callback,secondary=false){content.append(btn(label,callback,secondary?'rq-rowbtn':'rq-primary'));}
+    function action(label,callback,secondary=false){const b=btn(label,callback,secondary?'rq-rowbtn':'rq-primary');content.append(b);return b;}
     function facts(pairs){const dl=el('dl','rq-facts');for(const [k,v] of pairs){dl.append(el('dt','',k),el('dd','',v));}content.append(dl);}
-    function inspectFile(o,mode='file'){if(!o)return;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
+    function inspectFile(o,mode='file'){if(!o)return;s.encounter=null;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
     function follow(o,path,mode){if(mode==='imports')routes.add(o.f.path);fastTravel(path);syncScore();panel();}
     function searchPanel(){
       heading('WAYFINDER','Find a file','Choose a result to travel straight to its door.');
@@ -592,24 +681,54 @@
       if(view==='ledger'){heading('DEPENDENCY LEDGER',leaf(path),path);for(const [key,label] of [['imports','Imports →'],['imported_by','Imported by ←']]){
         const arr=list(f[key]).filter(p=>a.lookup.has(p));content.append(el('h4','',label+' '+arr.length));if(!arr.length)content.append(el('p','rq-muted','None recorded.'));for(const p of arr){action(p,()=>follow(o,p,key),true);}}
         action('Back to file',back,true);return;}
-      if(view==='boss'){heading('STONE WARDEN',leaf(path),path);if(s.beaten.has(path)){content.append(el('p','rq-dialogue','The warden bows. This file is charted.'));action('Back to file',back,true);return;}
-        content.append(el('p','rq-copy','The warden guards this module’s ledger. How many lines did the scan count?'));if(detail)content.append(el('p','rq-muted',detail));
-        const n=Number(f.lines)||0,answers=[n,n+3,n+11];answers.sort((x,y)=>noise(x,1,o.s)-noise(y,1,o.s));for(const ans of answers)action(String(ans)+' lines',()=>{if(ans===n){s.beaten.add(path);detail='';say('Warden cleared.');syncScore();}else{detail='Not this ledger. Check the file facts and try again.';}panel();},true);
-        action('Read file facts',back,true);return;}
+      if(view==='boss'&&s.encounter){const b=s.encounter,won=s.beaten.has(path);
+        heading('GUARDIAN ENCOUNTER',won?'Victory · '+guardian(o).name:guardian(o).name,path);
+        if(won){
+          content.append(el('p','rq-dialogue',b.phase==='cleared'?'The guardian recognises your seal.':'The shield opens. '+(b.xp?'Quest complete: +'+b.xp+' XP.':'This seal is now recorded.')));
+          if(b.phase==='victory')facts([['Answer',b.question.correct]]);
+          if(completed)action('Save completion card ↓',downloadCard,true);
+          const next=action(completed?'View completed atlas':'Back to file',()=>{if(s.encounter!==b)return;s.encounter=null;view=completed?'complete':'file';panel();paint();canvas.focus();});
+          next.dataset.rqAction='boss-continue';next.focus({preventScroll:true});return;
+        }
+        content.append(el('p','rq-dialogue',b.question.prompt));
+        if(b.phase==='wrong')content.append(el('p','rq-copy','Not this ledger. The shield held. Try another rune.'));
+        const buttons=b.question.options.map(answer=>{
+          const button=action(answer,()=>answerBoss(b,answer),true);button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;return button;});
+        action('Read file facts',()=>leaveBoss(b),true);
+        buttons[Math.max(0,b.question.options.indexOf(b.selected))].focus({preventScroll:true});return;
+      }
       if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([['TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers; it does not put source comments into the atlas.'));action('Back to file',back,true);return;}
       heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
       facts([['Language',f.language||'Text'],['Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],['TODO markers',String(f.todos||0)]]);
       action('Talk to keeper',()=>{talked.add(path);view='npc';syncScore();panel();});
       action('Read dependency ledger →',()=>{read.add(path);view='ledger';syncScore();panel();},true);
-      if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)action(s.beaten.has(path)?'Visit the stone warden':'Challenge the stone warden',()=>{detail='';view='boss';panel();},true);
+      if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0){const challenge=action(s.beaten.has(path)?'Visit the warden':'Challenge the warden',()=>{if(inspected===o&&view==='file'&&tab==='Field guide')openBoss(o);},true);challenge.dataset.rqAction='boss-challenge';}
       if(f.todos)action(s.chests.has(path)?'Inspect opened cache':'Open TODO chest',()=>{s.chests.add(path);view='chest';syncScore();panel();},true);
       if(a.cycles.has(path))action('Enter cycle portal →',()=>{extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));syncScore();panel();},true);
       if(a.relics.length)action('Visit archive garden →',()=>{const r=a.relics[0];player.x=r.x;player.y=r.y+4;refreshPosition();view='relic';selection=r;panel();paint();},true);
     }
+    function openBoss(o){
+      if(touring)endTour();keys.clear();player.walk=false;visited.add(o.f.path);
+      s.routeOrigin=o;inspected=o;selection=o;view='boss';tab='Field guide';setTabs();syncScore(true);
+      s.encounter={o,question:bossQuestion(a,o),phase:s.beaten.has(o.f.path)?'cleared':'question',
+        attempts:0,selected:null,effectAt:clock,xp:0};
+      say(guardian(o).name+' guards '+o.f.path+'.');panel();paint();
+    }
+    function leaveBoss(b){if(s.encounter!==b)return;s.encounter=null;view='file';panel();paint();canvas.focus();}
+    function answerBoss(b,answer){
+      if(dead||s.encounter!==b||s.beaten.has(b.o.f.path)||!b.question.options.includes(answer))return;
+      b.attempts++;b.selected=answer;b.effectAt=clock;
+      if(answer===b.question.correct){
+        const before=qs.filter(q=>q.done()).length;s.beaten.add(b.o.f.path);b.phase='victory';
+        b.xp=(qs.filter(q=>q.done()).length-before)*25;syncScore(true);
+        say('Victory. '+guardian(b.o).name+' yields the seal.'+(b.xp?' '+b.xp+' XP.':''));
+      }else{b.phase='wrong';say('The shield held. Try another rune.');}
+      panel();paint();
+    }
     function stand(o,dy=14){player.x=o.x;player.y=o.y+dy;player.dir='up';player.walk=false;}
     function canWalk(x,y){const r=landAt(a,x,y);if(!r&&!a.bridges.some(b=>inBox(b,x,y)))return false;
       if(r&&r.homes.some(o=>Math.abs(x-o.x)<o.half+1&&y>o.y-o.wall+2&&y<o.y+3))return false;return true;}
-    function move(d,dist){const dx=d==='left'?-1:d==='right'?1:0,dy=d==='up'?-1:d==='down'?1:0;player.dir=d;
+    function move(d,dist){if(s.encounter)return;const dx=d==='left'?-1:d==='right'?1:0,dy=d==='up'?-1:d==='down'?1:0;player.dir=d;
       const steps=Math.ceil(dist/2);for(let k=0;k<steps;k++){const x=player.x+dx*dist/steps,y=player.y+dy*dist/steps;if(!canWalk(x,y))break;player.x=x;player.y=y;}player.walk=true;}
     function refreshPosition(){
       const r=landAt(a,player.x,player.y);currentRegion=r||null;nearObj=null;nearRelic=null;let min=34;
@@ -627,20 +746,28 @@
       const spots=[['npc',npcPos(o)],['chest',o.f.todos&&{x:o.x+o.half-2,y:o.y+6}],
         ['portal',a.cycles.has(path)&&{x:o.x-o.half+1,y:o.y+9}],['boss',hasBoss&&{x:o.x-o.half-9,y:o.y+4}]];
       let m=8,kind='file';for(const [k,z] of spots)if(z){const d=Math.hypot(z.x-player.x,z.y-player.y);if(d<m){m=d;kind=k;}}return kind;}
-    function interact(){if(!a.start)return;if(touring)endTour();refreshPosition();if(nearRelic){view='relic';selection=nearRelic;tab='Field guide';setTabs();panel();return;}if(nearObj){const o=nearObj,path=o.f.path,kind=nearAction(o);
+    function interact(){if(!a.start||s.encounter)return;if(touring)endTour();refreshPosition();if(nearRelic){view='relic';selection=nearRelic;tab='Field guide';setTabs();panel();return;}if(nearObj){const o=nearObj,path=o.f.path,kind=nearAction(o);
       if(kind==='npc')talked.add(path);if(kind==='chest')s.chests.add(path);
       if(kind==='portal'){extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));return;}
-      detail='';inspectFile(o,kind);}}
+      if(kind==='boss'){openBoss(o);return;}inspectFile(o,kind);}}
     const dirs={ArrowUp:'up',w:'up',ArrowLeft:'left',a:'left',ArrowDown:'down',s:'down',ArrowRight:'right',d:'right'};
     on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+      if(s.encounter){if(k==='Escape'){e.preventDefault();leaveBoss(s.encounter);}
+        else if(/^[1-3]$/.test(k)){e.preventDefault();if(!e.repeat)answerBoss(s.encounter,s.encounter.question.options[Number(k)-1]);}
+        else if(owns(dirs,k)||k==='e')e.preventDefault();return;}
       if(owns(dirs,k)){e.preventDefault();if(!a.start)return;if(touring)endTour();keys.add(dirs[k]);}
       else if(k==='e'){e.preventDefault();interact();}else if(k==='/'){e.preventDefault();switchTab('Search');}});
     on(window,'keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(owns(dirs,k))keys.delete(dirs[k]);});
     on(window,'blur',()=>keys.clear());on(shell,'focusout',e=>{if(!shell.contains(e.relatedTarget))keys.clear();});
     on(canvas,'pointerdown',e=>{canvas.focus({preventScroll:true});const b=canvas.getBoundingClientRect();if(!b.width)return;
-      const x=(e.clientX-b.left)*W/b.width+s.cam.x,y=(e.clientY-b.top)*H/b.height+s.cam.y;
+      const sx=(e.clientX-b.left)*W/b.width,sy=(e.clientY-b.top)*H/b.height;
+      if(s.encounter){const index=Math.floor((sy-98)/22);
+        if(sx>=147&&sx<360&&index>=0&&index<3&&sy-(98+22*index)<18)answerBoss(s.encounter,s.encounter.question.options[index]);return;}
+      const x=sx+s.cam.x,y=sy+s.cam.y;
       const rel=a.relics.find(o=>Math.abs(x-o.x)<9&&y>o.y-19&&y<o.y+6);if(rel){player.x=rel.x;player.y=rel.y+4;selection=rel;view='relic';tab='Field guide';refreshPosition();setTabs();panel();paint();return;}
       const r=landAt(a,x,y);if(!r)return;
+      const guard=r.homes.find(o=>(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)&&Math.abs(x-o.x+o.half+9)<13&&y>=o.y-19&&y<=o.y+6);
+      if(guard){stand(guard);refreshPosition();openBoss(guard);return;}
       const hit=r.homes.find(o=>Math.abs(x-o.x)<o.half+5&&y>=o.y-o.wall-16&&y<=o.y+8);if(hit)fastTravel(hit.f.path);
     });
     function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
@@ -660,8 +787,13 @@
         const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:symbol?'This lodge records '+symbol.kind+' '+symbol.name+'.':list(o.f.imported_by).length+' mapped files depend on this file.'};}
       if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
       if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
-        s.tourMessage={head:'05  /  STONE WARDEN · '+leaf(o.f.path),body:'Largest lodge by line count: '+o.f.lines+' lines.'};}
+        s.tourMessage={head:'05  /  '+guardian(o).name.toUpperCase()+' · '+leaf(o.f.path),body:'Largest lodge by line count: '+o.f.lines+' lines.'};}
       clock=t;refreshPosition();s.hintObj=o;paint();return canvas;
+    }
+    function captureFrameAt(elapsed=0){
+      const out=el('canvas');out.width=W;out.height=H;
+      const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
+      render({...s,c:out.getContext('2d')},t);return out;
     }
     function exportCard(){
       const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -670,7 +802,7 @@
       c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';c.fillText(cut(world.repo.name||'Untitled repository',39),48,116,854);
       rect(c,48,143,553,301,'#c8b38d');
       const postcard=el('canvas');postcard.width=W;postcard.height=H;
-      const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null};
+      const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
       render(scene,0.8);c.drawImage(postcard,51,146,547,295);
       rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
       const region=landAt(a,player.x,player.y);c.fillText('PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
@@ -684,8 +816,10 @@
     }
     function downloadCard(){const c=exportCard(),link=el('a');link.download='repoquest-card.png';link.href=c.toDataURL('image/png');link.click();}
     function destroy(){if(dead)return;dead=true;cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
-    const api={canvas,destroy,setTheme,exportCard,seekTour,flythrough:seekTour,endTour,fastTravel,
+    const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
       getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
+        boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,
+          hit:s.encounter.phase==='victory',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
         filesVisited:visited.size,quests:qs.length,questsDone:qs.filter(q=>q.done()).length,xp:qs.filter(q=>q.done()).length*25,completed})};
     syncScore();refreshPosition();panel();paint();raf=requestAnimationFrame(tick);return api;
   }
