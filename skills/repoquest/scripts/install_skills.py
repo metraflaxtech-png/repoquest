@@ -37,6 +37,8 @@ def check_chain(root, relative):
         candidate = candidate / part
         if candidate.is_symlink():
             raise ValueError("refusing a symlink skill path")
+        if candidate != root / relative and candidate.exists() and not candidate.is_dir():
+            raise ValueError("skill path has a non-directory parent")
     return candidate
 
 

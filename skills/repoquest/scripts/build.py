@@ -6,12 +6,13 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
+import errno
+import stat
 import sys
 import tempfile
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 THEMES = ("overworld", "night", "autumn")
-MARKER = b"<!doctype html>\n<!-- repoquest:world:v1 -->"
 LIMIT = 32 * 1024 * 1024
 
 
@@ -183,20 +184,23 @@ def save_html(output, data):
     output = Path(output)
     if output.suffix.lower() not in (".html", ".htm"):
         raise ValueError("use an .html or .htm output path")
-    if output.is_symlink():
-        raise ValueError("refusing a symlink output")
-    replace = output.exists()
-    if replace:
-        if not output.is_file():
-            raise ValueError("output is not a regular file")
-        with output.open("rb") as f:
-            if f.read(len(MARKER)) != MARKER:
-                raise ValueError("refusing to replace an unrelated HTML file")
+    if any(p.is_symlink() for p in (output, *output.parents)):
+        raise ValueError("refusing a symlink output path")
     encoded = data.encode("utf-8")
-    if not replace:
-        # A concurrent creator wins; never overwrite a new, unrelated file.
-        with output.open("xb") as target:
-            target.write(encoded)
+
+    def same_existing():
+        # Never reopen an existing output for writing. Even an edit between
+        # this comparison and return stays untouched.
+        if output.is_symlink() or not output.is_file():
+            raise ValueError("existing output is not a regular file")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(output, flags), "rb") as f:
+            st = os.fstat(f.fileno())
+            if (not stat.S_ISREG(st.st_mode) or st.st_size != len(encoded)
+                    or f.read(len(encoded) + 1) != encoded):
+                raise ValueError("output exists and differs; choose a new HTML path")
+    if output.exists():
+        same_existing()
         return
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
         name = Path(temp.name)
@@ -207,7 +211,25 @@ def save_html(output, data):
             name.unlink()
             raise
     try:
-        os.replace(name, output)
+        try:
+            # Linking publishes a complete file and atomically fails if another
+            # process took the destination, unlike rename/replace.
+            os.link(name, output)
+        except FileExistsError:
+            same_existing()
+        except OSError as e:
+            unsupported = {errno.EPERM, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}
+            if e.errno not in unsupported:
+                raise
+            # E.g. FAT filesystems lack hard links. Exclusive creation still
+            # protects existing files, but the new bytes are visible as written.
+            try:
+                target = output.open("xb")
+            except FileExistsError:
+                same_existing()
+            else:
+                with target:
+                    target.write(encoded)
     finally:
         name.unlink(missing_ok=True)
 

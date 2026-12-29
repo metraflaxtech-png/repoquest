@@ -39,6 +39,15 @@ class InstallTests(unittest.TestCase):
                 self.assertEqual(original.read_text(), "mine")
                 self.assertEqual(list(dest.iterdir()), [original])
 
+    def test_file_parent_rejected_even_in_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".agents").write_bytes(b"mine")
+            for preview in (True, False):
+                with self.assertRaisesRegex(ValueError, "non-directory parent"):
+                    installer.install(root, "codex", dry_run=preview)
+                self.assertEqual((root / ".agents").read_bytes(), b"mine")
+
     def test_rejects_redirected_skill_location(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

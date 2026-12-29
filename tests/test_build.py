@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/repoquest"
@@ -101,6 +102,30 @@ class BuildTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build.save_html(page, "Replacement")
             self.assertEqual(page.read_text(), "Original")
+
+    def test_generated_outputs_never_replace_changed_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "world.html"
+            first = build.render(fixture(), "night")
+            build.save_html(out, first)
+            original = out.stat()
+            build.save_html(out, first)
+            self.assertEqual((out.stat().st_ino, out.stat().st_mtime_ns), (original.st_ino, original.st_mtime_ns))
+            with self.assertRaisesRegex(ValueError, "exists and differs"):
+                build.save_html(out, build.render(fixture(), "autumn"))
+            self.assertEqual(out.read_bytes(), first.encode())
+
+    def test_simultaneous_creator_keeps_their_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "world.html"
+            def concurrent_writer(_src, dest):
+                dest.write_text("mine", encoding="utf-8")
+                raise FileExistsError
+            with patch.object(build.os, "link", side_effect=concurrent_writer):
+                with self.assertRaisesRegex(ValueError, "exists and differs"):
+                    build.save_html(out, "not mine")
+            self.assertEqual(out.read_bytes(), b"mine")
+            self.assertEqual(list(out.parent.iterdir()), [out])
 
     def test_real_cli_build_and_repeat(self):
         with tempfile.TemporaryDirectory() as d:
