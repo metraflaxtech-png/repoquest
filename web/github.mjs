@@ -25,10 +25,9 @@ function quotaMessage(response) {
   return 'GitHub limited anonymous requests from this connection.' + when + ' Prebuilt worlds and the local CLI don’t need this quota.';
 }
 async function readBounded(res, cap) {
-  if (Number(res.headers.get('content-length')) > cap) {
-    if (res.body) await res.body.cancel();
-    throw Error('GitHub’s response exceeds the browser size limit. Use the local CLI for this repository.');
-  }
+  // Fetch exposes a decoded stream, while Content-Length can be the
+  // encoded wire size (even larger than a tiny file). Content-Encoding
+  // need not be exposed by CORS. Bound the bytes we actually consume.
   if (!res.body) return new Uint8Array(0);
   const reader = res.body.getReader(), chunks = []; let length = 0;
   try {

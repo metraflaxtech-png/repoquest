@@ -52,7 +52,7 @@ test('truncated public trees fail rather than silently dropping paths',async()=>
   clearWorldCache();const {fetcher,calls}=network({listing:{tree:[],truncated:true}});await assert.rejects(scanGitHub('org/map',{core,fetcher}),/truncated/);assert.equal(calls.length,3);
 });
 test('404, 403/429 quota, malformed metadata, size and integrity errors are actionable',async()=>{
-  for(const [res,pattern] of [[new Response(null,{status:404}),/not found/],[new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}}),/limited anonymous/],[new Response(null,{status:429,headers:{'retry-after':'120'}}),/2 min/],[new Response(null,{status:403}),/refused/],[new Response('garbage'),/unreadable/],[Response.json({private:true}),/only reads public/],[new Response('x',{headers:{'content-length':String(LIMITS.metaBytes+1)}}),/size limit/]]){
+  for(const [res,pattern] of [[new Response(null,{status:404}),/not found/],[new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}}),/limited anonymous/],[new Response(null,{status:429,headers:{'retry-after':'120'}}),/2 min/],[new Response(null,{status:403}),/refused/],[new Response('garbage'),/unreadable/],[Response.json({private:true}),/only reads public/],[new Response('x'.repeat(LIMITS.metaBytes+1),{headers:{'content-length':'1'}}),/size limit/]]){
     clearWorldCache();const {fetcher,calls}=network({intercept:()=>res});await assert.rejects(scanGitHub('org/map',{core,fetcher}),pattern);assert.equal(calls.length,1);
   }
   clearWorldCache();const {fetcher}=network({intercept:url=>url.startsWith('https://raw.githubusercontent.com/')?new Response('x'):null});
@@ -113,4 +113,34 @@ test('same-size wrong content is rejected before building or caching',async()=>{
   assert.equal(altered.calls.length,4);
   const valid=network({files:{'main.py':'pass'}});assert.equal((await scanGitHub('org/map',{core,fetcher:valid.fetcher})).files.length,1);
   assert.equal(valid.calls.length,4);
+});
+
+test('encoded wire lengths may exceed the decoded size, including empty files',async()=>{
+  // Browser Fetch has already decoded the body. Content-Length still describes
+  // the encoded wire and may be visible even when Content-Encoding isn't.
+  for(const encoding of [undefined,'gzip']){
+    clearWorldCache();
+    const files={'empty.py':'','main.py':'pass'};
+    const wireHeaders={ 'content-length': '24', ...(encoding ? {'content-encoding': encoding} : {}) };
+    const {fetcher,calls}=network({files,intercept:url=>{
+      if(url.endsWith('/empty.py'))return new Response('',{headers:wireHeaders});
+      if(url.endsWith('/main.py'))return new Response('pass',{headers:wireHeaders});
+      return null;
+    }});
+    const got=await scanGitHub('org/map',{core,fetcher});
+    assert.deepEqual(got,core.scan(new Map([['empty.py',raw('')],['main.py',raw('pass')]]),{name:'map',commit:SHA}));
+    assert.equal(calls.length,5);
+  }
+});
+
+test('decoded streams that exceed the pinned size are cancelled even with a small wire length',async()=>{
+  clearWorldCache();let cancelled=false;
+  const oversized=new ReadableStream({
+    start(controller){controller.enqueue(raw('pass'));controller.enqueue(raw('!'));},
+    cancel(){cancelled=true}
+  });
+  const {fetcher,calls}=network({files:{'main.py':'pass'},intercept:url=>url.endsWith('/main.py')
+    ?new Response(oversized,{headers:{'content-length':'2','content-encoding':'gzip'}}):null});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher}),/size limit/);
+  assert.equal(cancelled,true);assert.equal(calls.length,4);
 });
