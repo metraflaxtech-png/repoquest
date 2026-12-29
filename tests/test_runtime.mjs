@@ -215,3 +215,11 @@ test('hub guardian asks about its actual inbound edge and does not invent bonus 
   click('app.py');assert.equal(game.getState().boss.phase,'victory');assert.equal(game.getState().xp,xp);
   assert.equal(game.getState().boss.xpAwarded,0);assert.doesNotMatch(root.querySelector('aside').textContent,/\+25 XP/);
 });
+
+test('big modules earn distinct optional seals without crowding every file',()=>{
+  const files=[790,730,600,450,450,449,18].map((lines,i)=>({path:'part'+i+'.py',lines}));
+  files.push({path:'hub.py',lines:15,imported_by:['part0.py']});
+  const {game,root}=rig(files);
+  function has(path){game.fastTravel(path);return !!root.find(b=>b.dataset.rqAction==='boss-challenge');}
+  assert.deepEqual(files.map(f=>has(f.path)),[true,true,true,true,false,false,false,true]);
+});

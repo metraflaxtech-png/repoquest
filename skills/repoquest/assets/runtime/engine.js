@@ -279,13 +279,19 @@
     }
     const ranked=(fn)=>objects.reduce((best,o)=>!best||fn(o)>fn(best)?o:best,null);
     const giant=ranked(o=>o.f.lines||0), hub=ranked(o=>list(o.f.imported_by).length);
+    // Keep secondary encounters rare: at most four castle-size modules in this
+    // atlas, plus the headline giant and (if distinct) the dependency hub.
+    const guardians=new Set(objects.filter(o=>o.f.lines>=450).sort((p,q)=>q.f.lines-p.f.lines||
+      (p.f.path<q.f.path?-1:p.f.path>q.f.path?1:0)).slice(0,4));
+    if(giant)guardians.add(giant);
+    if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
     const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
     const start=objects.find(o=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(o.f.path))||objects[0];
     const home=start?start.r:regions[0],history=w.history||{}, relics=[];
     const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
     if(home){[...people.map(a=>({kind:'statue',a})),...dead.map(a=>({kind:'grave',a}))].forEach((v,i)=>{const x=home.x+42+(i%10)*18, y=home.y+home.h-16;
       if(x<home.x+home.w-12)relics.push({...v,x,y,r:home});});}
-    return {seed,regions,objects,lookup,bridges,cycles,giant,hub,start,relics,
+    return {seed,regions,objects,lookup,bridges,cycles,giant,hub,guardians,start,relics,
       width:widths.reduce((a,b)=>a+b+48,48),height:heights.reduce((a,b)=>a+b+48,48)};
   }
   function shoreline(c,r,p){
@@ -533,7 +539,7 @@
         actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
         const path=o.f.path, n=npcPos(o);
         actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper)});
-        if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
+        if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
         if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
         if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
       }
@@ -702,7 +708,7 @@
       facts([['Language',f.language||'Text'],['Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],['TODO markers',String(f.todos||0)]]);
       action('Talk to keeper',()=>{talked.add(path);view='npc';syncScore();panel();});
       action('Read dependency ledger →',()=>{read.add(path);view='ledger';syncScore();panel();},true);
-      if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0){const challenge=action(s.beaten.has(path)?'Visit the warden':'Challenge the warden',()=>{if(inspected===o&&view==='file'&&tab==='Field guide')openBoss(o);},true);challenge.dataset.rqAction='boss-challenge';}
+      if(a.guardians.has(o)){const challenge=action(s.beaten.has(path)?'Visit the warden':'Challenge the warden',()=>{if(inspected===o&&view==='file'&&tab==='Field guide')openBoss(o);},true);challenge.dataset.rqAction='boss-challenge';}
       if(f.todos)action(s.chests.has(path)?'Inspect opened cache':'Open TODO chest',()=>{s.chests.add(path);view='chest';syncScore();panel();},true);
       if(a.cycles.has(path))action('Enter cycle portal →',()=>{extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));syncScore();panel();},true);
       if(a.relics.length)action('Visit archive garden →',()=>{const r=a.relics[0];player.x=r.x;player.y=r.y+4;refreshPosition();view='relic';selection=r;panel();paint();},true);
@@ -742,7 +748,7 @@
       maphint.textContent=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
     }
     function fastTravel(path){const o=a.lookup.get(path);if(!o)return false;if(touring)endTour();stand(o);refreshPosition();inspectFile(o);say('Travelled to '+path);paint();return true;}
-    function nearAction(o){const path=o.f.path,hasBoss=o===a.giant||o===a.hub&&list(o.f.imported_by).length>0;
+    function nearAction(o){const path=o.f.path,hasBoss=a.guardians.has(o);
       const spots=[['npc',npcPos(o)],['chest',o.f.todos&&{x:o.x+o.half-2,y:o.y+6}],
         ['portal',a.cycles.has(path)&&{x:o.x-o.half+1,y:o.y+9}],['boss',hasBoss&&{x:o.x-o.half-9,y:o.y+4}]];
       let m=8,kind='file';for(const [k,z] of spots)if(z){const d=Math.hypot(z.x-player.x,z.y-player.y);if(d<m){m=d;kind=k;}}return kind;}
@@ -766,7 +772,7 @@
       const x=sx+s.cam.x,y=sy+s.cam.y;
       const rel=a.relics.find(o=>Math.abs(x-o.x)<9&&y>o.y-19&&y<o.y+6);if(rel){player.x=rel.x;player.y=rel.y+4;selection=rel;view='relic';tab='Field guide';refreshPosition();setTabs();panel();paint();return;}
       const r=landAt(a,x,y);if(!r)return;
-      const guard=r.homes.find(o=>(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)&&Math.abs(x-o.x+o.half+9)<13&&y>=o.y-19&&y<=o.y+6);
+      const guard=r.homes.find(o=>a.guardians.has(o)&&Math.abs(x-o.x+o.half+9)<13&&y>=o.y-19&&y<=o.y+6);
       if(guard){stand(guard);refreshPosition();openBoss(guard);return;}
       const hit=r.homes.find(o=>Math.abs(x-o.x)<o.half+5&&y>=o.y-o.wall-16&&y<=o.y+8);if(hit)fastTravel(hit.f.path);
     });
