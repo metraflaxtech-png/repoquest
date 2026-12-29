@@ -23,7 +23,7 @@ jobs:
       - name: Stage the demo, runtime and gallery
         run: python web/stage.py --output "$RUNNER_TEMP/site"
       - name: Verify staged worlds and cards
-        run: python tests/integration/verify_site.py "$RUNNER_TEMP/site" --min-worlds 6
+        run: python tests/integration/verify_site.py "$RUNNER_TEMP/site" --min-worlds 7 --strict-current-gallery
       - uses: actions/setup-node@v4
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
