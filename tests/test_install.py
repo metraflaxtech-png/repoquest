@@ -18,7 +18,7 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             for agent, prefix in installer.TARGETS.items():
-                dest = p / prefix / "repoquest"
+                dest = p.resolve() / prefix / "repoquest"
                 self.assertIn(str(dest), installer.install(p, agent, dry_run=True))
             self.assertEqual(list(p.iterdir()), [])
             for agent, prefix in installer.TARGETS.items():
