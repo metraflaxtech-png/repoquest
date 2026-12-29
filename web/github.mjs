@@ -106,15 +106,15 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     if (!Array.isArray(listing.tree)) throw Error('GitHub returned no readable file tree.');
     if (listing.truncated) throw Error('GitHub truncated this repository’s tree. Use the local CLI for a reproducible world.');
     const eligible = listing.tree.filter(e => e && e.type === 'blob' && (e.mode === '100644' || e.mode === '100755') && core.eligible(e.path));
-    const ownLayout=core.repoquestLayout(eligible.map(e=>e.path));
-    const candidates=ownLayout?eligible.filter(e=>!core.generatedOutput(e.path)):eligible;
-    candidates.sort((a,b) => core.compare(a.path,b.path));
-    for (let i=0; i<candidates.length; i++) {
-      const e=candidates[i];
+    eligible.sort((a,b) => core.compare(a.path,b.path));
+    for (let i=0; i<eligible.length; i++) {
+      const e=eligible[i];
       if (!Number.isSafeInteger(e.size) || e.size < 0 || typeof e.sha !== 'string' || !HEX.test(e.sha))
         throw Error('GitHub returned an invalid file entry.');
-      if (i && e.path === candidates[i-1].path) throw Error('GitHub returned a duplicate file path.');
+      if (i && e.path === eligible[i-1].path) throw Error('GitHub returned a duplicate file path.');
     }
+    const ownLayout=core.repoquestLayout(eligible.map(e=>e.path));
+    const candidates=ownLayout?eligible.filter(e=>!core.generatedOutput(e.path)):eligible;
     const records = new Map(); let bytes = 0, accepted = 0, requestLimited = false;
     // Limit attempts separately from valid text. Every read costs bytes.
     for (const e of candidates) {

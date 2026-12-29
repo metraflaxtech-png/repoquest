@@ -189,3 +189,14 @@ test('coverage distinguishes omitted paths from fully checked non-text files',()
   assert.match(coverageNote({scanned_files:39,total_files:40,truncated:false}),/Showing 39 of 40 eligible files.*non-UTF-8/);
   assert.match(coverageNote({scanned_files:80,total_files:91,truncated:true}),/Showing 80 of 91 eligible files.*local CLI.*1,000/);
 });
+
+test('generated exclusions do not bypass duplicate or malformed tree-entry checks',async()=>{
+  const files={'skills/repoquest/assets/template.html':'template','examples/sources.json':'[]','web/gallery.json':'[]','web/worlds/small/index.html':'export'};
+  const tree=Object.entries(files).map(([path,text])=>({path,type:'blob',mode:'100644',sha:gitID(raw(text)),size:raw(text).length}));
+  const exportEntry=tree.at(-1);
+  for(const entries of [[...tree,exportEntry],tree.map(e=>e===exportEntry?{...e,sha:'broken'}:e)]){
+    clearWorldCache();const {fetcher,calls}=network({files,listing:{tree:entries}});
+    await assert.rejects(scanGitHub('org/map',{core,fetcher}),/duplicate file path|invalid file entry/);
+    assert.equal(calls.length,3);
+  }
+});
