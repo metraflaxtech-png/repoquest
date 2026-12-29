@@ -1,0 +1,8 @@
+[
+  {"title":"Branchweft","slug":"branchweft","repo":"metraflaxtech-png/branchweft","commit":"41793c68bdce3014418cc651a5c68e8bec60ff6b","license":"MIT","license_path":"LICENSE","theme":"overworld"},
+  {"title":"Giget","slug":"giget","repo":"unjs/giget","commit":"6c7b1abae564fcbe763cc8dc40fd8551af33a79c","license":"MIT","license_path":"LICENSE","theme":"autumn"},
+  {"title":"LSD","slug":"lsd","repo":"lsd-rs/lsd","commit":"84aee403b2317a18a43bf90c3899ce3091328a41","license":"Apache-2.0","license_path":"LICENSE","theme":"night"},
+  {"title":"Color","slug":"color","repo":"gookit/color","commit":"b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc","license":"MIT","license_path":"LICENSE","theme":"autumn"},
+  {"title":"Pipenv","slug":"pipenv","repo":"pypa/pipenv","commit":"a42928b23e8edaa7c45122162ca3bb06467e8572","license":"MIT","license_path":"LICENSE","theme":"overworld"},
+  {"title":"pytest-xdist","slug":"pytest-xdist","repo":"pytest-dev/pytest-xdist","commit":"a0764f3e6c86183a5549b040295ba0e8b326e087","license":"MIT","license_path":"LICENSE","theme":"night"}
+]
