@@ -15,10 +15,10 @@ function rig(files, options={}) {
     send(k,fields={}){for(const f of this.events.get(k)||[])f({key:'',target:this,preventDefault(){},...fields});}
   }
   class CanvasRecorder {
-    trace=2166136261;id=0;
+    trace=2166136261;id=0;rects=[];
     add(...vs){for(const ch of vs.join('|'))this.trace=Math.imul(this.trace^ch.charCodeAt(0),16777619);}
-    setTransform(){this.trace=2166136261;}
-    fillRect(...v){this.add('rect',this.fillStyle,...v);}
+    setTransform(){this.trace=2166136261;this.rects=[];}
+    fillRect(...v){this.add('rect',this.fillStyle,...v);this.rects.push([this.fillStyle,...v]);}
     fillText(...v){this.add('text',this.fillStyle,this.font,...v);}
     measureText(t){return {width:String(t).length*5};}
     save(){} restore(){} translate(...v){this.add('at',...v);}
@@ -115,4 +115,59 @@ test('non-empty and inspected field guides expose incomplete graph and scan warn
    assert.match(root.textContent,/partial scan/i);assert.match(root.textContent,/cycles may be incomplete/);assert.match(root.textContent,/History not included/);
    assert.match(root.textContent,/<b>warning<\/b>/);assert.equal(root.find(e=>e.tagName==='B'),undefined);}
  scope();game.fastTravel('src/a.py');scope();
+});
+
+// Read the actual facade and keeper draw sequences, not text labels or the
+// background fingerprint. World positions come from the public travel state.
+function visual(file,theme='overworld'){
+  const {game}=rig([file]);game.setTheme(theme);game.fastTravel(file.path);
+  const {position:{x,y:standingY}}=game.getState(),y=standingY-14;
+  const half=Math.max(12,Math.min(20,12+Math.floor(Math.log2(1+file.lines)/2)));
+  const rects=game.canvas.getContext('2d').rects;
+  const door=rects.findIndex(([,rx,ry,w,h])=>rx===x-5&&ry===y&&w===11&&h===2);
+  const start=rects.findIndex(([,rx,ry,w,h])=>rx===x-half-3&&ry===y+1&&w===half*2+8&&h===3);
+  assert.ok(start>=0&&door>start,'drawn walkable facade '+file.path);
+  const npcX=x+half+8,npcY=y+8;
+  const npcStart=rects.findIndex(([color,rx,ry,w,h])=>color==='#535c4d'&&rx===npcX-7&&ry===npcY-1&&w===15&&h===3);
+  assert.ok(npcStart>=0,'drawn keeper '+file.path);
+  const keeper=[];
+  for(const [color,rx,ry,w,h] of rects.slice(npcStart)){
+    if(rx<npcX-12||rx+w>npcX+14||ry<npcY-24||ry+h>npcY+3)break;
+    keeper.push([color,rx-npcX,ry-npcY,w,h]);
+  }
+  assert.ok(keeper.length>20);
+  const facade=rects.slice(start,door+1).map(([color,rx,ry,w,h])=>[color,rx-x,ry-y,w,h]);
+  game.destroy();
+  return {facade,keeper};
+}
+test('architecture roles draw visibly different deterministic facades',()=>{
+  const files=[
+    {path:'src/app.py',language:'Python',lines:80},
+    {path:'docs/guide.md',language:'Markdown',lines:80},
+    {path:'build/config.yml',language:'YAML',lines:80},
+    {path:'tests/test_api.py',language:'Python',lines:80},
+    {path:'api/route.py',language:'Python',lines:80},
+    {path:'legacy/feature.py',language:'Python',lines:80},
+    {path:'src/parser.py',language:'Python',lines:650},
+    {path:'src/util.py',language:'Python',lines:80}
+  ];
+  const geometry=new Set();
+  for(const f of files){
+    const a=visual(f),b=visual(f);
+    // At least the shapes (not merely hue or filename) differ.
+    geometry.add(JSON.stringify(a.facade.map(([, ...bounds])=>bounds)));
+    assert.deepEqual(a,b);
+  }
+  assert.equal(geometry.size,files.length);
+});
+test('language palette and keeper costume independently vary and repeat',()=>{
+  const languages=['Python','JavaScript','TypeScript','Go','Rust','Java','Ruby','PHP','C','C++','C#','Shell','Scala','Swift','Kotlin','Lua','Vue','Dart'];
+  const facades=languages.map(language=>visual({path:'src/item',language,lines:96}).facade);
+  assert.equal(new Set(facades.map(JSON.stringify)).size,languages.length);
+  const costumes=Array.from({length:18},(_,i)=>({path:'lib/item'+i+'.py',language:'Python',lines:96})).map(f=>{
+    const a=visual(f).keeper;assert.deepEqual(a,visual(f).keeper);return JSON.stringify(a);});
+  assert.ok(new Set(costumes).size>=16);
+  const file={path:'src/item.go',language:'Go',lines:96},day=visual(file),night=visual(file,'night');
+  assert.notDeepEqual(day.facade,night.facade);
+  assert.deepEqual(night,visual(file,'night'));
 });
