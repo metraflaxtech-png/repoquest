@@ -16,11 +16,11 @@ def check_assets(root):
     if len(folders) != 1:
         raise ValueError("expected a single versioned site asset namespace")
     folder = root / folders.pop()
-    required = {"app.mjs", "site.css", "wayfinder.svg", "mark.svg",
+    required = {"app.mjs", "site.css", "mark.svg",
                 "runtime/engine.js", "runtime/engine.css"}
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
-    assets = required | {"github.mjs", "scan.mjs", "export.mjs", "runtime/pack.mjs"}
+    assets = required | {"github.mjs", "scan.mjs", "export.mjs", "preview.mjs", "runtime/pack.mjs", "runtime/hero.mjs"}
     digest = hashlib.sha256()
     for asset in sorted(assets):
         src = folder / asset

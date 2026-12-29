@@ -70,6 +70,17 @@ def verify(site, executable=None, screenshots=None):
                 ctx.route('**/*', route)
                 page = ctx.new_page()
                 page.on('pageerror', lambda exc: errors.append(str(exc)))
+                # Hold exactly one explicit fixture until Cancel aborts it. All
+                # normal requests still use the existing intercepted transport.
+                page.add_init_script("""(() => {
+                  const original=window.fetch;
+                  window.fetch=(url,options)=>{
+                    if(String(url)==='https://api.github.com/repos/atlas/slow')
+                      return new Promise((resolve,reject)=>options.signal.addEventListener('abort',
+                        ()=>reject(new DOMException('Aborted','AbortError')), {once:true}));
+                    return original(url,options);
+                  }
+                })()""")
                 page.goto(base)
                 if manifest:
                     page.locator('.card').first.wait_for()
@@ -80,6 +91,36 @@ def verify(site, executable=None, screenshots=None):
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'overflow at ' + str(width)
                 no_overflow()
                 assert not upstream, 'Landing unexpectedly requested GitHub'
+                if manifest:
+                    scene = page.locator('#preview-scene')
+                    scene.wait_for()
+                    box = scene.bounding_box()
+                    assert box and 0 <= box['y'] < height / 2 and box['width'] > min(270, width * .8)
+                    assert box['y'] + box['height'] < page.locator('#repository').bounding_box()['y']
+                    still = scene.evaluate('c=>c.toDataURL()')
+                    page.wait_for_timeout(350)
+                    assert scene.evaluate('c=>c.toDataURL()') == still, 'reduced motion must start still'
+                    page.get_by_role('button', name='Resume preview').click()
+                    page.wait_for_function("s=>document.querySelector('#preview-scene').toDataURL()!==s", arg=still)
+                    page.get_by_role('button', name='Pause preview').click()
+                    page.locator('#enter-preview').click()
+                    assert page.locator('#game .rq-scene').evaluate('e=>e===document.activeElement')
+                    assert page.locator('#game .rq').count() == 1
+                    previous = page.locator('#playing').inner_text()
+                    page.locator('#repository').fill('atlas/slow')
+                    page.locator('#launch').click()
+                    page.locator('#cancel').click()
+                    page.get_by_text('Scan cancelled.', exact=True).wait_for()
+                    assert page.locator('#play').is_visible() and page.locator('#playing').inner_text() == previous
+                    page.locator('#repository').fill('atlas/absent')
+                    page.locator('#launch').click()
+                    page.get_by_text('Repository or revision not found.', exact=False).wait_for()
+                    assert page.locator('#play').is_visible() and page.locator('#playing').inner_text() == previous
+                    assert page.locator('#game .rq').count() == 1
+                    page.locator('#close').click()
+                    assert page.locator('#play').is_hidden() and scene.is_visible()
+                    assert page.locator('#repository').evaluate('e=>e===document.activeElement')
+                    assert page.locator('#game .rq').count() == 1
                 if screenshots:
                     page.screenshot(path=str(screenshots / ('landing-' + str(width) + '.png')))
                 page.locator('#repository').fill('atlas/fixture')

@@ -5,11 +5,12 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import runpy
 import shutil
 
 ASSETS = (
-    'app.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'site.css',
-    'wayfinder.svg', 'mark.svg', 'runtime/engine.js',
+    'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'site.css',
+    'mark.svg', 'runtime/engine.js', 'runtime/hero.mjs',
     'runtime/engine.css', 'runtime/pack.mjs',
 )
 
@@ -34,6 +35,31 @@ def versioned_assets(output):
     return folder
 
 
+def featured_world(entries, files, builder):
+    """Read the same pinned, standalone scan that appears on the public shelf."""
+    if not entries:
+        return None
+    item = next((row for row in entries if row['slug'] == 'repoquest'), entries[0])
+    source = files['worlds/' + item['slug'] + '/index.html']
+    if source.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError('Featured gallery world is too large')
+    raw = source.read_text(encoding='utf-8')
+    marker = '<script type="application/json" id="repoquest-data">'
+    if raw.count(marker) != 1:
+        raise ValueError('Expected one featured world payload')
+    payload = json.loads(raw.partition(marker)[2].partition('</script>')[0])
+    if not isinstance(payload, dict) or set(payload) != {'world', 'theme', 'lore'}:
+        raise ValueError('Invalid featured world payload')
+    world = payload['world']
+    index = builder['validate_world'](world)
+    builder['validate_lore'](payload['lore'], index)
+    if (payload['theme'] not in builder['THEMES'] or not index or
+            world['repo']['name'] != item['title'] or world['repo']['commit'] != item['commit'] or
+            len(index) != item['files'] or len(world['regions']) != item['regions']):
+        raise ValueError('Featured world does not match its gallery entry')
+    return payload
+
+
 def stage(output, gallery_dir=None):
     web = Path(__file__).resolve().parent
     runtime = web.parent / 'skills/repoquest/assets/runtime'
@@ -41,7 +67,7 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'wayfinder.svg', 'mark.svg')},
         **{'runtime/' + f: runtime / f for f in ('engine.js', 'engine.css')},
         'gallery.json': gallery_dir / 'gallery.json',
     }
@@ -70,6 +96,8 @@ def stage(output, gallery_dir=None):
     for name, src in files.items():
         if src.is_symlink() or not src.is_file():
             raise ValueError('Missing staged asset: ' + name)
+    builder = runpy.run_path(str(runtime.parents[1] / 'scripts' / 'build.py'))
+    hero = featured_world(entries, files, builder)
     output.mkdir(parents=True, exist_ok=True)
     for name, src in files.items():
         dest = output / name
@@ -80,6 +108,10 @@ def stage(output, gallery_dir=None):
         'css': runtime / 'engine.css'}.items()}
     # Local project assets only. A click can export without fetching anything.
     (output / 'runtime/pack.mjs').write_text('export default ' + json.dumps(pack) + ';\n', encoding='utf-8')
+    # Treat repository facts as JSON data, not object-literal syntax in a module.
+    (output / 'runtime/hero.mjs').write_text(
+        'export default JSON.parse(' + json.dumps(builder['script_json'](hero)) + ');\n',
+        encoding='utf-8')
     # The root manifest/gallery and original asset URLs remain available.
     # A fresh index uses a whole new JS/CSS namespace when any dependency
     # changes, avoiding cached mixtures of code and renderer template.
