@@ -18,6 +18,7 @@ SKILL.md
 scripts/scan.py
 scripts/build.py
 scripts/export_media.py
+scripts/qt_capture.py
 scripts/install_skills.py
 references/world-mapping.md
 references/lore-guide.md
