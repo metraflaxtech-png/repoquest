@@ -2,7 +2,9 @@
 """Exercise the actual staged Pages app in Chromium, with all requests intercepted."""
 import argparse
 import json
+import hashlib
 import mimetypes
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -11,7 +13,10 @@ def verify(site, executable=None, screenshots=None):
     from playwright.sync_api import sync_playwright
     fixture = b'import helper\n# TODO: add a field\n'
     helper = b'def answer():\n    return 42\n'
-    sha, tree, a, b = ('a' * 40, 'b' * 40, '1' * 40, '2' * 40)
+    sha, tree = ('a' * 40, 'b' * 40)
+    def blob_id(data):
+        return hashlib.sha1(b'blob ' + str(len(data)).encode('ascii') + b'\0' + data).hexdigest()
+    a, b = blob_id(fixture), blob_id(helper)
     pre = 'https://api.github.com/repos/atlas/fixture'
     records = {
         pre: {'name': 'fixture', 'private': False, 'default_branch': 'main'},
@@ -19,7 +24,8 @@ def verify(site, executable=None, screenshots=None):
         pre + '/git/trees/' + tree + '?recursive=1': {'truncated': False, 'tree': [
             {'path': p, 'mode': '100644', 'type': 'blob', 'sha': h, 'size': len(raw)}
             for p, h, raw in [('app.py', a, fixture), ('helper.py', b, helper)]]},
-        pre + '/git/blobs/' + a: fixture, pre + '/git/blobs/' + b: helper,
+        'https://raw.githubusercontent.com/atlas/fixture/' + sha + '/app.py': fixture,
+        'https://raw.githubusercontent.com/atlas/fixture/' + sha + '/helper.py': helper,
     }
     site = Path(site).resolve()
     manifest = json.loads((site / 'gallery.json').read_text(encoding='utf-8'))
@@ -84,6 +90,22 @@ def verify(site, executable=None, screenshots=None):
                 assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
                 page.locator('#theme').select_option('night')
                 assert page.locator('#game .rq').get_attribute('data-theme') == 'night'
+                page.locator('[aria-label="Atlas palette"]').select_option('autumn')
+                with page.expect_download() as pending:
+                    page.locator('#download').click()
+                download = pending.value
+                assert download.suggested_filename == 'fixture-quest.html'
+                with tempfile.TemporaryDirectory() as tmp:
+                    dst = Path(tmp) / 'world.html'
+                    download.save_as(dst)
+                    offline = ctx.new_page()
+                    offline.on('pageerror', lambda exc: errors.append(str(exc)))
+                    offline.set_content(dst.read_text(encoding='utf-8'))
+                    assert offline.locator('#game canvas').count()
+                    assert offline.evaluate("repoquestGame.getState().theme") == 'autumn'
+                    assert offline.evaluate("repoquestGame.fastTravel('helper.py')")
+                    assert offline.evaluate("repoquestGame.getState().path") == 'helper.py'
+                    offline.close()
                 no_overflow()
                 if screenshots:
                     page.screenshot(path=str(screenshots / ('session-' + str(width) + '.png')))

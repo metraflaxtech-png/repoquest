@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e6">
 <meta name="description" content="Walk through your codebase as a pixel-art quest. Paste a public GitHub repository or open a prebuilt world.">
 <title>RepoQuest · The codebase field atlas</title>
@@ -28,7 +30,7 @@
 <figure class="plate"><img src="./wayfinder.svg" alt="An illustrated brass compass on a field map" width="420" height="340"><figcaption><span>PLATE 01</span><span>THE WAYFINDER</span></figcaption></figure>
 </section>
 <section id="play" class="play" hidden aria-labelledby="playing"><div class="play-head"><div><p class="eyebrow">FIELD SESSION</p><h2 id="playing" tabindex="-1">Your world</h2><p id="readout" class="fine"></p></div>
-<button class="secondary" id="close" type="button">Close world</button></div><div id="game"></div></section>
+<div class="play-actions"><button class="secondary" id="download" type="button">Download offline HTML</button> <button class="secondary" id="close" type="button">Close world</button></div></div><div id="game"></div></section>
 <section id="gallery" class="gallery" aria-labelledby="shelf"><div class="section-head"><div><p class="eyebrow">THE MAP ROOM</p><h2 id="shelf">World shelf</h2></div><p>Real repositories, ready to explore.<br>No GitHub scan needed.</p></div>
 <div id="cards" class="cards" aria-live="polite"><p class="fine">Loading the field index…</p></div></section>
 <section class="legend" aria-label="How to read a world"><p class="eyebrow">MAP LEGEND</p><dl><div><dt><i class="mark region"></i>Region</dt><dd>A folder on the map</dd></div><div><dt><i class="mark road"></i>Road</dt><dd>A resolved local import</dd></div><div><dt><i class="mark chest"></i>Chest</dt><dd>A TODO or FIXME</dd></div><div><dt><i class="mark portal"></i>Portal</dt><dd>A circular import</dd></div></dl></section>

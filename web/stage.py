@@ -14,7 +14,7 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'scan.mjs', 'github.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'wayfinder.svg', 'mark.svg')},
         **{'runtime/' + f: runtime / f for f in ('engine.js', 'engine.css')},
         'gallery.json': gallery_dir / 'gallery.json',
     }
@@ -48,6 +48,11 @@ def stage(output, gallery_dir=None):
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
+    pack = {key: path.read_text(encoding='utf-8') for key, path in {
+        'template': runtime.parent / 'template.html', 'js': runtime / 'engine.js',
+        'css': runtime / 'engine.css'}.items()}
+    # Local project assets only. A click can export without fetching anything.
+    (output / 'runtime/pack.mjs').write_text('export default ' + json.dumps(pack) + ';\n', encoding='utf-8')
     (output / '.nojekyll').touch()
     return len(entries)
 

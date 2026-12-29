@@ -1,12 +1,24 @@
 import {scanGitHub} from './github.mjs';
 import * as core from './scan.mjs';
+import {standalone} from './export.mjs';
+import assets from './runtime/pack.mjs';
 const $=id=>document.getElementById(id);
 const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
 const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
-let job=null,controller=null;
+let job=null,controller=null,currentWorld=null;
+$('download').addEventListener('click',()=>{
+  if(!currentWorld)return;
+  try{
+    const html=standalone(currentWorld,controller?.getState().theme||theme.value,assets);
+    const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    const anchor=document.createElement('a');anchor.download=currentWorld.repo.name+'-quest.html';
+    anchor.href=url;document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch{status.textContent='The offline file could not be prepared. Use the local CLI.'}
+});
 function replace(node,...items){while(node.firstChild)node.removeChild(node.firstChild);node.append(...items)}
 function closeWorld(){
-  try { controller?.destroy(); } finally { controller=null;replace(game);session.hidden=true; }
+  try { controller?.destroy(); } finally { controller=null;currentWorld=null;replace(game);session.hidden=true; }
 }
 $('close').addEventListener('click',()=>{closeWorld();status.textContent='World closed.';input.focus()});
 theme.addEventListener('change',()=>controller?.setTheme(theme.value));
@@ -19,7 +31,7 @@ form.addEventListener('submit',async event=>{
     const world=await scanGitHub(input.value,{core,signal:job.signal,progress:msg=>{status.textContent=msg}});
     closeWorld();session.hidden=false;
     try{controller=window.RepoQuest.mount({world,theme:theme.value,root:game,lore:null})}catch{closeWorld();throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
-    title.textContent=world.repo.name;
+    currentWorld=world;title.textContent=world.repo.name;
     readout.textContent=world.repo.commit.slice(0,8)+' · '+world.repo.scanned_files+' mapped / '+world.repo.total_files+' eligible files · '+world.regions.length+(world.regions.length===1?' region · ':' regions · ')+ (world.repo.truncated?'Partial map; browser limits applied.':'No history in browser scans.');
     if(world.warnings.length)readout.textContent += ' '+world.warnings.join(' ');
     status.textContent='World ready. Use the arrow keys or touch controls to walk.';(controller.canvas||title).focus({preventScroll:true});session.scrollIntoView({block:'start'});

@@ -66,7 +66,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     let res;
     try {
       res = await fetcher(url, {credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
-        headers:{Accept:raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'}, signal:controller.signal});
+        headers:{Accept:raw ? '*/*' : 'application/vnd.github+json'}, signal:controller.signal});
     } catch (err) {
       if(controller.signal.aborted) throw controller.signal.reason || new DOMException('Scan cancelled.', 'AbortError');
       throw Error('Could not reach GitHub. Check the connection and repository address, or use a prebuilt world.');
@@ -116,8 +116,19 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
       if (e.size > limits.perFile || bytes + e.size > limits.bytes) continue;
       if (records.size >= limits.fetches) { requestLimited = true; break; }
       progress('Reading files · ' + (records.size+1) + ' / ' + Math.min(candidates.length, limits.fetches));
-      const data = await request(prefix + 'git/blobs/' + e.sha, e.size, true);
+      // The immutable commit and encoded path select the same bytes as the tree.
+      // Raw delivery is the normal content route, never a fallback on a 403/429.
+      const path = e.path.split('/').map(encodeURIComponent).join('/');
+      const url = 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + sha + '/' + path;
+      if(!globalThis.crypto?.subtle)throw Error('File verification needs a secure context. Open the HTTPS demo, serve on localhost, or use a prebuilt world.');
+      const data = await request(url, e.size, true);
       if (data.length !== e.size) throw Error('A file did not match its pinned tree entry. Try the local CLI.');
+      // Compare Git's existing blob object ID, including its object header.
+      const header=new TextEncoder().encode('blob '+data.length+'\0');
+      const object=new Uint8Array(header.length+data.length);object.set(header);object.set(data,header.length);
+      const digest=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-1',object));
+      if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==e.sha.toLowerCase())
+        throw Error('A file did not match its pinned tree entry. Try the local CLI.');
       records.set(e.path, data); bytes += data.length; if(core.readText(data)!==null)accepted++;
     }
     const world = core.scan(records, {name:meta.name, commit:sha, maxFiles:limits.files, maxBytes:limits.bytes, perFile:limits.perFile});
