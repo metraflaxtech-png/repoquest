@@ -24,7 +24,7 @@ silent six-chapter film in MP4 and WebM, and a short GIF cut of that film.
 The share cards come from the game's own card exporter. Each ten-second film
 chapter begins with its world's card; the remaining nine seconds cover the
 walk through that world. Compare the input digests in `captures.json` with
-the exact staged HTMLs before publishing. Check the actual output, then copy
+the exact staged HTMLs before publishing. The [recorded capture manifest](capture-manifest.json) pins the included media to those inputs. Check the actual output, then copy
 the README media and gallery cards to their destinations. Keep the full films
 with the release, rather than in the Git history.
 
