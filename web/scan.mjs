@@ -34,6 +34,17 @@ export function eligible(path) {
   if(skipFiles.has(base)||/\.(?:min|bundle)\.(?:js|css)$/.test(base)) return null;
   return names.get(base)||ext.get(base.includes('.')?base.slice(base.lastIndexOf('.')+1):'')||null;
 }
+// Ordinary repositories keep authored gallery pages, even at these same paths.
+const layoutMarkers=['skills/repoquest/assets/template.html','examples/sources.json','web/gallery.json'];
+const generatedManifests=new Set(['web/gallery.json','media/capture-manifest.json','media/legend/sources.json','media/star-history.json']);
+export function repoquestLayout(paths){
+  const missing=new Set(layoutMarkers);
+  for(const path of paths)if(missing.delete(path)&&missing.size===0)return true;
+  return false;
+}
+export function generatedOutput(path){
+  return generatedManifests.has(path)||/^web\/worlds\/[a-z0-9]+(?:-[a-z0-9]+)*\/index[.]html$/.test(path);
+}
 const hashLang=wordset('Python Ruby PHP Shell YAML TOML Make Docker Config R Julia Elixir');
 const slashLang=wordset('JavaScript TypeScript Go Rust Java PHP C C++ C# Kotlin Swift Scala Dart Zig JSON Vue Svelte');
 const dashLang=wordset('SQL Lua Haskell'), htmlLang=wordset('HTML XML Markdown Vue Svelte');
@@ -204,7 +215,9 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
   for(const [n,hard] of [[maxFiles,1000],[maxBytes,12*1024*1024],[perFile,128*1024]])
     if(!Number.isSafeInteger(n)||n<0||n>hard)throw Error('scan limit exceeds supported bounds');
   if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
-  const entries=[...(records instanceof Map?records:Object.entries(records))].filter(([p])=>eligible(p)).sort((a,b)=>compare(a[0],b[0]));
+  const raw=[...(records instanceof Map?records:Object.entries(records))];
+  const ownLayout=repoquestLayout(raw.map(([p])=>p));
+  const entries=raw.filter(([p])=>eligible(p)&&!(ownLayout&&generatedOutput(p))).sort((a,b)=>compare(a[0],b[0]));
   const files=[],source=new Map(),regions=new Map(),byPath=new Map();
   let used=0,truncated=false;
   for(const [p,bytes] of entries){

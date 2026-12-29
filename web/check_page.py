@@ -127,7 +127,7 @@ def verify(site, executable=None, screenshots=None):
                 page.locator('#launch').click()
                 page.locator('#game canvas').first.wait_for()
                 assert page.locator('#playing').inner_text() == 'fixture'
-                assert '2 mapped / 2 eligible' in page.locator('#readout').inner_text()
+                assert 'Showing 2 of 2 eligible files.' in page.locator('#readout').inner_text()
                 assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
                 page.locator('#theme').select_option('night')
                 assert page.locator('#game .rq').get_attribute('data-theme') == 'night'

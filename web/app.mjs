@@ -1,4 +1,4 @@
-import {scanGitHub} from './github.mjs';
+import {coverageNote,scanGitHub} from './github.mjs';
 import * as core from './scan.mjs';
 import {standalone} from './export.mjs';
 import assets from './runtime/pack.mjs';
@@ -66,7 +66,7 @@ form.addEventListener('submit',async event=>{
     const world=await scanGitHub(input.value,{core,signal:job.signal,progress:msg=>{status.textContent=msg}});
     try{mount(world,theme.value)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
-    readout.textContent=world.repo.commit.slice(0,8)+' · '+world.repo.scanned_files+' mapped / '+world.repo.total_files+' eligible files · '+world.regions.length+(world.regions.length===1?' region · ':' regions · ')+ (world.repo.truncated?'Partial map; browser limits applied.':'No history in browser scans.');
+    readout.textContent=world.repo.commit.slice(0,8)+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+coverageNote(world.repo)+' No history in browser scans.';
     if(world.warnings.length)readout.textContent += ' '+world.warnings.join(' ');
     status.textContent='World ready. Use the arrow keys or touch controls to walk.';showSession();
   }catch(err){status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.'}

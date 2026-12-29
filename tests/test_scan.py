@@ -127,6 +127,30 @@ let path = `require('./no.js')`;
         self.assertFalse(w['repo']['truncated'])
         self.assertNotIn('GOOD',json.dumps(w))
 
+    def test_generated_repoquest_outputs_are_excluded_before_budget_and_reads(self):
+        data={'skills/repoquest/assets/template.html':'template','examples/sources.json':'[]','web/gallery.json':'[]',
+              'web/worlds/tiny/index.html':'x'*100,'web/worlds/tiny/note.html':'authored',
+              'media/capture-manifest.json':'{}','media/legend/sources.json':'[]','media/star-history.json':'[]',
+              'web/index.html':'home','media/curate.py':'pass'}
+        expected=sorted(['examples/sources.json','media/curate.py','skills/repoquest/assets/template.html',
+                         'web/index.html','web/worlds/tiny/note.html'])
+        world=mapped(data,per_file=10)
+        self.assertEqual(list(indexed(world)),expected)
+        self.assertEqual(world['repo']['total_files'],5)
+        self.assertFalse(world['repo']['truncated'])
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            subprocess.run(['git','init','-q','--template=',str(root)],check=True)
+            for path,source in data.items():
+                file=root/path; file.parent.mkdir(exist_ok=True,parents=True); file.write_bytes(source.encode())
+            with patch.object(scan,'_read_bounded',wraps=scan._read_bounded) as reader:
+                on_disk=scan.scan_repo(root,name='repository',per_file=10,history=False)
+            self.assertEqual(world,on_disk)
+            self.assertEqual([call.args[1] for call in reader.call_args_list],expected)
+        del data['examples/sources.json']
+        ordinary=mapped(data)
+        self.assertEqual(list(indexed(ordinary)),sorted(data))
+
     def test_caps_on_physical_bytes_and_skips_oversize(self):
         data={'0.txt':'a'*30,'1.txt':'b'*4,'2.txt':'c'*3,'3.txt':'d'}
         w=mapped(data,per_file=10,max_bytes=5,max_files=5)
@@ -280,6 +304,24 @@ class LocalScanner(unittest.TestCase):
             ])
             self.assertNotIn('token=example',json.dumps(w))
             self.assertIsNone(scan.scan_repo(sub,history=False)['history'])
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_generated_gallery_deletions_do_not_become_graves(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            def git(*args):
+                subprocess.run(['git','-c','user.name=Tester','-c','user.email=none@example.test',
+                                '-c','commit.gpgsign=false','-c','core.hooksPath='+os.devnull,'-C',temp,*args],
+                               check=True,capture_output=True)
+            git('init','-q')
+            removed=['web/worlds/old/index.html','web/worlds/old/manual.html']
+            for path in ['skills/repoquest/assets/template.html','web/gallery.json','examples/sources.json',*removed]:
+                dest=root/path; dest.parent.mkdir(parents=True,exist_ok=True); dest.touch()
+            git('add','.'); git('commit','-qm','Initial village')
+            for path in removed: (root/path).unlink()
+            git('add','-u'); git('commit','-qm','Retire a world')
+            world=scan.scan_repo(root)
+            self.assertEqual([r['path'] for r in world['history']['deleted']],['web/worlds/old/manual.html'])
 
     @unittest.skipUnless(shutil.which('git'),'git unavailable')
     def test_git_ignore_and_untracked_local_source(self):

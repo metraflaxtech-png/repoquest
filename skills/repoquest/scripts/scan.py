@@ -66,6 +66,19 @@ def lang_for(path):
     return NAMES.get(base) or LANG.get(base.rsplit('.',1)[1] if '.' in base else '')
 
 
+# Only filter the reserved artifacts inside a recognizable RepoQuest source tree.
+_LAYOUT_MARKERS = {'skills/repoquest/assets/template.html', 'examples/sources.json', 'web/gallery.json'}
+_GENERATED_MANIFESTS = {'web/gallery.json', 'media/capture-manifest.json', 'media/legend/sources.json', 'media/star-history.json'}
+
+
+def _repoquest_layout(paths):
+    return _LAYOUT_MARKERS.issubset({p for p in paths if p in _LAYOUT_MARKERS})
+
+
+def _generated_output(path):
+    return path in _GENERATED_MANIFESTS or bool(re.fullmatch(r'web/worlds/[a-z0-9]+(?:-[a-z0-9]+)*/index[.]html', path))
+
+
 def lex(text, lang):
     """Mask comments for imports and quoted text for declarations. Never evaluate source."""
     hash_line = lang in ('Python','Ruby','PHP','Shell','YAML','TOML','Make','Docker','Config','R','Julia','Elixir')
@@ -302,6 +315,8 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     for n,hard in ((max_files,MAX_FILES),(per_file,PER_FILE),(max_bytes,MAX_BYTES)):
         if not isinstance(n,int) or not 0 <= n <= hard: raise ValueError('scan limit exceeds supported bounds')
     if commit is not None and not re.fullmatch('[0-9a-fA-F]{7,64}',commit): raise ValueError('invalid commit ID')
+    if _repoquest_layout(p for p,_,_ in entries):
+        entries=[e for e in entries if not _generated_output(e[0])]
     entries.sort(key=lambda x:x[0])
     rows,lines,masks=[],{},{}
     used=0; skipped=False; inaccessible=False
@@ -467,6 +482,7 @@ def git_history(root, allowed, present, prefix=''):
     raw=_git(root,['log','-n','100','--no-ext-diff','--no-textconv','--no-notes','--no-renames',
                    '--format=%x00COMMIT%x00%an%x00%s%x00','--name-status','-z','HEAD','--',*([prefix] if prefix else [])],2*1024*1024)
     if raw is None: return None
+    own_layout=_repoquest_layout(present)
     authors,changed,deleted=Counter(),Counter(),{}
     latest={}
     parts=raw.split(b'\0'); i=0; subject=None
@@ -480,7 +496,7 @@ def git_history(root, allowed, present, prefix=''):
         full=os.fsdecode(parts[i]); i+=1
         if not full.startswith(prefix) or not lang_for(full): continue
         path=full[len(prefix):]
-        if not lang_for(path): continue
+        if not lang_for(path) or (own_layout and _generated_output(path)): continue
         if item==b'D' and path not in present and not os.path.lexists(root/full): deleted.setdefault(path,subject or 'Commit')
         elif path in allowed:
             changed[path]+=1

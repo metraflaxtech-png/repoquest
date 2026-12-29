@@ -4,8 +4,13 @@ const HEX = /^[a-f0-9]{40}$/i;
 const BAD_NAME = /^(\.|\.\.)$/;
 const OWNER = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const REPO = /^[a-z\d_.-]{1,100}$/i;
-export const LIMITS = Object.freeze({files: 40, fetches: 40, perFile: 128 * 1024, bytes: 2 * 1024 * 1024,
+export const LIMITS = Object.freeze({files: 80, fetches: 80, perFile: 128 * 1024, bytes: 2 * 1024 * 1024,
   treeBytes: 8 * 1024 * 1024, metaBytes: 1024 * 1024, timeout: 90000});
+export function coverageNote({scanned_files:n,total_files:m,truncated}) {
+  const count='Showing '+n+' of '+m+' eligible '+(m===1?'file.':'files.');
+  if(truncated)return count+' Browser limits applied; use the local CLI for a larger map (up to 1,000 files).';
+  return count+(n<m?' Binary or non-UTF-8 files were not mapped.':'');
+}
 export function parseRepo(input) {
   let value = String(input).trim();
   if (/^https:\/\/github\.com\//i.test(value)) value = value.slice('https://github.com/'.length);
@@ -100,7 +105,9 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     const listing = await request(prefix + 'git/trees/' + tree + '?recursive=1', limits.treeBytes);
     if (!Array.isArray(listing.tree)) throw Error('GitHub returned no readable file tree.');
     if (listing.truncated) throw Error('GitHub truncated this repository’s tree. Use the local CLI for a reproducible world.');
-    const candidates = listing.tree.filter(e => e && e.type === 'blob' && (e.mode === '100644' || e.mode === '100755') && core.eligible(e.path));
+    const eligible = listing.tree.filter(e => e && e.type === 'blob' && (e.mode === '100644' || e.mode === '100755') && core.eligible(e.path));
+    const ownLayout=core.repoquestLayout(eligible.map(e=>e.path));
+    const candidates=ownLayout?eligible.filter(e=>!core.generatedOutput(e.path)):eligible;
     candidates.sort((a,b) => core.compare(a.path,b.path));
     for (let i=0; i<candidates.length; i++) {
       const e=candidates[i];

@@ -6,7 +6,7 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {parseRepo,scanGitHub,clearWorldCache,LIMITS} from './github.mjs';
+import {parseRepo,scanGitHub,clearWorldCache,coverageNote,LIMITS} from './github.mjs';
 import * as core from './scan.mjs';
 const SHA='a'.repeat(40),TREE='b'.repeat(40),blob=n=>String(n).padStart(40,'0');
 const raw=s=>new TextEncoder().encode(s), P='https://api.github.com/repos/org/map';
@@ -143,4 +143,49 @@ test('decoded streams that exceed the pinned size are cancelled even with a smal
     ?new Response(oversized,{headers:{'content-length':'2','content-encoding':'gzip'}}):null});
   await assert.rejects(scanGitHub('org/map',{core,fetcher}),/size limit/);
   assert.equal(cancelled,true);assert.equal(calls.length,4);
+});
+
+test('generated worlds consume neither eligibility nor a raw read in a RepoQuest source tree',async()=>{
+  clearWorldCache();
+  const files={'skills/repoquest/assets/template.html':'template','examples/sources.json':'[]','web/gallery.json':'[]',
+    'web/worlds/tiny/index.html':'x'.repeat(LIMITS.perFile+1),'web/worlds/tiny/note.html':'authored',
+    'media/capture-manifest.json':'{}','media/legend/sources.json':'[]','media/star-history.json':'[]',
+    'media/curate.py':'pass','web/index.html':'home'};
+  const {fetcher,calls}=network({files});const world=await scanGitHub('org/map',{core,fetcher});
+  const paths=['examples/sources.json','media/curate.py','skills/repoquest/assets/template.html','web/index.html','web/worlds/tiny/note.html'];
+  assert.deepEqual(world.files.map(f=>f.path),paths);assert.equal(world.repo.total_files,5);assert.equal(world.repo.truncated,false);
+  assert.deepEqual(calls.slice(3).map(u=>decodeURIComponent(new URL(u).pathname.split('/').slice(4).join('/'))),paths);
+  assert.deepEqual(core.scan(new Map(Object.entries(files).map(([p,b])=>[p,raw(b)])),{name:'map',commit:SHA}),world);
+  clearWorldCache();delete files['examples/sources.json'];files['web/worlds/tiny/index.html']='authored index';
+  const other=network({files});const ordinary=await scanGitHub('org/map',{core,fetcher:other.fetcher});
+  assert.equal(ordinary.repo.total_files,Object.keys(files).length);
+  assert.ok(ordinary.files.some(f=>f.path==='web/worlds/tiny/index.html'));
+});
+
+test('default raw attempt and accepted limits handle 80 text files, including when input is binary',async()=>{
+  assert.equal(LIMITS.files,80);assert.equal(LIMITS.fetches,80);
+  assert.equal(LIMITS.bytes,2*1024*1024);assert.equal(LIMITS.perFile,128*1024);assert.equal(LIMITS.timeout,90000);
+  const files=Object.fromEntries(Array.from({length:81},(_,i)=>['f'+String(i).padStart(2,'0')+'.txt','row']));
+  for(const first of ['text',new Uint8Array([0])]){
+    clearWorldCache();files['f00.txt']=first;
+    const {calls,fetcher}=network({files});const world=await scanGitHub('org/map',{core,fetcher});
+    assert.equal(calls.length,83);assert.equal(world.repo.total_files,81);
+    assert.equal(world.repo.scanned_files,typeof first==='string'?80:79);assert.equal(world.repo.truncated,true);
+    assert.equal(world.files.at(-1).path,'f79.txt');
+  }
+});
+
+test('decoded aggregate and oversize bounds skip reads, but do not hide eligible path counts',async()=>{
+  clearWorldCache();
+  const files={'00-huge.txt':'x'.repeat(LIMITS.perFile+1),...Object.fromEntries(Array.from({length:17},(_,i)=>['f'+String(i).padStart(2,'0')+'.txt','x'.repeat(LIMITS.perFile)]))};
+  const {calls,fetcher}=network({files});const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.files.length,16);assert.equal(world.repo.total_files,18);assert.ok(world.repo.truncated);
+  assert.equal(calls.length,19);assert.equal(world.files.reduce((n,f)=>n+f.bytes,0),LIMITS.bytes);
+  assert.ok(!calls.some(url=>url.endsWith('/00-huge.txt')||url.endsWith('/f16.txt')));
+});
+
+test('coverage distinguishes omitted paths from fully checked non-text files',()=>{
+  assert.equal(coverageNote({scanned_files:1,total_files:1,truncated:false}),'Showing 1 of 1 eligible file.');
+  assert.match(coverageNote({scanned_files:39,total_files:40,truncated:false}),/Showing 39 of 40 eligible files.*non-UTF-8/);
+  assert.match(coverageNote({scanned_files:80,total_files:91,truncated:true}),/Showing 80 of 91 eligible files.*local CLI.*1,000/);
 });
