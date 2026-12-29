@@ -1,59 +1,275 @@
 {
-  "chapters": [
-    "repoquest",
-    "branchweft",
-    "lsd",
-    "color",
-    "pytest-xdist",
-    "pipenv"
-  ],
-  "chapter_seconds": 10,
+  "schema_version": 2,
   "hero_worlds": [
     "repoquest",
     "branchweft",
     "lsd",
     "color"
   ],
-  "source_html_sha256": {
-    "repoquest": "22001978d24b25c8d01490c0f218895e4a7b8835fcadd48acef2f4aa61dc2062",
-    "branchweft": "220a41f9755605c78acb86f147dde5f048a10c1dda17c5eb78915a84fe2dccc2",
-    "lsd": "8dbdf6c696535f4cba64946400a8d1740568e4ddc2d696df826e4330842d4f7d",
-    "color": "f81b84d6bc8eb1fab84d9097732ca0fa58087c91a86e90bda77dba0c6947675b",
-    "pytest-xdist": "705797da204dae45da77734a623c6129f19d5ce916c322cabf33ae7cf99329ef",
-    "pipenv": "ea3ff748f5bb0f3d5f303709d2422792d2deefd27e2d14844e3ff64f7c38725f",
-    "giget": "902ae508135032d8d3e7ad272782327729c42c5f40ee0a42b920d030fff6d616"
-  },
-  "gif_sample_starts_at_8fps": [
-    8,
-    106,
-    198,
-    298,
-    383,
-    464
+  "chapters": [
+    "repoquest",
+    "branchweft",
+    "lsd",
+    "color",
+    "giget",
+    "pytest-xdist"
   ],
-  "bytes": {
-    "branchweft-contact.png": 59705,
-    "color-contact.png": 62241,
-    "lsd-contact.png": 54861,
-    "media/branchweft.webp": 426884,
-    "media/color.webp": 440932,
-    "media/demo.gif": 859793,
-    "media/demo.mp4": 1537596,
-    "media/demo.webm": 1597020,
-    "media/lsd.webp": 368426,
-    "media/repoquest.webp": 266862,
-    "repoquest-contact.png": 52406,
-    "worlds/branchweft/card.png": 61941,
-    "worlds/color/card.png": 62554,
-    "worlds/giget/card.png": 59535,
-    "worlds/lsd/card.png": 60041,
-    "worlds/pipenv/card.png": 60897,
-    "worlds/pytest-xdist/card.png": 63264,
-    "worlds/repoquest/card.png": 60026
+  "chapter_seconds": 10,
+  "source_html_sha256": {
+    "repoquest": "06f7629569ff9e5e319fbf09c5ea56978dcd3a21001a413af84aa19c8ed582de",
+    "branchweft": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
+    "giget": "a0f91973ca41dea13242c6a4f0f0ab781d192b8cb0ae08e473dfc672d9db8004",
+    "lsd": "8d28dff6cad12a0f66202bb4e4406e869896fde8575c6f83294737765ee21075",
+    "color": "863737480733badc1625f7bfd513eef88686fddfa0dee8afcad16fcb7a793d4a",
+    "pipenv": "94205702bdd684b78d02c5c052b01120fe73d9ecf7f23578698985f12c38e491",
+    "pytest-xdist": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376"
   },
-  "release_media_sha256": {
-    "demo.mp4": "c7db78d4d12197bf7be2bf4063c10e7612a2a5ce3e1b19595d8744402b3e545b",
-    "demo.webm": "b01b1852b76619bbd3d3efd13c0cc95d17d8757d711ba4dc6c238ccc96e98824",
-    "demo.gif": "7433818e008b06f45142bcde80647264a9a8b8dc9fcb321038f62565c06f7555"
-  }
+  "runtime_files_sha256": {
+    "runtime/engine.css": "c8c2d68a207050396a1b9c335cb77d56cf502c74a3afe7d6225c9e5ee36a18f0",
+    "runtime/engine.js": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
+    "template.html": "5b71307bc9472f180daec2070d7a860b8c0d0cf053572e3dd1380830a9d53b6f"
+  },
+  "bytes": {
+    "media/boss.webp": 63068,
+    "media/branchweft.webp": 694984,
+    "media/color.webp": 536286,
+    "media/demo.gif": 2549660,
+    "media/lsd.webp": 312278,
+    "media/repoquest.webp": 153834,
+    "release/demo.gif": 2549660,
+    "release/demo.mp4": 1993296,
+    "release/demo.webm": 2074669,
+    "worlds/branchweft/card.png": 67226,
+    "worlds/color/card.png": 63455,
+    "worlds/giget/card.png": 65296,
+    "worlds/lsd/card.png": 65917,
+    "worlds/pipenv/card.png": 66236,
+    "worlds/pytest-xdist/card.png": 66489,
+    "worlds/repoquest/card.png": 65474
+  },
+  "sha256": {
+    "media/boss.webp": "4555dd41a85bbb93a05d8368bf39c24827303d15cadae9f2d7455010fe850691",
+    "media/branchweft.webp": "ccef88171769de49f54eb71fe4c144e4ae7f7e01e26425f779990fb9f823fe44",
+    "media/color.webp": "5ec437637941af96e5a27a77a5b42c59751a22639be2627fb1648b91a18eb4dd",
+    "media/demo.gif": "bf51b5c8ec7c148f513229729265ec6c3fb80b7f1ea2c9804d67faafb5850c9a",
+    "media/lsd.webp": "7f7482b96b90280d0c34feb3fc1788ca28b3a21638fa16d0f0b3697c9de080cf",
+    "media/repoquest.webp": "653a92e9eb8f6e4d95e25d64137c0a9c9ee2314aa59aaef400405ba6a9d87078",
+    "release/demo.gif": "bf51b5c8ec7c148f513229729265ec6c3fb80b7f1ea2c9804d67faafb5850c9a",
+    "release/demo.mp4": "972023c247439d6b1526cae13214cbadc0833fa2959ab12512d62d04b4127625",
+    "release/demo.webm": "ae3cff7d620127006305de7582102999500c6a4d4d3f116f2452879bedddb07e",
+    "worlds/branchweft/card.png": "4bcd59e5eaeacb4a447bfaca5bbbcccfff6b599d7182b2a61c6488f044c69f91",
+    "worlds/color/card.png": "76934446f64da43bd94483e7a7f9a6f9b89b5f5b3afe449f9d634f9bcb75b8cc",
+    "worlds/giget/card.png": "7ea85177cd39389b7780ed125fda11493f05363f08210fc20735057b349ed9dc",
+    "worlds/lsd/card.png": "ad271aee10575554f0bc2eb9f0b22f1ef47a3181f29214ddcf7d499c0aa66d09",
+    "worlds/pipenv/card.png": "6c08014ba6fc44b1368e5d9792a1e63d58bcf9228584cbd6e6a3919af3f935c0",
+    "worlds/pytest-xdist/card.png": "59d9554de54e1bb82dfa24ea657e8f90acf8187b92ab1ff8cfa5771ed25e283b",
+    "worlds/repoquest/card.png": "78cd0d58d367397ac1913ebc11b144d5729f83aadbc655b8a5cffa00e8b96b6c"
+  },
+  "images": {
+    "media/boss.webp": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 108,
+      "distinct": 108,
+      "seconds": 8.999
+    },
+    "worlds/repoquest/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "media/repoquest.webp": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 120,
+      "distinct": 120,
+      "seconds": 12.0
+    },
+    "worlds/branchweft/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "media/branchweft.webp": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 120,
+      "distinct": 120,
+      "seconds": 12.0
+    },
+    "worlds/lsd/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "media/lsd.webp": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 120,
+      "distinct": 120,
+      "seconds": 12.0
+    },
+    "worlds/color/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "media/color.webp": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 120,
+      "distinct": 120,
+      "seconds": 12.0
+    },
+    "worlds/giget/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "worlds/pytest-xdist/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "worlds/pipenv/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
+    "media/demo.gif": {
+      "size": [
+        768,
+        432
+      ],
+      "frames": 96,
+      "distinct": 95,
+      "seconds": 12.0
+    }
+  },
+  "videos": {
+    "demo.mp4": {
+      "codec": "h264",
+      "size": [
+        768,
+        432
+      ],
+      "frames": 828,
+      "seconds": 69.0
+    },
+    "demo.webm": {
+      "codec": "vp9",
+      "size": [
+        768,
+        432
+      ],
+      "frames": 828,
+      "seconds": 69.0
+    }
+  },
+  "boss_receipt": {
+    "slug": "branchweft",
+    "source_commit": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
+    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
+    "path": "tests/test_cli.py",
+    "fact": {
+      "field": "imports",
+      "values": [
+        "scripts/build_demo.py",
+        "src/branchweft/cli.py"
+      ]
+    },
+    "choices": [
+      "src/branchweft/pr.py",
+      "src/branchweft/cli.py",
+      "scripts/build_preflight_demo.py"
+    ],
+    "wrong_answer": "src/branchweft/pr.py",
+    "correct_answer": "src/branchweft/cli.py",
+    "states": {
+      "question": {
+        "phase": "question",
+        "xp": 0,
+        "quests_done": 0,
+        "attempts": 0,
+        "cleared": false
+      },
+      "wrong": {
+        "phase": "wrong",
+        "xp": 0,
+        "quests_done": 0,
+        "attempts": 1,
+        "cleared": false
+      },
+      "victory": {
+        "phase": "victory",
+        "xp": 25,
+        "quests_done": 1,
+        "attempts": 2,
+        "cleared": true
+      },
+      "replay": {
+        "phase": "cleared",
+        "xp": 25,
+        "quests_done": 1,
+        "attempts": 0,
+        "cleared": true
+      }
+    },
+    "frames": 108,
+    "fps": 12,
+    "size": [
+      768,
+      432
+    ],
+    "sha256": "4555dd41a85bbb93a05d8368bf39c24827303d15cadae9f2d7455010fe850691"
+  },
+  "runtime_sha256": "914dd09758f1d72c167c06779ee5117fbd47a521a914fe23f3656666620206b9",
+  "source_commits": {
+    "repoquest": "00fee68ce5de132e8b37eafafdc71a8b78f98b5b",
+    "branchweft": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
+    "giget": "6c7b1abae564fcbe763cc8dc40fd8551af33a79c",
+    "lsd": "84aee403b2317a18a43bf90c3899ce3091328a41",
+    "color": "b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc",
+    "pipenv": "a42928b23e8edaa7c45122162ca3bb06467e8572",
+    "pytest-xdist": "a0764f3e6c86183a5549b040295ba0e8b326e087"
+  },
+  "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) QtWebEngine/5.15.2 Chrome/83.0.4103.122 Safari/537.36"
 }

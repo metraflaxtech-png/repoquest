@@ -1,35 +1,55 @@
-# Recording the worlds
+# Recording the atlas
 
-The four README clips are recordings of the game canvas, not mockups. Each
-follows one explorer through arrival, a file lodge, a keeper, a route and a
-stone warden. The banner is an illustration; rebuild it with
-`python3 media/generate_banner.py`.
+The four repository clips and the guardian encounter are recordings from the
+game canvas. Each pixel comes from the same renderer used by the playable
+worlds. The banner is an illustration.
 
-Build or stage the [pinned gallery worlds](../examples/sources.json) first.
-Then run this from the project root, choosing a new output directory:
+First generate or stage the seven [registered public worlds](../examples/sources.json)
+with the current checkout. The recorder rejects an unexpected source revision
+or an HTML world built with an older engine. It does not fetch repositories.
 
 ```sh
-python3 media/capture_gallery.py --worlds web/worlds --output ../repoquest-captures
+python3 media/capture_gallery.py --worlds web/worlds --output ../atlas-recording
 ```
 
-The normal renderer is Playwright with Chromium. An existing 3D Slicer
-installation with Qt WebEngine is supported via `--slicer PATH`. The exporter
-opens each trusted local world in an isolated page. Nothing is downloaded.
-Animation encoding requires FFmpeg with WebP, GIF, H.264 and VP9 encoders.
-See the [export guide](../skills/repoquest/references/export.md) for single-world
-captures and headless setup.
+Use a new output directory. The normal backend is Playwright with Chromium;
+pass `--browser /path/to/chrome` to select an installed executable. For an
+existing 3D Slicer installation with Qt WebEngine, pass `--slicer /path/to/Slicer`.
+The recorder also needs Pillow, FFmpeg and ffprobe. None is needed to play or
+build a world. See the [single-world export guide](../skills/repoquest/references/export.md)
+for setup, headless Qt platform plugins and individual PNG or video exports.
 
-The output contains seven PNG share cards, four 400-pixel animated WebPs, a
-silent six-chapter film in MP4 and WebM, and a short GIF cut of that film.
-The share cards come from the game's own card exporter. Each ten-second film
-chapter begins with its world's card; the remaining nine seconds cover the
-walk through that world. Compare the input digests in `captures.json` with
-the exact staged HTMLs before publishing. The [recorded capture manifest](capture-manifest.json) pins the included media to those inputs. Check the actual output, then copy
-the README media and gallery cards to their destinations. Keep the full films
-with the release, rather than in the Git history.
+The recording contains:
 
-The small [legend crops](legend/sources.json) record the source revision,
-file or contributor, canvas and crop rectangle for each sample. They are
-nearest-neighbour crops of actual renders, not separate sprite drawings.
-The two archive examples use an older Branchweft revision whose local Git
-history includes a deletion.
+* **Four 768×432 animated world tours:** RepoQuest, Branchweft, LSD and Color.
+* **One 768×432 guardian encounter:** a real wrong answer holds the shield;
+  selecting a verified import or line count wins. The recorder checks that
+  revisiting the cleared guardian does not award the quest twice.
+* **Seven 960×540 gallery cards** exported directly by the game.
+* **A 69-second silent release film** in MP4 and WebM. Six ten-second chapters
+  open with each world's field card, followed by nine seconds of the actual
+  Branchweft guardian challenge.
+* **A short inline GIF** cut from the same film: four repository worlds, then
+  the shield and the victory. Sampling adjusts to keep the 768px GIF under
+  3 MiB without hiding the fight.
+
+Open the contact sheets and play the decoded files before replacing any media.
+The [capture manifest](capture-manifest.json) records the exact input and output
+hashes, dimensions, durations and guardian result. Keep the movies with the
+GitHub release; copy the GIF, five WebPs and gallery cards to their matching
+paths. The annotated [legend crops](legend/sources.json) identify their own
+source scene and rectangle; they are game renders rather than separate sprite
+drawings.
+
+To recapture the eight legend tiles, use the current seven worlds and a clean
+Branchweft checkout at the separate archive revision recorded in
+[the legend source register](legend/sources.json):
+
+```sh
+python3 media/capture_legend.py --checkout . --worlds web/worlds \
+  --history-checkout /path/to/clean-branchweft-at-5edb880 \
+  --slicer /path/to/Slicer --output ../legend-captures
+```
+
+The archive tiles come from that historical checkout, not invented current
+files or contributors. The legend command needs Slicer and Pillow.

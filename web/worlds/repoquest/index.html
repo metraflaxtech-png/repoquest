@@ -72,12 +72,21 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 .rq-hitcount{display:block;margin-top:6px}.rq-pages{display:flex;gap:5px;margin:5px 0}.rq-pages[hidden]{display:none}
 .rq .rq-pagebtn{flex:1;text-align:center;padding:6px 3px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 11px/1.35 system-ui,sans-serif}
 
+/* The privacy notice is a native, tap- and keyboard-operable disclosure. */
+.rq-history-info{margin:5px 0 0}
+.rq-history-info summary{width:fit-content;max-width:100%;font-weight:700;cursor:pointer;color:#384e45}
+.rq-history-info summary:focus-visible{outline:2px solid #b46035;outline-offset:2px}
+.rq-history-info[open] p{padding:7px 8px;background:#f9f1dc;border:1px solid var(--line);border-radius:3px}
+.rq-keeper-ledger{margin:10px 0;font:12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.rq-keeper-ledger dt{margin:6px 0 1px;font-weight:700;color:#586452}
+.rq-keeper-ledger dd{margin:0;padding:0 0 5px;border-bottom:1px solid var(--line);color:#344b40}
+
 </style>
 </head>
 <body data-palette="overworld">
 <main id="game" aria-label="RepoQuest world"></main>
 <noscript>This world needs JavaScript to draw its map. Open this file in a browser and enable JavaScript.</noscript>
-<script type="application/json" id="repoquest-data">{"lore":{"npc":{},"quests":[]},"theme":"overworld","world":{"cycles":[],"files":[{"bytes":1095,"imported_by":[],"imports":[],"language":"YAML","lines":38,"path":".github/workflows/ci.yml","symbols":[],"todos":0},{"bytes":1919,"imported_by":[],"imports":[],"language":"YAML","lines":59,"path":".github/workflows/pages.yml","symbols":[],"todos":0},{"bytes":343,"imported_by":[],"imports":[],"language":"Markdown","lines":9,"path":"CHANGELOG.md","symbols":[],"todos":0},{"bytes":2351,"imported_by":[],"imports":[],"language":"Markdown","lines":48,"path":"CONTRIBUTING.md","symbols":[],"todos":0},{"bytes":1069,"imported_by":[],"imports":[],"language":"Text","lines":21,"path":"LICENSE","symbols":[],"todos":0},{"bytes":10418,"imported_by":[],"imports":[],"language":"Markdown","lines":125,"path":"README.ja.md","symbols":[],"todos":0},{"bytes":9592,"imported_by":[],"imports":[],"language":"Markdown","lines":125,"path":"README.ko.md","symbols":[],"todos":0},{"bytes":7501,"imported_by":[],"imports":[],"language":"Markdown","lines":125,"path":"README.md","symbols":[],"todos":0},{"bytes":7638,"imported_by":[],"imports":[],"language":"Markdown","lines":125,"path":"README.zh-CN.md","symbols":[],"todos":0},{"bytes":7799,"imported_by":[],"imports":[],"language":"Markdown","lines":125,"path":"README.zh-TW.md","symbols":[],"todos":0},{"bytes":3494,"imported_by":[],"imports":[],"language":"Markdown","lines":28,"path":"SCHEMA.md","symbols":[],"todos":0},{"bytes":2765,"imported_by":[],"imports":[],"language":"Markdown","lines":36,"path":"THIRD_PARTY_NOTICES.md","symbols":[],"todos":0},{"bytes":6335,"imported_by":[],"imports":[],"language":"Python","lines":126,"path":"examples/regenerate.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"export_snapshot"},{"kind":"function","name":"main"}],"todos":0},{"bytes":1066,"imported_by":[],"imports":[],"language":"JSON","lines":8,"path":"examples/sources.json","symbols":[],"todos":0},{"bytes":3945,"imported_by":[],"imports":[],"language":"Python","lines":70,"path":"media/generate_banner.py","symbols":[{"kind":"function","name":"rect"},{"kind":"function","name":"poly"},{"kind":"function","name":"tree"},{"kind":"function","name":"house"}],"todos":0},{"bytes":2257,"imported_by":[],"imports":[],"language":"Markdown","lines":19,"path":"skills/repoquest/SKILL.md","symbols":[],"todos":0},{"bytes":7997,"imported_by":[],"imports":[],"language":"CSS","lines":56,"path":"skills/repoquest/assets/runtime/engine.css","symbols":[],"todos":0},{"bytes":48668,"imported_by":[],"imports":[],"language":"JavaScript","lines":469,"path":"skills/repoquest/assets/runtime/engine.js","symbols":[{"kind":"function","name":"replace"},{"kind":"function","name":"pal"},{"kind":"function","name":"el"},{"kind":"function","name":"btn"},{"kind":"function","name":"rect"},{"kind":"function","name":"sprite"},{"kind":"function","name":"person"},{"kind":"function","name":"chooseRoof"},{"kind":"function","name":"roofKind"},{"kind":"function","name":"building"},{"kind":"function","name":"makeAtlas"},{"kind":"function","name":"shoreline"},{"kind":"function","name":"plate"},{"kind":"function","name":"landAt"},{"kind":"function","name":"path"},{"kind":"function","name":"terrain"},{"kind":"function","name":"tree"},{"kind":"function","name":"vista"},{"kind":"function","name":"bridge"},{"kind":"function","name":"chest"},{"kind":"function","name":"portal"},{"kind":"function","name":"relic"},{"kind":"function","name":"boss"},{"kind":"function","name":"tag"},{"kind":"function","name":"streets"},{"kind":"function","name":"render"},{"kind":"function","name":"mapPaint"},{"kind":"function","name":"mount"},{"kind":"function","name":"on"},{"kind":"function","name":"quest"},{"kind":"function","name":"syncScore"},{"kind":"function","name":"setTabs"}],"todos":0},{"bytes":1572,"imported_by":[],"imports":[],"language":"HTML","lines":33,"path":"skills/repoquest/assets/template.html","symbols":[],"todos":0},{"bytes":583,"imported_by":[],"imports":[],"language":"Markdown","lines":5,"path":"skills/repoquest/references/art-direction.md","symbols":[],"todos":0},{"bytes":1560,"imported_by":[],"imports":[],"language":"Markdown","lines":14,"path":"skills/repoquest/references/export.md","symbols":[],"todos":0},{"bytes":898,"imported_by":[],"imports":[],"language":"Markdown","lines":18,"path":"skills/repoquest/references/lore-guide.md","symbols":[],"todos":0},{"bytes":888,"imported_by":[],"imports":[],"language":"Markdown","lines":7,"path":"skills/repoquest/references/world-mapping.md","symbols":[],"todos":0},{"bytes":12026,"imported_by":[],"imports":[],"language":"Python","lines":263,"path":"skills/repoquest/scripts/build.py","symbols":[{"kind":"function","name":"read_json"},{"kind":"function","name":"relative_path"},{"kind":"function","name":"fields"},{"kind":"function","name":"validate_world"},{"kind":"function","name":"check_edges"},{"kind":"function","name":"lore_options"},{"kind":"function","name":"bounded"},{"kind":"function","name":"validate_lore"},{"kind":"function","name":"script_json"},{"kind":"function","name":"render"},{"kind":"function","name":"save_html"},{"kind":"function","name":"same_existing"},{"kind":"function","name":"main"}],"todos":0},{"bytes":14818,"imported_by":[],"imports":[],"language":"Python","lines":298,"path":"skills/repoquest/scripts/export_media.py","symbols":[{"kind":"function","name":"number"},{"kind":"function","name":"check"},{"kind":"function","name":"options"},{"kind":"function","name":"png_data"},{"kind":"function","name":"executable"},{"kind":"function","name":"render_frames"},{"kind":"function","name":"capture_qt"},{"kind":"function","name":"capture"},{"kind":"function","name":"route"},{"kind":"function","name":"encode"},{"kind":"function","name":"run"},{"kind":"function","name":"main"}],"todos":0},{"bytes":3565,"imported_by":[],"imports":[],"language":"Python","lines":95,"path":"skills/repoquest/scripts/install_skills.py","symbols":[{"kind":"function","name":"check_chain"},{"kind":"function","name":"install"},{"kind":"function","name":"main"}],"todos":0},{"bytes":4279,"imported_by":[],"imports":[],"language":"Python","lines":94,"path":"skills/repoquest/scripts/qt_capture.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"receive"},{"kind":"function","name":"evaluate"},{"kind":"function","name":"reader"}],"todos":0},{"bytes":31488,"imported_by":[],"imports":[],"language":"Python","lines":608,"path":"skills/repoquest/scripts/scan.py","symbols":[{"kind":"function","name":"lang_for"},{"kind":"function","name":"lex"},{"kind":"function","name":"symbols"},{"kind":"function","name":"join"},{"kind":"function","name":"dependency_graph"},{"kind":"function","name":"choose"},{"kind":"function","name":"py"},{"kind":"function","name":"code_matches"},{"kind":"function","name":"components"},{"kind":"function","name":"safe_name"},{"kind":"function","name":"_assemble"},{"kind":"function","name":"scan_files"},{"kind":"function","name":"_entries"},{"kind":"function","name":"directory"},{"kind":"function","name":"entry"},{"kind":"function","name":"error"},{"kind":"function","name":"_read_bounded"},{"kind":"function","name":"_git"},{"kind":"function","name":"read"},{"kind":"function","name":"_history_field"},{"kind":"function","name":"git_history"},{"kind":"function","name":"_checkout_context"},{"kind":"function","name":"scan_repo"},{"kind":"function","name":"_check_output"},{"kind":"function","name":"save_world"},{"kind":"function","name":"same"},{"kind":"function","name":"main"}],"todos":0},{"bytes":0,"imported_by":[],"imports":[],"language":"Python","lines":0,"path":"tests/integration/__init__.py","symbols":[],"todos":0},{"bytes":4821,"imported_by":[],"imports":[],"language":"Python","lines":112,"path":"tests/integration/check_installed.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"play"},{"kind":"function","name":"no_network"},{"kind":"function","name":"main"}],"todos":0},{"bytes":6530,"imported_by":[],"imports":[],"language":"Python","lines":130,"path":"tests/integration/chromium_probe.py","symbols":[{"kind":"class","name":"Receipt"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"handle_data"},{"kind":"function","name":"main"}],"todos":0},{"bytes":887,"imported_by":[],"imports":[],"language":"Python","lines":27,"path":"tests/integration/run_node_tests.py","symbols":[{"kind":"function","name":"test_files"}],"todos":0},{"bytes":3689,"imported_by":[],"imports":[],"language":"Python","lines":90,"path":"tests/integration/test_cli_world.py","symbols":[{"kind":"class","name":"WorldHTML"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_data"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"world"},{"kind":"class","name":"StandaloneCLI"},{"kind":"function","name":"test_real_cli_builds_deterministic_self_contained_world"}],"todos":0},{"bytes":1931,"imported_by":[],"imports":[],"language":"Python","lines":52,"path":"tests/integration/test_readmes.py","symbols":[{"kind":"class","name":"Anchors"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"class","name":"Readmes"},{"kind":"function","name":"test_examples_and_links_in_all_languages"}],"todos":0},{"bytes":2313,"imported_by":[],"imports":[],"language":"Python","lines":49,"path":"tests/integration/verify_site.py","symbols":[{"kind":"function","name":"check"}],"todos":0},{"bytes":6492,"imported_by":[],"imports":[],"language":"Python","lines":151,"path":"tests/test_build.py","symbols":[{"kind":"function","name":"fixture"},{"kind":"function","name":"row"},{"kind":"class","name":"Document"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"handle_data"},{"kind":"class","name":"BuildTests"},{"kind":"function","name":"test_facts_roundtrip_with_markup_and_unicode"},{"kind":"function","name":"test_build_wont_embed_unknown_paths"},{"kind":"function","name":"test_resolved_field_notes"},{"kind":"function","name":"test_does_not_replace_unrelated_html"},{"kind":"function","name":"test_generated_outputs_never_replace_changed_pages"},{"kind":"function","name":"test_simultaneous_creator_keeps_their_file"},{"kind":"function","name":"concurrent_writer"},{"kind":"function","name":"test_real_cli_build_and_repeat"}],"todos":0},{"bytes":4279,"imported_by":[],"imports":[],"language":"Python","lines":90,"path":"tests/test_install.py","symbols":[{"kind":"class","name":"InstallTests"},{"kind":"function","name":"test_dry_run_no_changes_and_project_targets"},{"kind":"function","name":"test_only_writes_into_new_skill_and_leaves_edits_alone"},{"kind":"function","name":"test_file_parent_rejected_even_in_preview"},{"kind":"function","name":"test_rejects_redirected_skill_location"},{"kind":"function","name":"test_installed_scripts_run_without_the_checkout"},{"kind":"function","name":"test_marketplace_points_to_the_skill"}],"todos":0},{"bytes":6215,"imported_by":[],"imports":[],"language":"Python","lines":122,"path":"tests/test_media.py","symbols":[{"kind":"class","name":"MediaTests"},{"kind":"function","name":"setUp"},{"kind":"function","name":"test_encoders_selected_and_bounds_checked"},{"kind":"function","name":"test_reject_unrelated_paths_and_invalid_combinations"},{"kind":"function","name":"test_existing_output_refused_without_launching_browser"},{"kind":"function","name":"test_racing_output_is_never_overwritten"},{"kind":"function","name":"finish"},{"kind":"function","name":"test_capture_failure_cleans_stage"},{"kind":"function","name":"test_cli_reports_absent_browser"},{"kind":"function","name":"test_no_non_png_frame"},{"kind":"function","name":"test_actual_world_to_card_and_animation"}],"todos":0},{"bytes":8144,"imported_by":[],"imports":[],"language":"JavaScript","lines":118,"path":"tests/test_runtime.mjs","symbols":[{"kind":"function","name":"rig"},{"kind":"class","name":"Bus"},{"kind":"class","name":"CanvasRecorder"},{"kind":"class","name":"E"},{"kind":"function","name":"scope"}],"todos":0},{"bytes":18685,"imported_by":[],"imports":[],"language":"Python","lines":332,"path":"tests/test_scan.py","symbols":[{"kind":"function","name":"mapped"},{"kind":"function","name":"indexed"},{"kind":"class","name":"Languages"},{"kind":"function","name":"test_python_packages_symbols_and_cycles"},{"kind":"function","name":"test_src_layout_python"},{"kind":"function","name":"test_javascript_typescript_extensions_index_and_quoted_examples"},{"kind":"function","name":"test_go_modules_and_package_edges"},{"kind":"function","name":"test_rust_mod_crate_and_nested_super"},{"kind":"function","name":"test_java_csharp_and_php_namespaces"},{"kind":"function","name":"test_c_cpp_and_ruby"},{"kind":"function","name":"test_comment_markers_not_strings_or_larger_words"},{"kind":"function","name":"test_file_counts_bom_empty_and_order"},{"kind":"function","name":"test_secrets_caches_ignored_and_binary_rejected"},{"kind":"function","name":"test_caps_on_physical_bytes_and_skips_oversize"},{"kind":"function","name":"test_all_read_attempts_consume_byte_budget"},{"kind":"function","name":"test_dense_dependency_links_bounded_and_explained"},{"kind":"function","name":"test_dense_long_unicode_paths_fit_offline_builder"},{"kind":"function","name":"test_large_cycle_uses_iterative_traversal"},{"kind":"class","name":"LocalScanner"},{"kind":"function","name":"test_cli_inplace_output_and_extra_exclusions"},{"kind":"function","name":"test_direct_scan_cli_will_not_overwrite_existing_or_redirected_output"},{"kind":"function","name":"test_symlinks_skipped"},{"kind":"function","name":"test_history_actual_repository_and_privacy"},{"kind":"function","name":"git"},{"kind":"function","name":"test_git_ignore_and_untracked_local_source"},{"kind":"function","name":"test_subfolder_scan_honors_parent_gitignore"},{"kind":"function","name":"test_linked_worktree_and_nested_git_metadata_fail_closed"},{"kind":"function","name":"test_git_symlink_fails_closed"},{"kind":"function","name":"test_metadata_redacts_addresses_and_tokenlike_subjects"}],"todos":0},{"bytes":3890,"imported_by":[],"imports":["web/github.mjs","web/scan.mjs"],"language":"JavaScript","lines":50,"path":"web/app.mjs","symbols":[{"kind":"function","name":"replace"},{"kind":"function","name":"closeWorld"},{"kind":"function","name":"el"},{"kind":"function","name":"gallery"}],"todos":0},{"bytes":5980,"imported_by":[],"imports":[],"language":"Python","lines":110,"path":"web/check_page.py","symbols":[{"kind":"function","name":"verify"},{"kind":"function","name":"route"},{"kind":"function","name":"no_overflow"}],"todos":0},{"bytes":3,"imported_by":[],"imports":[],"language":"JSON","lines":1,"path":"web/gallery.json","symbols":[],"todos":0},{"bytes":9097,"imported_by":["web/app.mjs","web/github.test.mjs"],"imports":[],"language":"JavaScript","lines":135,"path":"web/github.mjs","symbols":[{"kind":"function","name":"parseRepo"},{"kind":"function","name":"quotaMessage"},{"kind":"function","name":"readBounded"},{"kind":"function","name":"clearWorldCache"},{"kind":"function","name":"scanGitHub"},{"kind":"function","name":"request"}],"todos":0},{"bytes":8050,"imported_by":[],"imports":["web/github.mjs","web/scan.mjs"],"language":"JavaScript","lines":93,"path":"web/github.test.mjs","symbols":[{"kind":"function","name":"network"}],"todos":0},{"bytes":4119,"imported_by":[],"imports":[],"language":"HTML","lines":37,"path":"web/index.html","symbols":[],"todos":0},{"bytes":16296,"imported_by":["web/app.mjs","web/github.test.mjs","web/scanner.test.mjs"],"imports":[],"language":"JavaScript","lines":223,"path":"web/scan.mjs","symbols":[{"kind":"function","name":"compare"},{"kind":"function","name":"eligible"},{"kind":"function","name":"lex"},{"kind":"function","name":"count"},{"kind":"function","name":"ascii"},{"kind":"function","name":"symbols"},{"kind":"function","name":"join"},{"kind":"function","name":"edges"},{"kind":"function","name":"codeMatches"},{"kind":"function","name":"cycles"},{"kind":"function","name":"readText"},{"kind":"function","name":"scan"}],"todos":0},{"bytes":6194,"imported_by":[],"imports":["web/scan.mjs"],"language":"JavaScript","lines":80,"path":"web/scanner.test.mjs","symbols":[{"kind":"function","name":"pythonWorld"}],"todos":0},{"bytes":6449,"imported_by":[],"imports":[],"language":"CSS","lines":6,"path":"web/site.css","symbols":[],"todos":0},{"bytes":2969,"imported_by":[],"imports":[],"language":"Python","lines":64,"path":"web/stage.py","symbols":[{"kind":"function","name":"stage"}],"todos":0}],"history":{"changed":[{"count":3,"path":"examples/regenerate.py"},{"count":3,"path":"skills/repoquest/scripts/install_skills.py"},{"count":2,"path":"SCHEMA.md"},{"count":2,"path":"skills/repoquest/SKILL.md"},{"count":2,"path":"skills/repoquest/assets/runtime/engine.css"},{"count":2,"path":"skills/repoquest/assets/runtime/engine.js"},{"count":2,"path":"skills/repoquest/references/export.md"},{"count":2,"path":"skills/repoquest/scripts/build.py"},{"count":2,"path":"skills/repoquest/scripts/scan.py"},{"count":2,"path":"tests/test_build.py"},{"count":2,"path":"tests/test_install.py"},{"count":2,"path":"tests/test_runtime.mjs"},{"count":2,"path":"tests/test_scan.py"},{"count":2,"path":"web/app.mjs"},{"count":2,"path":"web/github.mjs"},{"count":2,"path":"web/github.test.mjs"},{"count":2,"path":"web/index.html"},{"count":2,"path":"web/scan.mjs"},{"count":2,"path":"web/scanner.test.mjs"},{"count":1,"path":".github/workflows/ci.yml"},{"count":1,"path":".github/workflows/pages.yml"},{"count":1,"path":"CHANGELOG.md"},{"count":1,"path":"CONTRIBUTING.md"},{"count":1,"path":"LICENSE"},{"count":1,"path":"README.ja.md"},{"count":1,"path":"README.ko.md"},{"count":1,"path":"README.md"},{"count":1,"path":"README.zh-CN.md"},{"count":1,"path":"README.zh-TW.md"},{"count":1,"path":"THIRD_PARTY_NOTICES.md"},{"count":1,"path":"examples/sources.json"},{"count":1,"path":"media/generate_banner.py"},{"count":1,"path":"skills/repoquest/assets/template.html"},{"count":1,"path":"skills/repoquest/references/art-direction.md"},{"count":1,"path":"skills/repoquest/references/lore-guide.md"},{"count":1,"path":"skills/repoquest/references/world-mapping.md"},{"count":1,"path":"skills/repoquest/scripts/export_media.py"},{"count":1,"path":"skills/repoquest/scripts/qt_capture.py"},{"count":1,"path":"tests/integration/__init__.py"},{"count":1,"path":"tests/integration/check_installed.py"},{"count":1,"path":"tests/integration/chromium_probe.py"},{"count":1,"path":"tests/integration/run_node_tests.py"},{"count":1,"path":"tests/integration/test_cli_world.py"},{"count":1,"path":"tests/integration/test_readmes.py"},{"count":1,"path":"tests/integration/verify_site.py"},{"count":1,"path":"tests/test_media.py"},{"count":1,"path":"web/check_page.py"},{"count":1,"path":"web/gallery.json"},{"count":1,"path":"web/site.css"},{"count":1,"path":"web/stage.py"}],"contributors":[{"commits":20,"name":"Sangram More"}],"deleted":[]},"regions":[{"name":".","paths":["CHANGELOG.md","CONTRIBUTING.md","LICENSE","README.ja.md","README.ko.md","README.md","README.zh-CN.md","README.zh-TW.md","SCHEMA.md","THIRD_PARTY_NOTICES.md"]},{"name":".github","paths":[".github/workflows/ci.yml",".github/workflows/pages.yml"]},{"name":"examples","paths":["examples/regenerate.py","examples/sources.json"]},{"name":"media","paths":["media/generate_banner.py"]},{"name":"skills","paths":["skills/repoquest/SKILL.md","skills/repoquest/assets/runtime/engine.css","skills/repoquest/assets/runtime/engine.js","skills/repoquest/assets/template.html","skills/repoquest/references/art-direction.md","skills/repoquest/references/export.md","skills/repoquest/references/lore-guide.md","skills/repoquest/references/world-mapping.md","skills/repoquest/scripts/build.py","skills/repoquest/scripts/export_media.py","skills/repoquest/scripts/install_skills.py","skills/repoquest/scripts/qt_capture.py","skills/repoquest/scripts/scan.py"]},{"name":"tests","paths":["tests/integration/__init__.py","tests/integration/check_installed.py","tests/integration/chromium_probe.py","tests/integration/run_node_tests.py","tests/integration/test_cli_world.py","tests/integration/test_readmes.py","tests/integration/verify_site.py","tests/test_build.py","tests/test_install.py","tests/test_media.py","tests/test_runtime.mjs","tests/test_scan.py"]},{"name":"web","paths":["web/app.mjs","web/check_page.py","web/gallery.json","web/github.mjs","web/github.test.mjs","web/index.html","web/scan.mjs","web/scanner.test.mjs","web/site.css","web/stage.py"]}],"repo":{"commit":"2c1c7b864ea2e7f0d095f203c1fbe53e0c06e37f","name":"RepoQuest","scanned_files":50,"total_files":50,"truncated":false},"schema_version":1,"warnings":["History names and commit subjects use best-effort redaction. Review before sharing or use --no-history."]}}</script>
+<script type="application/json" id="repoquest-data">{"lore":{"npc":{},"quests":[]},"theme":"overworld","world":{"cycles":[],"files":[{"bytes":1218,"imported_by":[],"imports":[],"language":"YAML","lines":40,"path":".github/workflows/ci.yml","symbols":[],"todos":0},{"bytes":1719,"imported_by":[],"imports":[],"language":"YAML","lines":56,"path":".github/workflows/pages.yml","symbols":[],"todos":0},{"bytes":570,"imported_by":[],"imports":[],"language":"Markdown","lines":8,"path":"CHANGELOG.md","symbols":[],"todos":0},{"bytes":2366,"imported_by":[],"imports":[],"language":"Markdown","lines":48,"path":"CONTRIBUTING.md","symbols":[],"todos":0},{"bytes":1069,"imported_by":[],"imports":[],"language":"Text","lines":21,"path":"LICENSE","symbols":[],"todos":0},{"bytes":14350,"imported_by":[],"imports":[],"language":"Markdown","lines":164,"path":"README.ja.md","symbols":[],"todos":0},{"bytes":13462,"imported_by":[],"imports":[],"language":"Markdown","lines":164,"path":"README.ko.md","symbols":[],"todos":0},{"bytes":11024,"imported_by":[],"imports":[],"language":"Markdown","lines":164,"path":"README.md","symbols":[],"todos":0},{"bytes":11134,"imported_by":[],"imports":[],"language":"Markdown","lines":164,"path":"README.zh-CN.md","symbols":[],"todos":0},{"bytes":11386,"imported_by":[],"imports":[],"language":"Markdown","lines":164,"path":"README.zh-TW.md","symbols":[],"todos":0},{"bytes":4143,"imported_by":[],"imports":[],"language":"Markdown","lines":28,"path":"SCHEMA.md","symbols":[],"todos":0},{"bytes":2959,"imported_by":[],"imports":[],"language":"Markdown","lines":40,"path":"THIRD_PARTY_NOTICES.md","symbols":[],"todos":0},{"bytes":6335,"imported_by":[],"imports":[],"language":"Python","lines":126,"path":"examples/regenerate.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"export_snapshot"},{"kind":"function","name":"main"}],"todos":0},{"bytes":1575,"imported_by":[],"imports":[],"language":"JSON","lines":65,"path":"examples/sources.json","symbols":[],"todos":0},{"bytes":1929,"imported_by":[],"imports":[],"language":"Markdown","lines":35,"path":"media/README.md","symbols":[],"todos":0},{"bytes":5544,"imported_by":[],"imports":[],"language":"Python","lines":109,"path":"media/capture_gallery.py","symbols":[{"kind":"function","name":"cut_gif"},{"kind":"function","name":"source_hash"},{"kind":"function","name":"capture"},{"kind":"function","name":"main"}],"todos":0},{"bytes":3945,"imported_by":[],"imports":[],"language":"Python","lines":70,"path":"media/generate_banner.py","symbols":[{"kind":"function","name":"rect"},{"kind":"function","name":"poly"},{"kind":"function","name":"tree"},{"kind":"function","name":"house"}],"todos":0},{"bytes":5330,"imported_by":[],"imports":[],"language":"Python","lines":100,"path":"media/update_star_history.py","symbols":[{"kind":"function","name":"timestamp"},{"kind":"function","name":"label"},{"kind":"function","name":"render"},{"kind":"function","name":"main"}],"todos":0},{"bytes":2441,"imported_by":[],"imports":[],"language":"Markdown","lines":19,"path":"skills/repoquest/SKILL.md","symbols":[],"todos":0},{"bytes":8662,"imported_by":[],"imports":[],"language":"CSS","lines":65,"path":"skills/repoquest/assets/runtime/engine.css","symbols":[],"todos":0},{"bytes":78850,"imported_by":[],"imports":[],"language":"JavaScript","lines":954,"path":"skills/repoquest/assets/runtime/engine.js","symbols":[{"kind":"function","name":"replace"},{"kind":"function","name":"pal"},{"kind":"function","name":"el"},{"kind":"function","name":"btn"},{"kind":"function","name":"rect"},{"kind":"function","name":"sprite"},{"kind":"function","name":"costume"},{"kind":"function","name":"person"},{"kind":"function","name":"structure"},{"kind":"function","name":"smoke"},{"kind":"function","name":"crenel"},{"kind":"function","name":"roof"},{"kind":"function","name":"windowPane"},{"kind":"function","name":"lantern"},{"kind":"function","name":"building"},{"kind":"function","name":"makeAtlas"},{"kind":"function","name":"shoreline"},{"kind":"function","name":"plate"},{"kind":"function","name":"landAt"},{"kind":"function","name":"path"},{"kind":"function","name":"hinterland"},{"kind":"function","name":"terrain"},{"kind":"function","name":"tree"},{"kind":"function","name":"vista"},{"kind":"function","name":"critter"},{"kind":"function","name":"bird"},{"kind":"function","name":"ambient"},{"kind":"function","name":"bridge"},{"kind":"function","name":"chest"},{"kind":"function","name":"portal"},{"kind":"function","name":"relic"},{"kind":"function","name":"creature"}],"todos":0},{"bytes":1572,"imported_by":[],"imports":[],"language":"HTML","lines":33,"path":"skills/repoquest/assets/template.html","symbols":[],"todos":0},{"bytes":583,"imported_by":[],"imports":[],"language":"Markdown","lines":5,"path":"skills/repoquest/references/art-direction.md","symbols":[],"todos":0},{"bytes":1560,"imported_by":[],"imports":[],"language":"Markdown","lines":14,"path":"skills/repoquest/references/export.md","symbols":[],"todos":0},{"bytes":898,"imported_by":[],"imports":[],"language":"Markdown","lines":18,"path":"skills/repoquest/references/lore-guide.md","symbols":[],"todos":0},{"bytes":888,"imported_by":[],"imports":[],"language":"Markdown","lines":7,"path":"skills/repoquest/references/world-mapping.md","symbols":[],"todos":0},{"bytes":12700,"imported_by":[],"imports":[],"language":"Python","lines":276,"path":"skills/repoquest/scripts/build.py","symbols":[{"kind":"function","name":"read_json"},{"kind":"function","name":"relative_path"},{"kind":"function","name":"fields"},{"kind":"function","name":"validate_world"},{"kind":"function","name":"check_edges"},{"kind":"function","name":"lore_options"},{"kind":"function","name":"bounded"},{"kind":"function","name":"validate_lore"},{"kind":"function","name":"script_json"},{"kind":"function","name":"render"},{"kind":"function","name":"save_html"},{"kind":"function","name":"same_existing"},{"kind":"function","name":"main"}],"todos":0},{"bytes":14818,"imported_by":[],"imports":[],"language":"Python","lines":298,"path":"skills/repoquest/scripts/export_media.py","symbols":[{"kind":"function","name":"number"},{"kind":"function","name":"check"},{"kind":"function","name":"options"},{"kind":"function","name":"png_data"},{"kind":"function","name":"executable"},{"kind":"function","name":"render_frames"},{"kind":"function","name":"capture_qt"},{"kind":"function","name":"capture"},{"kind":"function","name":"route"},{"kind":"function","name":"encode"},{"kind":"function","name":"run"},{"kind":"function","name":"main"}],"todos":0},{"bytes":3565,"imported_by":[],"imports":[],"language":"Python","lines":95,"path":"skills/repoquest/scripts/install_skills.py","symbols":[{"kind":"function","name":"check_chain"},{"kind":"function","name":"install"},{"kind":"function","name":"main"}],"todos":0},{"bytes":4484,"imported_by":[],"imports":[],"language":"Python","lines":98,"path":"skills/repoquest/scripts/qt_capture.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"receive"},{"kind":"function","name":"evaluate"},{"kind":"function","name":"reader"}],"todos":0},{"bytes":32605,"imported_by":[],"imports":[],"language":"Python","lines":630,"path":"skills/repoquest/scripts/scan.py","symbols":[{"kind":"function","name":"lang_for"},{"kind":"function","name":"_repoquest_layout"},{"kind":"function","name":"_generated_output"},{"kind":"function","name":"lex"},{"kind":"function","name":"symbols"},{"kind":"function","name":"join"},{"kind":"function","name":"dependency_graph"},{"kind":"function","name":"choose"},{"kind":"function","name":"py"},{"kind":"function","name":"code_matches"},{"kind":"function","name":"components"},{"kind":"function","name":"safe_name"},{"kind":"function","name":"_assemble"},{"kind":"function","name":"scan_files"},{"kind":"function","name":"_entries"},{"kind":"function","name":"directory"},{"kind":"function","name":"entry"},{"kind":"function","name":"error"},{"kind":"function","name":"_read_bounded"},{"kind":"function","name":"_git"},{"kind":"function","name":"read"},{"kind":"function","name":"_history_field"},{"kind":"function","name":"git_history"},{"kind":"function","name":"_checkout_context"},{"kind":"function","name":"scan_repo"},{"kind":"function","name":"_check_output"},{"kind":"function","name":"save_world"},{"kind":"function","name":"same"},{"kind":"function","name":"main"}],"todos":0},{"bytes":0,"imported_by":[],"imports":[],"language":"Python","lines":0,"path":"tests/integration/__init__.py","symbols":[],"todos":0},{"bytes":4821,"imported_by":[],"imports":[],"language":"Python","lines":112,"path":"tests/integration/check_installed.py","symbols":[{"kind":"function","name":"run"},{"kind":"function","name":"play"},{"kind":"function","name":"no_network"},{"kind":"function","name":"main"}],"todos":0},{"bytes":7083,"imported_by":[],"imports":[],"language":"Python","lines":138,"path":"tests/integration/chromium_probe.py","symbols":[{"kind":"class","name":"Receipt"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"handle_data"},{"kind":"function","name":"main"}],"todos":0},{"bytes":887,"imported_by":[],"imports":[],"language":"Python","lines":27,"path":"tests/integration/run_node_tests.py","symbols":[{"kind":"function","name":"test_files"}],"todos":0},{"bytes":3689,"imported_by":[],"imports":[],"language":"Python","lines":90,"path":"tests/integration/test_cli_world.py","symbols":[{"kind":"class","name":"WorldHTML"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_data"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"world"},{"kind":"class","name":"StandaloneCLI"},{"kind":"function","name":"test_real_cli_builds_deterministic_self_contained_world"}],"todos":0},{"bytes":7294,"imported_by":[],"imports":[],"language":"Python","lines":148,"path":"tests/integration/test_readmes.py","symbols":[{"kind":"class","name":"Anchors"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"class","name":"Readmes"},{"kind":"function","name":"test_readme_cli_entry_point"},{"kind":"function","name":"test_legend_and_hero_use_real_linked_assets"},{"kind":"function","name":"test_gallery_rows_match_staged_worlds"},{"kind":"function","name":"test_star_history_is_exact_observed_data"},{"kind":"function","name":"test_examples_and_links_in_all_languages"}],"todos":0},{"bytes":4498,"imported_by":[],"imports":[],"language":"Python","lines":89,"path":"tests/integration/test_stage.py","symbols":[{"kind":"class","name":"StageTests"},{"kind":"function","name":"test_version_includes_nested_modules_and_export_template"},{"kind":"function","name":"rebuild"},{"kind":"function","name":"test_featured_scan_is_the_pinned_shelf_world"},{"kind":"function","name":"test_empty_gallery_keeps_the_builder_available"},{"kind":"function","name":"test_featured_validation_rejects_mismatched_pin"}],"todos":0},{"bytes":3981,"imported_by":[],"imports":[],"language":"Python","lines":80,"path":"tests/integration/verify_site.py","symbols":[{"kind":"function","name":"check_assets"},{"kind":"function","name":"check"}],"todos":0},{"bytes":7420,"imported_by":[],"imports":[],"language":"Python","lines":168,"path":"tests/test_build.py","symbols":[{"kind":"function","name":"fixture"},{"kind":"function","name":"row"},{"kind":"class","name":"Document"},{"kind":"function","name":"__init__"},{"kind":"function","name":"handle_starttag"},{"kind":"function","name":"handle_endtag"},{"kind":"function","name":"handle_data"},{"kind":"class","name":"BuildTests"},{"kind":"function","name":"test_facts_roundtrip_with_markup_and_unicode"},{"kind":"function","name":"test_latest_commit_subject_roundtrips_escaped_and_bounded"},{"kind":"function","name":"test_build_wont_embed_unknown_paths"},{"kind":"function","name":"test_resolved_field_notes"},{"kind":"function","name":"test_does_not_replace_unrelated_html"},{"kind":"function","name":"test_generated_outputs_never_replace_changed_pages"},{"kind":"function","name":"test_simultaneous_creator_keeps_their_file"},{"kind":"function","name":"concurrent_writer"},{"kind":"function","name":"test_real_cli_build_and_repeat"}],"todos":0},{"bytes":4289,"imported_by":[],"imports":[],"language":"Python","lines":90,"path":"tests/test_install.py","symbols":[{"kind":"class","name":"InstallTests"},{"kind":"function","name":"test_dry_run_no_changes_and_project_targets"},{"kind":"function","name":"test_only_writes_into_new_skill_and_leaves_edits_alone"},{"kind":"function","name":"test_file_parent_rejected_even_in_preview"},{"kind":"function","name":"test_rejects_redirected_skill_location"},{"kind":"function","name":"test_installed_scripts_run_without_the_checkout"},{"kind":"function","name":"test_marketplace_points_to_the_skill"}],"todos":0},{"bytes":8193,"imported_by":[],"imports":[],"language":"Python","lines":159,"path":"tests/test_media.py","symbols":[{"kind":"class","name":"MediaTests"},{"kind":"function","name":"setUp"},{"kind":"function","name":"test_encoders_selected_and_bounds_checked"},{"kind":"function","name":"test_reject_unrelated_paths_and_invalid_combinations"},{"kind":"function","name":"test_existing_output_refused_without_launching_browser"},{"kind":"function","name":"test_racing_output_is_never_overwritten"},{"kind":"function","name":"finish"},{"kind":"function","name":"test_symlink_destination_leaves_target_intact"},{"kind":"function","name":"test_capture_failure_cleans_stage"},{"kind":"function","name":"test_cli_reports_absent_browser"},{"kind":"function","name":"test_no_non_png_frame"},{"kind":"function","name":"test_gallery_checks_embedded_pin_and_nonempty_world"},{"kind":"function","name":"write"},{"kind":"function","name":"test_actual_world_to_card_and_animation"}],"todos":0},{"bytes":21206,"imported_by":[],"imports":[],"language":"JavaScript","lines":317,"path":"tests/test_runtime.mjs","symbols":[{"kind":"function","name":"rig"},{"kind":"class","name":"Bus"},{"kind":"class","name":"CanvasRecorder"},{"kind":"class","name":"E"},{"kind":"function","name":"scope"},{"kind":"function","name":"visual"},{"kind":"function","name":"has"}],"todos":0},{"bytes":23183,"imported_by":[],"imports":[],"language":"Python","lines":404,"path":"tests/test_scan.py","symbols":[{"kind":"function","name":"mapped"},{"kind":"function","name":"indexed"},{"kind":"class","name":"Languages"},{"kind":"function","name":"test_python_packages_symbols_and_cycles"},{"kind":"function","name":"test_src_layout_python"},{"kind":"function","name":"test_javascript_typescript_extensions_index_and_quoted_examples"},{"kind":"function","name":"test_go_modules_and_package_edges"},{"kind":"function","name":"test_rust_mod_crate_and_nested_super"},{"kind":"function","name":"test_java_csharp_and_php_namespaces"},{"kind":"function","name":"test_c_cpp_and_ruby"},{"kind":"function","name":"test_comment_markers_not_strings_or_larger_words"},{"kind":"function","name":"test_file_counts_bom_empty_and_order"},{"kind":"function","name":"test_secrets_caches_ignored_and_binary_rejected"},{"kind":"function","name":"test_generated_repoquest_outputs_are_excluded_before_budget_and_reads"},{"kind":"function","name":"test_caps_on_physical_bytes_and_skips_oversize"},{"kind":"function","name":"test_all_read_attempts_consume_byte_budget"},{"kind":"function","name":"test_dense_dependency_links_bounded_and_explained"},{"kind":"function","name":"test_dense_long_unicode_paths_fit_offline_builder"},{"kind":"function","name":"test_large_cycle_uses_iterative_traversal"},{"kind":"class","name":"LocalScanner"},{"kind":"function","name":"test_cli_inplace_output_and_extra_exclusions"},{"kind":"function","name":"test_direct_scan_cli_will_not_overwrite_existing_or_redirected_output"},{"kind":"function","name":"test_symlinks_skipped"},{"kind":"function","name":"test_history_actual_repository_and_privacy"},{"kind":"function","name":"git"},{"kind":"function","name":"test_latest_recorded_subjects_are_scoped_and_redacted"},{"kind":"function","name":"test_generated_gallery_deletions_do_not_become_graves"},{"kind":"function","name":"test_git_ignore_and_untracked_local_source"},{"kind":"function","name":"test_subfolder_scan_honors_parent_gitignore"},{"kind":"function","name":"test_linked_worktree_and_nested_git_metadata_fail_closed"},{"kind":"function","name":"test_git_symlink_fails_closed"},{"kind":"function","name":"test_metadata_redacts_addresses_and_tokenlike_subjects"}],"todos":0},{"bytes":6053,"imported_by":[],"imports":["web/export.mjs","web/github.mjs","web/preview.mjs","web/scan.mjs"],"language":"JavaScript","lines":98,"path":"web/app.mjs","symbols":[{"kind":"function","name":"mount"},{"kind":"function","name":"showSession"},{"kind":"function","name":"feature"},{"kind":"function","name":"replace"},{"kind":"function","name":"closeWorld"},{"kind":"function","name":"el"},{"kind":"function","name":"gallery"}],"todos":0},{"bytes":10189,"imported_by":[],"imports":[],"language":"Python","lines":173,"path":"web/check_page.py","symbols":[{"kind":"function","name":"verify"},{"kind":"function","name":"blob_id"},{"kind":"function","name":"route"},{"kind":"function","name":"no_overflow"}],"todos":0},{"bytes":927,"imported_by":["web/app.mjs","web/export.test.mjs"],"imports":[],"language":"JavaScript","lines":14,"path":"web/export.mjs","symbols":[{"kind":"function","name":"standalone"}],"todos":0},{"bytes":1254,"imported_by":[],"imports":["web/export.mjs","web/scan.mjs"],"language":"JavaScript","lines":19,"path":"web/export.test.mjs","symbols":[],"todos":0},{"bytes":10551,"imported_by":["web/app.mjs","web/github.test.mjs"],"imports":[],"language":"JavaScript","lines":152,"path":"web/github.mjs","symbols":[{"kind":"function","name":"coverageNote"},{"kind":"function","name":"parseRepo"},{"kind":"function","name":"quotaMessage"},{"kind":"function","name":"readBounded"},{"kind":"function","name":"clearWorldCache"},{"kind":"function","name":"scanGitHub"},{"kind":"function","name":"request"}],"todos":0},{"bytes":15569,"imported_by":[],"imports":["web/github.mjs","web/scan.mjs"],"language":"JavaScript","lines":202,"path":"web/github.test.mjs","symbols":[{"kind":"function","name":"network"}],"todos":0},{"bytes":4812,"imported_by":[],"imports":[],"language":"HTML","lines":45,"path":"web/index.html","symbols":[],"todos":0},{"bytes":2034,"imported_by":["web/app.mjs","web/preview.test.mjs"],"imports":[],"language":"JavaScript","lines":37,"path":"web/preview.mjs","symbols":[{"kind":"function","name":"previewLoop"},{"kind":"function","name":"draw"},{"kind":"function","name":"visible"},{"kind":"function","name":"cancel"},{"kind":"function","name":"frame"},{"kind":"function","name":"sync"},{"kind":"function","name":"toggle"},{"kind":"function","name":"preference"}],"todos":0},{"bytes":2594,"imported_by":[],"imports":["web/preview.mjs"],"language":"JavaScript","lines":31,"path":"web/preview.test.mjs","symbols":[{"kind":"function","name":"setup"}],"todos":0},{"bytes":17054,"imported_by":["web/app.mjs","web/export.test.mjs","web/github.test.mjs","web/scanner.test.mjs"],"imports":[],"language":"JavaScript","lines":236,"path":"web/scan.mjs","symbols":[{"kind":"function","name":"compare"},{"kind":"function","name":"eligible"},{"kind":"function","name":"repoquestLayout"},{"kind":"function","name":"generatedOutput"},{"kind":"function","name":"lex"},{"kind":"function","name":"count"},{"kind":"function","name":"ascii"},{"kind":"function","name":"symbols"},{"kind":"function","name":"join"},{"kind":"function","name":"edges"},{"kind":"function","name":"codeMatches"},{"kind":"function","name":"cycles"},{"kind":"function","name":"readText"},{"kind":"function","name":"scan"}],"todos":0},{"bytes":6539,"imported_by":[],"imports":["web/scan.mjs"],"language":"JavaScript","lines":85,"path":"web/scanner.test.mjs","symbols":[{"kind":"function","name":"pythonWorld"}],"todos":0},{"bytes":7822,"imported_by":[],"imports":[],"language":"CSS","lines":28,"path":"web/site.css","symbols":[],"todos":0},{"bytes":6395,"imported_by":[],"imports":[],"language":"Python","lines":132,"path":"web/stage.py","symbols":[{"kind":"function","name":"versioned_assets"},{"kind":"function","name":"featured_world"},{"kind":"function","name":"stage"}],"todos":0}],"history":{"changed":[{"count":7,"path":"skills/repoquest/assets/runtime/engine.js"},{"count":7,"path":"tests/test_runtime.mjs"},{"count":6,"path":"web/github.mjs"},{"count":6,"path":"web/github.test.mjs"},{"count":5,"path":"web/app.mjs"},{"count":5,"path":"web/index.html"},{"count":4,"path":"README.ja.md"},{"count":4,"path":"README.ko.md"},{"count":4,"path":"README.md"},{"count":4,"path":"README.zh-CN.md"},{"count":4,"path":"README.zh-TW.md"},{"count":4,"path":"SCHEMA.md"},{"count":4,"path":"skills/repoquest/scripts/scan.py"},{"count":4,"path":"tests/integration/test_readmes.py"},{"count":4,"path":"tests/test_scan.py"},{"count":4,"path":"web/check_page.py"},{"count":4,"path":"web/stage.py"},{"count":3,"path":".github/workflows/ci.yml"},{"count":3,"path":"CHANGELOG.md"},{"count":3,"path":"examples/regenerate.py"},{"count":3,"path":"skills/repoquest/SKILL.md"},{"count":3,"path":"skills/repoquest/assets/runtime/engine.css"},{"count":3,"path":"skills/repoquest/scripts/build.py"},{"count":3,"path":"skills/repoquest/scripts/install_skills.py"},{"count":3,"path":"tests/integration/verify_site.py"},{"count":3,"path":"tests/test_build.py"},{"count":3,"path":"tests/test_install.py"},{"count":3,"path":"web/scan.mjs"},{"count":3,"path":"web/scanner.test.mjs"},{"count":3,"path":"web/site.css"},{"count":2,"path":".github/workflows/pages.yml"},{"count":2,"path":"CONTRIBUTING.md"},{"count":2,"path":"THIRD_PARTY_NOTICES.md"},{"count":2,"path":"examples/sources.json"},{"count":2,"path":"media/README.md"},{"count":2,"path":"skills/repoquest/references/export.md"},{"count":2,"path":"skills/repoquest/scripts/qt_capture.py"},{"count":2,"path":"tests/integration/chromium_probe.py"},{"count":2,"path":"tests/integration/test_stage.py"},{"count":2,"path":"tests/test_media.py"},{"count":1,"path":"LICENSE"},{"count":1,"path":"media/capture_gallery.py"},{"count":1,"path":"media/generate_banner.py"},{"count":1,"path":"media/update_star_history.py"},{"count":1,"path":"skills/repoquest/assets/template.html"},{"count":1,"path":"skills/repoquest/references/art-direction.md"},{"count":1,"path":"skills/repoquest/references/lore-guide.md"},{"count":1,"path":"skills/repoquest/references/world-mapping.md"},{"count":1,"path":"skills/repoquest/scripts/export_media.py"},{"count":1,"path":"tests/integration/__init__.py"}],"contributors":[{"commits":40,"name":"Sangram More"}],"deleted":[],"last_changed":[{"path":".github/workflows/ci.yml","subject":"Include a macOS test matrix job"},{"path":".github/workflows/pages.yml","subject":"Document real gallery previews and local install paths in five languages"},{"path":"CHANGELOG.md","subject":"Link the live gallery and prepare the 1.0.0 release notes"},{"path":"CONTRIBUTING.md","subject":"Document real gallery previews and local install paths in five languages"},{"path":"LICENSE","subject":"License RepoQuest under MIT"},{"path":"README.ja.md","subject":"Link the published tour and record the launch star baseline"},{"path":"README.ko.md","subject":"Link the published tour and record the launch star baseline"},{"path":"README.md","subject":"Link the published tour and record the launch star baseline"},{"path":"README.zh-CN.md","subject":"Link the published tour and record the launch star baseline"},{"path":"README.zh-TW.md","subject":"Link the published tour and record the launch star baseline"},{"path":"SCHEMA.md","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"THIRD_PARTY_NOTICES.md","subject":"Document real gallery previews and local install paths in five languages"},{"path":"examples/regenerate.py","subject":"Allow verified optional Qt capture for gallery cards"},{"path":"examples/sources.json","subject":"Pin the project itself as a playable gallery world"},{"path":"media/README.md","subject":"Pin recorded media to the exact gallery inputs"},{"path":"media/capture_gallery.py","subject":"Record real gallery worlds and landmark previews"},{"path":"media/generate_banner.py","subject":"Draw an original pixel-art repository banner"},{"path":"media/update_star_history.py","subject":"Link the published tour and record the launch star baseline"},{"path":"skills/repoquest/SKILL.md","subject":"Document real gallery previews and local install paths in five languages"},{"path":"skills/repoquest/assets/runtime/engine.css","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"skills/repoquest/assets/runtime/engine.js","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"skills/repoquest/assets/template.html","subject":"Build standalone worlds and install the local skill"},{"path":"skills/repoquest/references/art-direction.md","subject":"Build standalone worlds and install the local skill"},{"path":"skills/repoquest/references/export.md","subject":"Allow optional offline renderer from the CLI"},{"path":"skills/repoquest/references/lore-guide.md","subject":"Build standalone worlds and install the local skill"},{"path":"skills/repoquest/references/world-mapping.md","subject":"Build standalone worlds and install the local skill"},{"path":"skills/repoquest/scripts/build.py","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"skills/repoquest/scripts/export_media.py","subject":"Capture real world cards and flythrough media offline"},{"path":"skills/repoquest/scripts/install_skills.py","subject":"Install optional offline capture backend"},{"path":"skills/repoquest/scripts/qt_capture.py","subject":"Record real gallery worlds and landmark previews"},{"path":"skills/repoquest/scripts/scan.py","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"tests/integration/__init__.py","subject":"Document the game and gate the Pages launch with offline tests"},{"path":"tests/integration/check_installed.py","subject":"Document the game and gate the Pages launch with offline tests"},{"path":"tests/integration/chromium_probe.py","subject":"Give atlas guardians a playable, fact-based rune challenge"},{"path":"tests/integration/run_node_tests.py","subject":"Document the game and gate the Pages launch with offline tests"},{"path":"tests/integration/test_cli_world.py","subject":"Document the game and gate the Pages launch with offline tests"},{"path":"tests/integration/test_readmes.py","subject":"Link the published tour and record the launch star baseline"},{"path":"tests/integration/test_stage.py","subject":"Open the field atlas on a live, playable world"},{"path":"tests/integration/verify_site.py","subject":"Open the field atlas on a live, playable world"},{"path":"tests/test_build.py","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"tests/test_install.py","subject":"Keep minimum Python CI supported and compare canonical install paths"},{"path":"tests/test_media.py","subject":"Record real gallery worlds and landmark previews"},{"path":"tests/test_runtime.mjs","subject":"Let keepers tell the atlas facts and recorded history"},{"path":"tests/test_scan.py","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"web/app.mjs","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"web/check_page.py","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"web/export.mjs","subject":"Ship seven playable gallery worlds and export public scans offline"},{"path":"web/export.test.mjs","subject":"Ship seven playable gallery worlds and export public scans offline"},{"path":"web/github.mjs","subject":"Validate tree entries before filtering generated artifacts"},{"path":"web/github.test.mjs","subject":"Validate tree entries before filtering generated artifacts"},{"path":"web/index.html","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"web/preview.mjs","subject":"Open the field atlas on a live, playable world"},{"path":"web/preview.test.mjs","subject":"Open the field atlas on a live, playable world"},{"path":"web/scan.mjs","subject":"Keep generated gallery output outside bounded repository scans"},{"path":"web/scanner.test.mjs","subject":"Decode scanner parity fixture input independently of system locale"},{"path":"web/site.css","subject":"Open the field atlas on a live, playable world"},{"path":"web/stage.py","subject":"Open the field atlas on a live, playable world"}]},"regions":[{"name":".","paths":["CHANGELOG.md","CONTRIBUTING.md","LICENSE","README.ja.md","README.ko.md","README.md","README.zh-CN.md","README.zh-TW.md","SCHEMA.md","THIRD_PARTY_NOTICES.md"]},{"name":".github","paths":[".github/workflows/ci.yml",".github/workflows/pages.yml"]},{"name":"examples","paths":["examples/regenerate.py","examples/sources.json"]},{"name":"media","paths":["media/README.md","media/capture_gallery.py","media/generate_banner.py","media/update_star_history.py"]},{"name":"skills","paths":["skills/repoquest/SKILL.md","skills/repoquest/assets/runtime/engine.css","skills/repoquest/assets/runtime/engine.js","skills/repoquest/assets/template.html","skills/repoquest/references/art-direction.md","skills/repoquest/references/export.md","skills/repoquest/references/lore-guide.md","skills/repoquest/references/world-mapping.md","skills/repoquest/scripts/build.py","skills/repoquest/scripts/export_media.py","skills/repoquest/scripts/install_skills.py","skills/repoquest/scripts/qt_capture.py","skills/repoquest/scripts/scan.py"]},{"name":"tests","paths":["tests/integration/__init__.py","tests/integration/check_installed.py","tests/integration/chromium_probe.py","tests/integration/run_node_tests.py","tests/integration/test_cli_world.py","tests/integration/test_readmes.py","tests/integration/test_stage.py","tests/integration/verify_site.py","tests/test_build.py","tests/test_install.py","tests/test_media.py","tests/test_runtime.mjs","tests/test_scan.py"]},{"name":"web","paths":["web/app.mjs","web/check_page.py","web/export.mjs","web/export.test.mjs","web/github.mjs","web/github.test.mjs","web/index.html","web/preview.mjs","web/preview.test.mjs","web/scan.mjs","web/scanner.test.mjs","web/site.css","web/stage.py"]}],"repo":{"commit":"00fee68ce5de132e8b37eafafdc71a8b78f98b5b","name":"RepoQuest","scanned_files":57,"total_files":57,"truncated":false},"schema_version":1,"warnings":["History names and commit subjects use best-effort redaction. Review before sharing or use --no-history."]}}</script>
 <script>/* RepoQuest | an atlas you can walk. All scenery is drawn on a pixel grid. */
 (function () {
   'use strict';
@@ -108,105 +117,371 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
     '.itcccccssci.','itccccssssssi','...ccsssssi..','..itcccssssi.','itccccssssssi','..sssssssssi.','.....bbi.....','.....bbi.....'];
   const OAK=['....iiiii.....','..iittcccii...','.ittttcccsti..','ittttccctcccii','itcccttccccsci','icctccccccsssi','iccccccssscssi',
     '.iscsscccsssi.','..isssssissi..','....ibbbii....','.....ibbi.....','.....ibbi.....'];
-  const GOLEM=['...bb.....bb...','..bhhb...bhhb..','...bccbbbcbb...','..bcccchcccbb..','.bchhccccchccb.','.bcbbcccccbbcb.',
-    '.bcgybccbygbcb.','..bccbcccbccb..','..bbcccwcccbb..','.bccbbwwwbbccb.','bccchbbbbbchccb','bchccbcwcbcccbb','bbcccbwwwbccbbb','..bbbbbcbbbbb..','..bchbb.bbcbb..','.bcccbb.bbcccb.','bbbbbb...bbbbbb'];
   const HERO=['....iiii....','...irrrri...','..irrrarrri.','.irrrraarri.','....iffti...','...iffftti..','...iiifiii..','..irrrraai..','..irrrrccsi.',
     '..iskkccssi.','...ikgggki..','...ibiiibi..','...ib..ibi..','..ibb..ibbi.'];
-  function person(c,x,y,dir,step,npc=false){let s=HERO.slice();
+  // Keeper costumes are selected from independent parts of the path hash.
+  // Their designs are decoration, not claims about the file or its author.
+  const SKIN=[['#e1a773','#ffdaab'],['#b97b54','#e6b483'],['#925d45','#c18a64'],['#e3bba0','#ffebc9'],['#ac7959','#e0a976']];
+  const HAIR=['#45313b','#72503c','#ac7954','#d7b374','#657178','#a14c42'];
+  const CLOTHES=[['#744f81','#b68fb0','#533c67'],['#2f7470','#88c5ab','#275851'],['#a04c48','#f0a37c','#713c46'],
+    ['#3d658f','#93bdd4','#29496a'],['#96743b','#e5c57b','#695832'],['#526b43','#c0d38e','#3a5238'],
+    ['#82543a','#e3a46c','#543a37'],['#56617b','#98a9c2','#404960'],['#9c5b64','#e5a3b4','#713b50'],['#ae673d','#f1bb67','#82513b']];
+  const HEADS=[
+    ['....iiii....','...iuuuui...','..iuuuuuui..','..iuffffui..'], // cropped hair
+    ['....iiii....','...iuuuui...','..iuuuuuui..','.iuuffffuui.'], // long locks
+    ['....iiii....','..iuuuuuui..','.iuiuuuiuui.','.iuuffffuui.'], // curls
+    ['....iiii....','...irrrri...','..irraarri..','.iiiiiiaaii.'], // cap
+    ['...iiiiii...','..irrrrrri..','..irraaari..','iiiiiiiiiiii'], // sun hat
+    ['.....ii.....','....irri....','...irrrri...','..iriiirri..'], // pointed hood
+    ['...ii..ii...','..iuuiiuui..','..iuuuuuui..','..iuffffui..'], // tied hair
+    ['...iiiiii...','..irraaari..','..irrrrrri..','..iaaaaaai..']  // knit hat
+  ];
+  function costume(s){
+    const n=k=>noise(k,76,s);
+    return {skin:SKIN[n(1)%SKIN.length],hair:HAIR[n(2)%HAIR.length],cloth:CLOTHES[n(3)%CLOTHES.length],
+      head:n(4)%HEADS.length,trim:n(5)%3,prop:n(6)%6};
+  }
+  function person(c,x,y,dir,step,keeper=null){
+    let s=HERO.slice();
     if(dir==='up'){s[4]='....iuuui...';s[5]='...iuuuuui..';s[6]='...iuuuuui..';s[8]='..icccrrrci.';}
     if(dir==='left'||dir==='right'){s[4]='....iiffti..';s[5]='....iffffi..';s[8]='...irrrccsi.';}
     if(step){s[12]='..ibi...bi..';s[13]='..ib....ib..';}
-    const col={i:'#2f3440',r:npc?'#73819e':'#c75b42',a:npc?'#aac5c3':'#f9b66d',f:'#e1a773',t:'#ffd19a',c:npc?'#738fa2':'#59858b',s:'#385c6a',k:'#67554e',g:'#e2bd68',b:'#59473e',u:'#805738'};
+    let col={i:'#2f3440',r:'#c75b42',a:'#f9b66d',f:'#e1a773',t:'#ffd19a',c:'#59858b',s:'#385c6a',k:'#67554e',g:'#e2bd68',b:'#59473e',u:'#805738'};
+    if(keeper){
+      const {skin,hair,cloth,head,trim,prop}=keeper;
+      s.splice(0,4,...HEADS[head]);
+      s[4]='....iffti...';s[5]=head===1||head===2?'..iuffffui..':'...iffftti..';s[6]='...iiifiii..';
+      s[7]=trim===0?'..irrrraai..':trim===1?'..iaarrrai..':'..iarrrari..';
+      s[8]=trim===0?'..irrrrcci..':trim===1?'..isrrrsci..':'..iraaraci..';
+      s[9]=trim===2?'..irrraasi..':'..iscccrsi.';
+      s[10]='...ikgggki..';s[11]='...ibiiibi..';s[12]='...ib..ibi..';s[13]='..ibb..ibbi.';
+      col={...col,r:cloth[0],a:cloth[1],f:skin[0],t:skin[1],c:cloth[1],s:cloth[2],u:hair};
+      rect(c,x-7,y-1,15,3,'#535c4d');
+      sprite(c,s,x-8,y-22,1.5,col);
+      // One held prop; use compact silhouettes on the far side of the door.
+      if(prop===0){rect(c,x+5,y-12,7,6,'#503e36');rect(c,x+6,y-11,5,4,'#f5dfaa');rect(c,x+8,y-11,1,4,'#a57a53');} // book
+      if(prop===1){rect(c,x+6,y-16,2,17,'#654a38');rect(c,x+5,y-17,4,4,'#d6a964');} // walking staff
+      if(prop===2){rect(c,x+6,y-10,6,7,'#674e44');rect(c,x+7,y-8,4,4,'#ffe2a3');rect(c,x+8,y-11,2,2,'#794f3d');} // lantern
+      if(prop===3){rect(c,x-9,y-9,5,6,'#765141');rect(c,x-8,y-8,3,2,'#d39a62');} // satchel
+      if(prop===4){rect(c,x+6,y-13,1,10,'#3b6452');rect(c,x+5,y-13,5,3,'#9dc775');} // sprig
+      return;
+    }
     rect(c,x-6,y-1,13,3,'#535c4d');sprite(c,s,x-7,y-20-(step?1:0),1.5,col,dir==='left');
   }
-  function chooseRoof(f){const lang=String(f.language||'').toLowerCase();
-    if(/python|ruby|rust/.test(lang))return ['#8b4948','#bd6753','#e79a67'];
-    if(/javascript|typescript|css|html/.test(lang))return ['#376272','#54818a','#85aaa4'];
-    if(/go|java|c\+\+|c#|^c$|php/.test(lang))return ['#616484','#807d99','#a2a1b2'];
-    return ['#766547','#ac8e56','#d2b570'];
+
+  // A language sets the masonry/roof and roof silhouette; a file's name
+  // chooses an architectural role. The result is a pictorial legend only.
+  // Colors remain distinct in the Night palette instead of turning grey.
+  const LANGUAGE_STYLES={
+    Python:['#344b77','#567da6','#efc671','gable'], JavaScript:['#8a6337','#cda848','#ffe18a','shed'],
+    TypeScript:['#315d88','#4c99bf','#a5d9dd','stepped'], Go:['#27686f','#52a9a9','#b0d9c8','terrace'],
+    Rust:['#753f36','#b45d44','#efad76','saw'], Java:['#7d4242','#bf5d52','#eeb58d','cupola'],
+    Ruby:['#884052','#c86d82','#f3b5b4','hip'], PHP:['#59517f','#897fb4','#c1b6df','arched'],
+    C:['#455777','#819bb7','#bad4dd','flat'], 'C++':['#3d667c','#6a96b2','#d4dce1','cross'],
+    'C#':['#5a437a','#967eb0','#dbc6e2','spire'], Shell:['#4d6751','#7da17c','#c0d49b','shed'],
+    Kotlin:['#5c4388','#be75aa','#f3b37b','saw'], Swift:['#8c4934','#dc8050','#ffca8b','hip'],
+    Scala:['#8b3f46','#d66a64','#f8c5a8','stepped'], Dart:['#235b83','#4b9ca9','#9bdad3','cupola'],
+    Lua:['#35427f','#6b7daa','#e1d2ad','dome'], Elixir:['#674672','#9477a3','#cfb5e5','spire'],
+    Haskell:['#66507a','#a68ab3','#dec1d3','cross'], Julia:['#5c534a','#a77692','#c4d791','cupola'],
+    R:['#46667e','#80a1b8','#d3e4df','arched'], Zig:['#77552f','#bd984a','#f0ce74','saw'],
+    HTML:['#9d513e','#da875b','#ffc88e','gable'], CSS:['#3b6d83','#6b9db6','#b2d5d9','terrace'],
+    Vue:['#3c6b56','#79ac79','#c5d7a2','hip'], Svelte:['#aa5437','#de8856','#f4bc85','spire'],
+    Markdown:['#3e696b','#72978f','#e9d2a1','gable'], Text:['#70634a','#b3996c','#efdcac','hip'],
+    YAML:['#696d45','#a0a472','#e6d6a4','flat'], JSON:['#8a7250','#d0a75b','#f3d68f','shed'],
+    TOML:['#687a50','#89a369','#c5d19c','stepped'], XML:['#926140','#d19b74','#ebceaa','arched'],
+    SQL:['#4a6c73','#6e9fa9','#cadfca','cupola'], Config:['#77766c','#aaa18b','#dbcc9d','flat'],
+    Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
+    CMake:['#4b6b67','#a0836b','#d0c799','cross']
+  };
+  const UNKNOWN_STYLE=['#665345','#a68d72','#dfc58e','gable'];
+  function structure(f){
+    const p=f.path.toLowerCase(),name=leaf(p),stem=name.replace(/\.[^.]+$/,'');
+    if(/(?:^|\/)(?:deprecated|obsolete|legacy)(?:[\/_.-]|$)/.test(p))return 'ruin';
+    if(f.lines>=450)return 'castle';
+    if(/^(?:main|index|app|cli|__main__|entry|server)$/.test(stem))return 'tower';
+    if(/(?:^|[/_.-])(?:test|tests|spec|specs|__tests__|bench|benches|benchmark|benchmarks)(?:[\/_.-]|$)/.test(p)||/^test_/.test(name))return 'lab';
+    if(/^(?:Make|Docker|CMake|Config|JSON|YAML|TOML)$/.test(f.language)||/(?:^|[\/_.-])(?:config|configs|build|setup|ci|workflow|workflows)(?:[\/_.-]|$)|^(?:makefile|dockerfile|gemfile|rakefile)$/.test(p))return 'forge';
+    if(/^(?:Markdown|Text)$/.test(f.language)||/(?:^|\/)(?:docs?|documentation|guides?|manual)(?:\/|$)/.test(p))return 'library';
+    if(/(?:^|[\/_.-])(?:api|apis|endpoint|endpoints|routes?|router|routers|rest|handlers?)(?:[\/_.-]|$)/.test(p))return 'market';
+    return 'house';
   }
-  function roofKind(f){const l=(f.language||'').toLowerCase();
-    if(/markdown|text|toml|json|ya?ml|ini/.test(l))return 'archive';
-    if(/rust|go|c\+\+|^c$/.test(l))return 'tower';
-    if(/javascript|typescript|css|html/.test(l))return 'shrine';return 'lodge';}
+  const shade=(color,amount)=>{
+    const n=parseInt(color.slice(1),16),r=Math.round((n>>16)*amount),g=Math.round((n>>8&255)*amount),b=Math.round((n&255)*amount);
+    return '#'+(r<<16|g<<8|b).toString(16).padStart(6,'0');
+  };
+  function smoke(c,x,y,t,s,power=1){
+    for(let i=0;i<3;i++){const u=(t*.4+i/3+s%13/13)%1;
+      c.globalAlpha=(1-u)*.52;rect(c,x+Math.sin(u*5+s%7)*4,y-u*15,2+u*5,2+u*4,power>1?'#d8cdc0':'#f8eed4');}
+    c.globalAlpha=1;
+  }
+  function crenel(c,x,y,w,col,light){
+    rect(c,x,y+3,w,4,col);
+    for(let dx=0;dx<w-1;dx+=5){rect(c,x+dx,y,3,5,col);rect(c,x+dx,y,2,1,light);}
+  }
+  function roof(c,x,y,half,height,style,colors){
+    const [dark,mid,light]=colors;
+    for(let j=0;j<height;j++){
+      const h=height-1-j;
+      let span=half+3,off=0;
+      if(style==='gable'||style==='cross'||style==='spire')span=Math.max(2,half+3-Math.floor(h*(style==='spire'?1.34:1)));
+      if(style==='hip')span=Math.max(4,half+3-Math.floor(h*.64));
+      if(style==='stepped'||style==='terrace')span=half+3-Math.floor(h/3)*(style==='stepped'?3:2);
+      if(style==='cupola'||style==='dome'||style==='arched')span=Math.max(3,Math.round((half+3)*Math.sqrt(Math.max(.04,1-(h/height)**2))));
+      if(style==='shed'){span=half+3-Math.floor(h*.39);off=-Math.floor(h*.39);}
+      if(style==='saw'){span=half+3-Math.floor(h*.42);off=Math.floor(h*.36);}
+      rect(c,x+off-span,y-height+j,span*2+1,1,j===0?dark:j<3?light:j%4===0?dark:mid);
+      if(j>2&&j%4===2)for(let k=-span+3+(j%8?0:3);k<span;k+=7)rect(c,x+off+k,y-height+j,2,1,light);
+    }
+    rect(c,x-half-3,y-1,half*2+7,2,dark);rect(c,x-half-3,y-2,half*2+7,1,light);
+  }
+  function windowPane(c,x,y,w,h,pane,frame){
+    rect(c,x,y,w,h,frame);rect(c,x+1,y+1,w-2,h-2,pane);
+    rect(c,x+Math.floor(w/2),y+1,1,h-2,frame);if(h>5)rect(c,x+1,y+Math.floor(h/2),w-2,1,frame);
+  }
+  function lantern(c,x,y,t,warm){
+    rect(c,x-1,y-10,2,10,'#584f45');rect(c,x-3,y-11,6,2,'#665848');rect(c,x-3,y-15,6,5,'#634f42');
+    if(warm){c.globalAlpha=.15;rect(c,x-6,y-18,12,12,'#ffcc69');c.globalAlpha=.26;rect(c,x-4,y-16,8,8,'#ffcc69');c.globalAlpha=1;}
+    rect(c,x-2,y-14,4,3,warm?(Math.floor(t*5)%4===0?'#ffd89b':'#ffe8b3'):'#d8ac67');
+    rect(c,x-2,y-16,4,1,'#807055');
+  }
   function building(c,o,t,p,night){
-    const x=o.x,y=o.y,seed=o.s, f=o.f, half=o.half, height=o.wall;
-    let [dark,mid,light]=chooseRoof(f); if(night){dark='#3d485b';mid='#65637c';light='#8c8093';}
-    const top=y-height, roof=10+Math.floor(half/3);
-    rect(c,x-half-2,y+1,half*2+8,3,p.grassDark[o.r.bio]);rect(c,x-half,y-height,half*2,height,p.ink);
-    rect(c,x-half+2,top+1,half*2-4,height-2,night?'#aaa594':'#eacb91');rect(c,x+half-6,top,5,height-1,night?'#8e887f':'#c1a171');
-    for(let i=-half+3;i<half-1;i+=8){rect(c,x+i,top+2,2,height-3,'#846f55');}
-    rect(c,x-half+1,y-3,2*half-2,3,'#8c8269');rect(c,x-half+1,top+height/2,2*half-2,1,'#ac8e6c');
-    const chimney=x+half-8;rect(c,chimney,top-roof+1,5,8,p.ink);rect(c,chimney,top-roof+1,4,8,'#957669');rect(c,chimney-1,top-roof,7,2,'#6d5a55');
-    if(seed%4!==1){for(let i=0;i<3;i++){const u=(t*.48+i/3+seed%13/13)%1; c.globalAlpha=(1-u)*.57;rect(c,chimney+1+Math.sin(6*u)*3,top-roof-2-u*15,2+u*4,2+u*3,'#f6eaca');}c.globalAlpha=1;}
-    for(let j=0;j<roof;j++){const span=half+3-Math.floor((roof-1-j)*.55);rect(c,x-span,top-roof+j,2*span,1,j===0?p.ink:j<3?light:(j%4===0?dark:mid));
-      if(j%4===2)for(let k=-span+2+(j%8?1:4);k<span-1;k+=7)rect(c,x+k,top-roof+j,2,1,light);}
-    rect(c,x-half-3,top-1,2*half+6,3,dark);rect(c,x-half-3,top-1,2*half+6,1,p.ink);
-    const form=roofKind(f);
-    if(form==='tower'){const tx=x-half-1,ty=top-roof-6;
-      rect(c,tx,ty+5,10,roof+height+1,dark);rect(c,tx+1,ty+4,6,roof+height,night?'#8a9190':'#c9c1a0');
-      for(let k=0;k<3;k++)rect(c,tx+k*4,ty+1,3,5,dark);
-      rect(c,tx+3,ty+8,3,5,p.ink);rect(c,tx+4,ty+8,1,4,'#f2c883');
-      rect(c,x+1,top-roof-11,1,10,p.ink);rect(c,x+2,top-roof-10,7,4,'#bb685c');rect(c,x+2,top-roof-6,4,2,'#df8562');
-    } else if(form==='shrine'){const mx=x+2,my=top-roof-2;
-      for(let i=0;i<7;i++){const h=i<4?i+1:7-i;rect(c,mx-h,my-9+i,h*2+1,1,i<3?'#b4ddd0':'#71a5a5');}
-      rect(c,mx-3,my-2,7,3,dark);rect(c,x-half-5,top-4,5,2,light);rect(c,x+half,top-4,5,2,light);
-    }else if(form==='archive'){const dx=x+half-4,my=y-8;
-      rect(c,dx-3,my,7,8,dark);rect(c,dx-4,my-2,9,2,light);rect(c,dx-2,my+1,5,4,'#e8cc91');rect(c,dx-1,my+2,3,1,'#836a50');}
-    if(o.wall>17){rect(c,x-5,top-8,10,8,dark);for(let i=0;i<5;i++)rect(c,x-i,top-12+i,2*i+1,1,light);rect(c,x-2,top-6,4,4,night?'#ffd782':'#8fabb0');}
-    rect(c,x-3,y-9,7,9,p.ink);rect(c,x-2,y-8,5,8,'#855d48');rect(c,x+1,y-5,1,1,'#f6c575');rect(c,x-5,y,11,2,'#c7b795');
-    for(const dx of [-half+3,half-8]){rect(c,x+dx,y-11,5,5,p.ink);rect(c,x+dx+1,y-10,3,3,night?'#ffe29b':'#a7c6bf');rect(c,x+dx+2,y-10,1,3,'#9d825f');}
+    const {x,y,s:seed,half,wall:height}=o,top=y-height;
+    let [dark,mid,light,profile]=o.art;
+    if(night){dark=shade(dark,.71);mid=shade(mid,.76);light=shade(light,.83);}
+    const role=o.role,colors=[dark,mid,light],wall=night?'#a39b85':'#dfc69e',wallShadow=night?'#716e69':'#a78d6b',
+      edge=p.ink,pane=night?'#ffd58a':'#aac8bc';
+    rect(c,x-half-3,y+1,half*2+8,3,p.grassDark[o.r.bio]);
+    // Every visual facade preserves the original solid base and door footprint.
+    rect(c,x-half,top,half*2,height,edge);
+    rect(c,x-half+1,top+1,half*2-2,height-2,wall);
+    rect(c,x+half-4,top+1,3,height-2,wallShadow);
+    rect(c,x-half+1,y-3,half*2-2,2,wallShadow);
+    if(role==='castle'){
+      const tower=8,tx=x-half-2,ty=top-8;
+      rect(c,x-half,top-4,half*2,5,mid);crenel(c,x-half,top-8,half*2,dark,light);
+      for(const side of [tx,x+half-tower+2]){
+        rect(c,side,ty,tower,height+7,dark);rect(c,side+1,ty+4,tower-2,height+1,wallShadow);
+        crenel(c,side-1,ty-5,tower+2,dark,light);
+        windowPane(c,side+2,ty+7,4,8,pane,edge);
+      }
+      for(let j=top+4;j<y-3;j+=5)for(let i=x-half+10+(j%2)*5;i<x+half-9;i+=9)rect(c,i,j,6,1,wallShadow);
+      rect(c,x-4,top+2,8,10,mid);rect(c,x-3,top+3,6,5,light);rect(c,x,top+7,1,4,light);
+      rect(c,x-1,top-14,1,9,edge);rect(c,x,top-14,10,5,mid);rect(c,x,top-14,9,1,light);
+    }else if(role==='tower'){
+      const h=12+Math.floor(half/4),towerW=Math.max(7,half-5);
+      rect(c,x-towerW,top-8,towerW*2+1,10,dark);
+      rect(c,x-towerW+2,top-6,towerW*2-3,8,wall);rect(c,x-towerW+2,top-3,towerW*2-3,1,wallShadow);
+      roof(c,x,top-8,towerW,h,'spire',colors);
+      windowPane(c,x-3,top-5,6,8,pane,dark);
+      rect(c,x,top-8-h-5,1,7,edge);rect(c,x+1,top-8-h-5,9,4,light);rect(c,x+1,top-8-h-1,5,1,mid);
+    }else if(role==='library'){
+      roof(c,x,top,half,12,'gable',colors);
+      rect(c,x-half+1,top+1,half*2-2,2,light);
+      for(const dx of [-half+4,half-6]){rect(c,x+dx,top+3,3,height-5,wallShadow);rect(c,x+dx-1,top+2,5,2,light);}
+      for(const dx of [-half+8,half-12]){
+        rect(c,x+dx,top+5,6,7,edge);rect(c,x+dx+1,top+6,1,5,mid);rect(c,x+dx+3,top+6,1,5,'#ce9464');rect(c,x+dx+4,top+7,1,4,'#91aaa3');
+      }
+      rect(c,x-3,top-6,7,4,dark);rect(c,x-2,top-5,5,2,light);rect(c,x,top-5,1,2,mid);
+    }else if(role==='forge'){
+      roof(c,x,top,half,9,'shed',colors);
+      const cx=x+half-6;rect(c,cx,top-14,6,15,dark);rect(c,cx+1,top-13,4,14,wallShadow);rect(c,cx-1,top-14,8,2,light);
+      smoke(c,cx+2,top-15,t,seed,2);
+      rect(c,x-half+3,y-11,8,9,dark);rect(c,x-half+4,y-8,6,5,'#db814b');
+      rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
+      rect(c,x+half-9,top+4,5,6,edge);rect(c,x+half-10,top+5,7,2,light);rect(c,x+half-7,top+6,1,3,mid);
+    }else if(role==='lab'){
+      // A glass dome and copper ribs over a solid laboratory base.
+      for(let j=0;j<13;j++){const span=Math.round((half+2)*Math.sqrt(Math.max(.04,1-((12-j)/13)**2)));
+        rect(c,x-span,top-13+j,span*2+1,1,j<2?light:j%5===0?dark:j%2?mid:'#83a69e');
+        if(j>2){for(const k of [-Math.floor(span/2),0,Math.floor(span/2)])rect(c,x+k,top-13+j,1,1,light);}
+      }
+      rect(c,x-half-2,top-1,half*2+5,3,dark);
+      for(const dx of [-half+4,half-10]){
+        const wx=x+dx;windowPane(c,wx,top+4,6,7,pane,dark);rect(c,wx+2,top+7,2,2,'#ad72aa');
+      }
+      rect(c,x-1,top-11,3,3,'#f3de9b');
+    }else if(role==='market'){
+      roof(c,x,top,half,8,'hip',colors);
+      const stripe=seed%2?light:mid,other=seed%2?mid:light;
+      for(let dx=-half-2;dx<half+2;dx+=5){
+        const k=Math.min(5,half+2-dx);rect(c,x+dx,top+1,k,6,((dx+half+2)/5)%2?stripe:other);
+        rect(c,x+dx,top+6,k-1,2,dark);
+      }
+      for(const dx of [-half+3,half-9]){rect(c,x+dx,y-8,7,6,dark);rect(c,x+dx+1,y-7,5,4,'#d7a26c');rect(c,x+dx+2,y-8,2,2,'#ad5d53');}
+    }else if(role==='ruin'){
+      rect(c,x-half,top,half*2,height,'#687d76');rect(c,x-half+2,top+3,half*2-4,height-5,'#96a294');
+      for(let dx=-half;dx<half;dx+=6){const h=3+noise(dx,seed)%8;rect(c,x+dx,top-h,5,h+6,dark);rect(c,x+dx,top-h,4,1,light);}
+      for(let j=top+5;j<y-3;j+=5)for(let k=-half+1+(j%2)*4;k<half-3;k+=8)rect(c,x+k,j,5,1,'#647568');
+      for(let i=0;i<height-2;i+=3){const xx=x-half+3+Math.floor(Math.sin(i+seed)*3);rect(c,xx,top+i,4,2,i%2?p.leaf:p.tip);}
+      windowPane(c,x+half-8,top+5,5,7,'#526b65',dark);
+    }else{
+      // Most roofs keep their language's signature; neighboring houses vary
+      // the silhouette or trim rather than looking like identical copies.
+      const variation=noise(27,seed),shape=variation%4===0?'arched':variation%4===1?'cross':profile;
+      roof(c,x,top,half,10+Math.floor(half/5),shape,colors);
+      if(shape==='cross')roof(c,x,top-2,Math.max(4,Math.floor(half/2)),13,'gable',colors);
+      if(shape==='flat'||shape==='terrace'){
+        crenel(c,x-half-2,top-12,half*2+5,dark,light);
+        rect(c,x-7,top-13,15,4,mid);
+      }else if(shape==='cupola'||shape==='dome'){
+        rect(c,x,top-15,1,5,dark);rect(c,x-2,top-17,5,2,light);
+      }
+      for(let i=-half+4;i<half-1;i+=8)rect(c,x+i,top+2,1,height-4,wallShadow);
+      rect(c,x-half+1,top+1,half*2-2,2,mid);
+      // Facade trim is inside the same footprint and leaves the door clear.
+      if(variation%6===0){rect(c,x-half+2,top+4,half*2-5,2,dark);rect(c,x-3,top+3,7,4,mid);}
+      if(variation%6===1){for(const dx of [-half+3,half-6]){rect(c,x+dx,top+4,3,height-7,mid);rect(c,x+dx-1,top+4,5,1,light);}}
+      if(variation%6===2){rect(c,x+half-8,top+3,7,6,dark);rect(c,x+half-7,top+4,5,4,light);rect(c,x+half-5,top+5,1,2,mid);}
+      if(variation%6===3){rect(c,x-half+2,top+4,half*2-4,4,wallShadow);rect(c,x-half+3,top+5,half*2-6,1,light);}
+      if(variation%6===4){for(const dx of [-half+4,half-7]){rect(c,x+dx,y-4,5,3,'#85624c');rect(c,x+dx+1,y-6,3,3,p.leaf);rect(c,x+dx+2,y-7,1,2,light);}}
+      if(variation%6===5){rect(c,x-3,top+4,7,5,dark);rect(c,x-2,top+5,5,3,mid);rect(c,x,top+5,1,3,light);}
+      if(seed%3!==1){const cx=x+half-6;rect(c,cx,top-12,5,7,dark);rect(c,cx+1,top-12,3,5,wallShadow);rect(c,cx-1,top-13,7,2,light);smoke(c,cx+2,top-14,t,seed);}
+    }
+    // Common passable doorway and front windows retain consistent affordances.
+    rect(c,x-4,y-10,9,10,edge);rect(c,x-3,y-9,7,9,role==='ruin'?'#505951':'#805d4b');
+    rect(c,x+2,y-6,1,1,'#f7ca85');rect(c,x-5,y,11,2,'#baad8d');
+    if(role==='house'||role==='tower'||role==='ruin')
+      for(const dx of [-half+3,half-8])windowPane(c,x+dx,y-12,5,6,pane,dark);
   }
   function makeAtlas(w){
     const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
     for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
     const regions=[],lookup=new Map(),objects=[];
-    const keys=[...grouped.keys()].sort();const across=Math.max(1,Math.ceil(Math.sqrt(keys.length)));
-    const widths=[],heights=[];
+    const keys=[...grouped.keys()].sort(), gap=22, margin=14;
+    const isEntry=f=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(f.path);
+    const entryKey=keys.find(k=>grouped.get(k).some(isEntry))||keys[0],hist=w.history||{};
+    const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
+    const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
     for(const [i,k] of keys.entries()){
-      const g=grouped.get(k),cols=clamp(Math.ceil(Math.sqrt(g.length*1.4)),3,24),rows=Math.ceil(g.length/cols);
-      const r={id:i,key:k,files:g,cols,rows,c:i%across,d:Math.floor(i/across),w:cols*62+66,h:Math.max(152,rows*56+94),bio:(i+seed%6)%6,homes:[],deco:[]};
-      widths[r.c]=Math.max(widths[r.c]||0,r.w);heights[r.d]=Math.max(heights[r.d]||0,r.h);regions.push(r);}
-    const offsets=a=>a.map((_,i)=>32+a.slice(0,i).reduce((sum,n)=>sum+n+48,0));
-    const xs=offsets(widths),ys=offsets(heights), bridges=[];
-    for(const r of regions){r.x=xs[r.c];r.y=ys[r.d];r.gate=r.y+87;
-      for(const [i,f] of r.files.entries()){const s=hash(f.path), x=r.x+49+i%r.cols*62,y=r.y+Math.floor(i/r.cols)*56+70;
+      const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
+      const w=Math.max(146,cols*62+38),h=rows*56+80+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
+      regions.push({id:i,key:k,files:g,cols,rows,w,h,firstX:Math.floor((w-(cols-1)*62)/2),
+        bio:(i+seed%6)%6,homes:[],deco:[]});}
+    // Pack tall districts first. Each shelf has its own width and a single
+    // west spine: unlike a rectangular grid, a large district doesn't impose
+    // its dimensions on every district in the same column.
+    const limit=Math.max(146,...regions.map(r=>r.w),Math.ceil(Math.sqrt(regions.reduce((v,r)=>v+(r.w+gap)*(r.h+gap),0)*1.45)));
+    const shelves=[];
+    for(const r of regions.slice().sort((l,r)=>r.h-l.h||r.w-l.w||l.id-r.id)){
+      let row=shelves.find(q=>q.w+gap+r.w<=limit);
+      if(!row){row={w:0,h:r.h,regions:[]};shelves.push(row);}
+      r.c=row.regions.length;row.w+=(r.c?gap:0)+r.w;row.regions.push(r);
+    }
+    let bottom=margin,width=0;
+    const bridges=[];
+    for(const [i,row] of shelves.entries()){
+      let left=margin;
+      for(const r of row.regions){r.d=i;r.x=left;r.y=bottom;r.gate=r.y+87;
+        if(r.c)bridges.push({x:left-gap-8,y:r.gate-4,w:gap+16,h:11,horiz:true});
+        left+=r.w+gap;
+      }
+      if(i)bridges.push({x:margin+19,y:bottom-gap-8,w:12,h:gap+16,horiz:false});
+      width=Math.max(width,row.w);bottom+=row.h+gap;
+    }
+    for(const r of regions){
+      for(const [i,f] of r.files.entries()){const s=hash(f.path),x=r.x+r.firstX+i%r.cols*62,y=r.y+Math.floor(i/r.cols)*56+70;
         const o={x,y,r,f,s,half:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))/2),12,20),wall:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))),12,25)};if(lookup.has(f.path))continue;
+        o.role=structure(f);o.art=owns(LANGUAGE_STYLES,f.language)?LANGUAGE_STYLES[f.language]:UNKNOWN_STYLE;o.keeper=costume(s);
         lookup.set(f.path,o);r.homes.push(o);objects.push(o);}
-      if(r.c){const left=regions[r.id-1];bridges.push({x:left.x+left.w-8,y:r.gate-4,w:r.x-left.x-left.w+16,h:11,horiz:true});}
-      if(r.d){const up=regions[r.id-across];bridges.push({x:r.x+19,y:up.y+up.h-8,w:12,h:r.y-up.y-up.h+16,horiz:false});}
       for(let i=0;i<r.w*r.h/780;i++){let v=noise(i,r.id,seed),x=r.x+12+v%(r.w-24),y=r.y+14+noise(v,i)%(r.h-28);
         if((Math.abs(x-r.x-110)<18&&Math.abs(y-r.y-29)<18)||x<r.x+32||Math.abs((y-r.y+56-31)%56)<10||y>r.y+48&&y<r.y+56*r.rows+36)continue;
         r.deco.push({x,y,k:v%7,n:v});}
     }
     const ranked=(fn)=>objects.reduce((best,o)=>!best||fn(o)>fn(best)?o:best,null);
     const giant=ranked(o=>o.f.lines||0), hub=ranked(o=>list(o.f.imported_by).length);
+    // Keep secondary encounters rare: at most four castle-size modules in this
+    // atlas, plus the headline giant and (if distinct) the dependency hub.
+    const guardians=new Set(objects.filter(o=>o.f.lines>=450).sort((p,q)=>q.f.lines-p.f.lines||
+      (p.f.path<q.f.path?-1:p.f.path>q.f.path?1:0)).slice(0,4));
+    if(giant)guardians.add(giant);
+    if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
     const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
-    const start=objects.find(o=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(o.f.path))||objects[0];
+    const start=objects.find(o=>isEntry(o.f))||objects[0];
     const home=start?start.r:regions[0],history=w.history||{}, relics=[];
     const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
-    if(home){[...people.map(a=>({kind:'statue',a})),...dead.map(a=>({kind:'grave',a}))].forEach((v,i)=>{const x=home.x+42+(i%10)*18, y=home.y+home.h-16;
-      if(x<home.x+home.w-12)relics.push({...v,x,y,r:home});});}
-    return {seed,regions,objects,lookup,bridges,cycles,giant,hub,start,relics,
-      width:widths.reduce((a,b)=>a+b+48,48),height:heights.reduce((a,b)=>a+b+48,48)};
+    if(home){
+      // Ten real archive entries still fit even in a one-file village.
+      // Wrap the garden behind the last street rather than dropping records.
+      const slots=archiveSlots(home.w);
+      [...people.map(a=>({kind:'statue',a})),...dead.map(a=>({kind:'grave',a}))].forEach((v,i)=>
+        relics.push({...v,x:home.x+42+(i%slots)*18,y:home.y+home.h-16-Math.floor(i/slots)*26,r:home}));
+    }
+    return {seed,regions,objects,lookup,bridges,cycles,giant,hub,guardians,start,relics,
+      spine:margin+25,width:width+margin*2,height:Math.max(2*margin,bottom+margin-gap)};
   }
-  function shoreline(c,r,p){
+  function shoreline(c,r,p,cam){
     function plate(y,inset,col){const x=r.x+inset,w=r.w-2*inset,h=r.h-2*inset;const sy=r.y+y+inset;
       rect(c,x+10,sy,w-20,h,col);rect(c,x+5,sy+3,w-10,h-6,col);rect(c,x+2,sy+6,w-4,h-12,col);rect(c,x,sy+10,w,h-20,col);}
-    plate(3,-3,p.foam);plate(2,-1,p.cliff);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
+    plate(6,-3,p.shade);plate(4,-2,p.cliff);plate(1,-1,p.sand);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
+    const lo=r.x+8+Math.max(0,Math.floor((cam.x-r.x-20)/13))*13,hi=Math.min(r.x+r.w-10,cam.x+W+8);
+    for(let xx=lo;xx<hi;xx+=13){const n=noise(xx,r.id);
+      rect(c,xx,r.y+r.h+1,3+n%6,1,p.sand);if(n%3===0)rect(c,xx+3,r.y+r.h-2,2,4,p.cliff);}
   }
   function landAt(a,x,y){return a.regions.find(r=>x>=r.x+4&&x<r.x+r.w-4&&y>=r.y+5&&y<r.y+r.h-5);}
   const inBox=(b,x,y)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
   function path(c,x,y,w,h,p){rect(c,x,y,w,h,p.pathDark);rect(c,x+1,y,w-2,h-1,p.path);rect(c,x+2,y+1,w-4,1,p.pathLight);}
+  // Dense, non-walkable wilderness extends past the last district. Its
+  // features live on world coordinates (not the viewport), so they stay put
+  // while the camera moves. Work is bounded by the visible area, not repo size.
+  function hinterland(c,a,p,cam,t){
+    const x0=cam.x-28,y0=cam.y-26,x1=cam.x+W+28,y1=cam.y+H+26;
+    rect(c,cam.x,cam.y,W,H,p.shade);
+    const visible=a.regions.filter(r=>r.x<x1&&r.x+r.w>x0&&r.y<y1&&r.y+r.h>y0);
+    const covered=(x,y,w,h)=>visible.some(r=>x>=r.x+5&&y>=r.y+6&&x+w<=r.x+r.w-5&&y+h<=r.y+r.h-6);
+    // A winding, narrow creek. A sandy shelf on one bank and animated
+    // reflections on the other keep water recognisable at village scale.
+    const creek=(x)=>Math.round(82+Math.sin(x/96+(a.seed%83)) *24+Math.sin(x/36)*8);
+    const period=193;
+    for(let x=Math.floor(x0/8)*8;x<x1;x+=8){
+      const yy=creek(x);
+      for(let y=yy+Math.floor((y0-yy)/period)*period;y<y1;y+=period){
+        if(covered(x,y-4,9,24))continue;
+        const n=noise(x>>3,y,a.seed),w=11+n%3;
+        rect(c,x,y-3,8,w+8,p.cliff);rect(c,x,y-2,8,w+5,p.sand);
+        rect(c,x,y,8,w,p.sea);if(n%3!==1)rect(c,x+(Math.floor(t*2)+n)%4,y+2+n%5,3,1,p.wave);
+        if(n%5===1)rect(c,x+4,y-1,3,1,p.foam);
+      }
+    }
+    // Small groves overlap at irregular offsets; no impassable tree is
+    // drawn on a real street. Banks, clearings and outcrops break up the canopy.
+    for(let j=Math.floor(y0/19);j<=Math.floor(y1/19);j++)for(let i=Math.floor(x0/24);i<=Math.floor(x1/24);i++){
+      const n=noise(i,j,a.seed^1437),x=i*24+(n&15),y=j*19+((n>>>4)%10);
+      if(covered(x-14,y-21,29,25))continue;
+      const bank=((y-creek(x))%period+period)%period;
+      if(bank<18||bank>period-4){
+        if(n%3===0){rect(c,x,y-5,1,5,p.leaf);rect(c,x+2,y-7,1,7,p.crown);rect(c,x+1,y-8,3,2,p.sand);}
+        continue;
+      }
+      if(n%7===0){
+        const w=5+n%10;
+        rect(c,x-3,y-1,w+4,3,p.ink);rect(c,x-2,y-4,w,5,p.cliff);rect(c,x,y-6,w-3,5,p.grassDark[4]);
+        rect(c,x+1,y-6,w-4,1,p.grass[4]);rect(c,x+w-3,y-3,2,4,p.cliff);continue;
+      }
+      if(n%5===0||n%7===3){rect(c,x-2,y-1,5,2,p.leaf);rect(c,x-2,y-3,2,2,p.crown);rect(c,x+2,y-2,2,2,p.tip);if(n%3===1){rect(c,x-2,y-4,2,1,p.sand);rect(c,x+3,y-3,2,1,p.sand);}continue;}
+      const dx=n%4,sz=7+(n>>>7)%6;
+      rect(c,x-1,y-6,3,7,p.ink);rect(c,x,y-3,2,3,p.cliff);
+      if(n&1){ // pine: three staggered tiers
+        for(let v=0;v<3;v++){const half=3+v*2+(sz>>2),top=y-19+v*5;
+          rect(c,x-half+2,top+1,half*2-3,3,p.leaf);rect(c,x-half,top+3,half*2,3,p.leaf);
+          rect(c,x-half+2,top+1,half,2,p.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
+        rect(c,x-2,y-20,4,2,p.crown);
+      }else{ // broadleaf: a bright crown with two separated leaf clusters
+        rect(c,x-sz+2,y-17,sz*2-3,11,p.leaf);rect(c,x-sz,y-14,sz*2,6,p.leaf);
+        rect(c,x-sz+4,y-19,sz+2,8,p.crown);rect(c,x-sz+2,y-16,sz,4,p.crown);
+        rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,p.tip);
+      }
+    }
+  }
   function terrain(c,a,r,p,cam,t){
-    shoreline(c,r,p);
+    shoreline(c,r,p,cam);
     const gx=Math.max(r.x+8,cam.x-8),gy=Math.max(r.y+5,cam.y-8),ex=Math.min(r.x+r.w-8,cam.x+W+10),ey=Math.min(r.y+r.h-7,cam.y+H+10);
     for(let yy=Math.floor(gy/8)*8;yy<ey;yy+=8)for(let xx=Math.floor(gx/8)*8;xx<ex;xx+=8){
       const n=noise(xx>>3,yy>>3,a.seed);
       const x=xx+(n&3),y=yy+(n>>>3&3);if(x<r.x+8||y<r.y+5)continue;
-      const g=p.grassDark[r.bio];if(n%5===0){rect(c,x,y,2,1,g);rect(c,x+1,y-2,1,3,g);rect(c,x+3,y-1,1,2,g);}
+      const g=p.grassDark[r.bio],sway=Math.floor((Math.sin(t*2+n%17)+1)*.75);
+      if(n%5===0){rect(c,x,y,2,1,g);rect(c,x+1+sway,y-2,1,3,g);rect(c,x+3,y-1,1,2,g);}
       else if(n%7===2){rect(c,x,y,2,1,g);rect(c,x+2,y+1,2,1,g);}
-      else if(n%13===0){rect(c,x,y+1,1,3,g);rect(c,x-1,y,3,1,r.bio===3?'#edf0dc':(n%2?'#eed8a1':'#dba383'));}
+      else if(n%13===0){rect(c,x,y+1,1,3,g);rect(c,x-1+sway,y,3,1,r.bio===3?'#edf0dc':(n%2?'#eed8a1':'#dba383'));}
     }
     // The main street and perpendicular footpaths remain passable at every door.
     const vx=r.x+19;path(c,vx,r.y+10,12,r.h-19,p);
@@ -253,6 +528,45 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       rect(c,x-1,y-21,4,3,dark);
     }else{for(const d of [{x:x-10,y,n:8},{x:x+8,y:y-6,n:16},{x:x+3,y:y+3,n:20}])tree(c,d,r,p,t);}
   }
+  // Non-interactive wildlife uses absolute seeded loops, so playback can be
+  // sought in any order and the animals never become phantom collision objects.
+  function critter(c,x,y,t,seed){
+    const step=Math.floor(t*6+seed)%2,kind=seed%3;
+    rect(c,x-4,y,10,2,'#647257');
+    if(kind===0){ // hare
+      rect(c,x-3,y-5-step,7,5,'#9d795c');rect(c,x+1,y-7-step,4,4,'#c4a17b');
+      rect(c,x+1,y-10-step,1,4,'#a47d60');rect(c,x+3,y-11-step,1,5,'#cdb293');
+      rect(c,x-4,y-4-step,2,2,'#e8d7b0');rect(c,x+3,y-6-step,1,1,'#4e4742');
+      rect(c,x-1,y-step,2,1,'#8c6854');rect(c,x+3,y-1+step,2,1,'#8c6854');
+    }else if(kind===1){ // fox
+      rect(c,x-3,y-5,7,5,'#b97148');rect(c,x+2,y-7,4,4,'#ce905b');
+      rect(c,x+2,y-9,1,2,'#805c4c');rect(c,x+5,y-9,1,2,'#805c4c');
+      rect(c,x-6,y-5,4,3,'#d0a17b');rect(c,x-7,y-6,2,2,'#ebd2a1');
+      rect(c,x-1,y-1+step,1,2,'#745748');rect(c,x+3,y-step,1,2,'#745748');rect(c,x+4,y-6,1,1,'#4e4742');
+    }else{ // duck
+      rect(c,x-3,y-4,7,4,'#d9d2b0');rect(c,x+2,y-7,4,4,'#e9dfba');
+      rect(c,x+5,y-5,2,2,'#ba8151');rect(c,x+4,y-6,1,1,'#4e4742');rect(c,x-1,y+step,2,1,'#b38e62');
+    }
+  }
+  function bird(c,x,y,t,seed){
+    const up=Math.floor(t*5+seed)%3;
+    rect(c,x-1,y,4,1,'#f2e4c0');rect(c,x+2,y+1,2,1,'#b09d86');
+    for(const side of [-1,1]){rect(c,x+side*2,y+up-1,2,1,'#e7dabc');rect(c,x+side*4,y+up-2,2,1,'#aeb49e');}
+  }
+  function ambient(c,a,r,t,near,actors,night){
+    const seed=noise(r.id,52,a.seed);
+    // A small local patrol near the district vista, away from lodge doors.
+    const x=r.x+49+Math.sin(t*.8+seed%9)*15,y=r.y+30+Math.cos(t*.6+seed%7)*5;
+    if(near(x,y))actors.push({y,draw:()=>critter(c,x,y,t,seed)});
+    for(let i=0;i<2;i++){
+      const n=noise(i,r.id,a.seed),x=r.x+20+n%(r.w-40)+Math.sin(t*.42+n%11)*20,
+        y=r.y+16+(n>>>9)%Math.max(8,Math.floor(Math.min(34,r.h/5)))+Math.cos(t*.7+n%7)*6;
+      if(!near(x,y))continue;
+      if(night){actors.push({y,draw:()=>{const flicker=Math.floor(t*4+n)%5;
+        if(flicker<3){c.globalAlpha=.22;rect(c,x-2,y-2,5,5,'#f6d98b');c.globalAlpha=1;rect(c,x,y,1,1,'#fff1ad');}}});}
+      else actors.push({y:y+20,draw:()=>bird(c,x,y-14,t,n)});
+    }
+  }
   function bridge(c,b,p,cam){
     if(b.horiz){rect(c,b.x,b.y,b.w,b.h,'#6e5548');for(let x=Math.max(b.x,Math.floor((cam.x-b.x)/4)*4+b.x);x<Math.min(b.x+b.w,cam.x+W+2);x+=4){rect(c,x,b.y+2,3,b.h-3,'#cf9b69');if((x-b.x)%16===0)rect(c,x,b.y-3,3,6,'#7a5949');}rect(c,b.x,b.y,b.w,2,'#ac8258');}
     else{rect(c,b.x,b.y,b.w,b.h,'#775e4d');for(let y=Math.max(b.y,Math.floor((cam.y-b.y)/4)*4+b.y);y<Math.min(b.y+b.h,cam.y+H+2);y+=4){rect(c,b.x+2,y,b.w-4,3,'#cc9e6c');if((y-b.y)%16===0){rect(c,b.x-1,y,3,3,p.cliff);rect(c,b.x+b.w-2,y,3,3,p.cliff);}}}}
@@ -262,8 +576,98 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
   function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,'#79867a');rect(c,x-4,y-3,9,3,'#afaf98');
     if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
     else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
-  function boss(c,o,t,defeated){const x=o.x-o.half-9,y=o.y+4;rect(c,x-10,y-1,21,3,'#6e765e');
-    sprite(c,GOLEM,x-15,y-32-Math.floor(Math.sin(t*2)*.75),2,{b:'#484e53',c:defeated?'#758f85':'#818891',h:'#b7b5a4',g:'#ffbf6a',y:'#ffe9ab',w:defeated?'#69847b':'#c08473'});}
+  // A guardian's palette, shape and gait are seeded by its file path.
+  const GUARDIANS=[
+    {name:'Cinderwing',ink:'#3e263d',shadow:'#843956',body:'#df6857',light:'#ffc66f',spark:'#fff1b1',sky:'#412b43',rows:[
+      '...h.....h....','...hh...hh....','...bbi.ibbb...','..ibbbbbbbbi..','.ibhebbbhebi.','ibbbbbbbbbbi..','ibbbllbbbbbi..','..iillllbi....','...ibllllbi...','..ibbbllbbbi..','.ibbbbllbbbi..','.ibbbbiibbbi..','..ibbi..ibbi..','..hhi...ihhi..']},
+    {name:'Prism moth',ink:'#302948',shadow:'#675398',body:'#a57bd6',light:'#f5a9c8',spark:'#fff3a9',sky:'#332c52',rows:[
+      '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
+    {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
+      '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
+  ];
+  const guardian=o=>GUARDIANS[o.s%GUARDIANS.length];
+  function creature(c,o,x,y,k,t,cleared=false){
+    const g=guardian(o),kind=o.s%3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
+      lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
+    const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
+    rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
+    if(kind<2){
+      // A leathery stepped wing and a patterned fan have different silhouettes.
+      for(const sign of [-1,1]){
+        const bar=(dx,dy,w,h,color)=>block(sign<0?-dx-w:dx,dy,w,h,color);
+        if(!kind){
+          bar(4,-9,5,3,g.ink);bar(7,-12-lift,5,7,g.ink);bar(10,-15-lift,4,6,g.ink);bar(13,-16-lift,2,4,g.light);
+          bar(7,-10-lift,4,4,g.shadow);bar(10,-13-lift,3,3,g.body);bar(8,-9-lift,1,4,g.light);
+        }else{
+          bar(3,-13-lift,8,9,g.ink);bar(8,-15-lift,5,8,g.ink);bar(11,-13-lift,4,6,g.ink);
+          bar(4,-12-lift,8,6,g.body);bar(9,-13-lift,4,5,g.shadow);bar(8,-11-lift,3,3,g.light);
+          bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
+        }
+      }
+    }else{
+      const sway=Math.round(Math.sin(phase)*2);
+      block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
+      block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
+      for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
+    }
+    sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
+      {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
+  }
+  function boss(c,o,t,defeated){creature(c,o,o.x-o.half-9,o.y+4,1.35,t,defeated);}
+  function bossQuestion(a,o){
+    const order=(paths,salt)=>paths.slice().sort((p,q)=>noise(hash(p),salt,o.s)-noise(hash(q),salt,o.s)||(p<q?-1:p>q?1:0));
+    // Offer only one recorded edge in the specified direction. An unrecorded
+    // edge is not evidence of absence, so the prompt explicitly names the map.
+    for(const [field,prompt] of [['imports','Which file does this one import on the map?'],['imported_by','Which file imports this one on the map?']]){
+      const edges=new Set(list(o.f[field]).filter(p=>p!==o.f.path&&a.lookup.has(p)));
+      if(!edges.size)continue;
+      const other=a.objects.map(b=>b.f.path).filter(p=>p!==o.f.path&&!edges.has(p));
+      if(other.length<2)continue;
+      const correct=order([...edges],3)[0];
+      return {prompt,correct,options:order([correct,...order(other,5).slice(0,2)],9)};
+    }
+    const n=Number(o.f.lines)||0,labels=[n,n+3,n+11].map(v=>v+' lines');
+    return {prompt:'How many lines did the scan count?',correct:labels[0],options:order(labels,9)};
+  }
+  // This painted encounter belongs to the same state as the accessible
+  // controls. Captures see real answers and victories, never an invented win.
+  function battle(c,b,t,still){
+    const g=guardian(b.o),won=b.phase==='victory'||b.phase==='cleared',age=Math.max(0,t-b.effectAt);
+    const ink='#202838',gold='#edc578',paper='#fff0cc',muted='#c9c4b6';
+    rect(c,7,26,370,174,ink);rect(c,9,28,366,170,g.light);rect(c,11,30,362,166,g.sky);
+    rect(c,138,33,232,160,ink);
+    // A stepped halo and moving motes frame the creature like a bestiary plate.
+    for(let band=0;band<4;band++){const inset=band*5;rect(c,19+inset,125-inset,108-inset*2,3,g.shadow);}
+    for(let i=0;i<26;i++){const n=noise(i,37,b.o.s),x=18+n%111,y=46+noise(n,i)%76;
+      rect(c,x,y+(still?0:Math.round(Math.sin(t+i))),i%4===0?2:1,1,i%5===0?g.light:g.shadow);}
+    creature(c,b.o,75,119,3,still?0:t,won);
+    if(!still&&b.attempts&&age<.9){
+      for(let i=0;i<9;i++){const u=i*2.399,d=12+age*32;
+        rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,won?g.spark:g.light);}
+    }
+    c.textAlign='left';
+    const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;c.fillText(str,x,y,max);};
+    line('GUARDIAN / '+String(b.o.s%3+1).padStart(2,'0'),18,42,8,g.light,112,true);
+    line(g.name.toUpperCase(),18,148,10,paper,113,true);
+    line(won?'SEAL OPEN':'RUNE SHIELD',18,165,8,muted,110);
+    rect(c,18,171,107,5,g.shadow);if(!won)rect(c,19,172,105,3,g.light);
+    line(won?'VICTORY':b.phase==='wrong'?'SHIELD HELD':'RUNE CHALLENGE',148,50,13,won?g.spark:gold,214,true);
+    line(cut(b.o.f.path,42),148,65,8,paper,213);
+    if(won){
+      line(b.phase==='cleared'?'You opened this seal before.':'The guardian yields the seal.',148,88,9,paper,212);
+      line(b.xp?'Quest completed  +'+b.xp+' XP':'Seal recorded in this atlas.',148,108,9,g.light,212,true);
+      line(cut(b.question.correct,39),148,136,9,paper,210);
+      line('Continue in the field guide.',148,178,8,muted,212);
+    }else{
+      line(b.question.prompt,148,84,9,paper,213,true);
+      b.question.options.forEach((option,i)=>{
+        const chosen=b.phase==='wrong'&&b.selected===option,y=98+i*22;
+        rect(c,147,y,213,18,chosen?g.shadow:'#344153');rect(c,148,y+1,19,16,chosen?g.sky:'#475569');
+        line(String(i+1),155,y+12,9,g.spark,10,true);line(cut(option,36),171,y+12,8,paper,183);
+      });
+      line(b.phase==='wrong'?'Not this ledger. Try another rune.':'Choose a rune below or press 1–3.',148,178,8,muted,213);
+    }
+  }
   function tag(c,x,y,str,accent='#f4cc83'){
     c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+10;rect(c,x-w/2,y-10,w,12,'#263d3e');rect(c,x-w/2+1,y-10,w-2,1,accent);c.fillStyle='#fff0cb';c.textAlign='center';c.fillText(str,Math.floor(x),Math.floor(y-1));c.textAlign='left';}
   // Traverse actual perpendicular streets. Across districts, trails use the same
@@ -273,17 +677,17 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
     const add=(x,y)=>{const prev=points[points.length-1];if(x!==prev[0]||y!==prev[1])points.push([x,y]);};
     if(r===dest&&from.y===to.y){add(to.x,to.y+17);add(to.x,to.y+5);return points;}
     add(r.x+25,from.y+17);
-    if(r!==dest){const n=Math.ceil(Math.sqrt(a.regions.length)),turn=a.regions[r.d*n+dest.c];
-      if(turn&&turn.d===r.d){add(r.x+25,r.gate);add(turn.x+25,r.gate);add(turn.x+25,dest.gate);}
-      else {add(r.x+25,dest.gate);add(dest.x+25,dest.gate);}}
+    if(r!==dest){
+      add(r.x+25,r.gate);
+      if(r.d!==dest.d){add(a.spine,r.gate);add(a.spine,dest.gate);}
+      add(dest.x+25,dest.gate);
+    }
     add(dest.x+25,to.y+17);add(to.x,to.y+17);add(to.x,to.y+5);return points;
   }
   function render(s,t){
     const {c,a,player,p}=s,cam={x:Math.round(a.width<W?(a.width-W)/2:clamp(player.x-W*.5,6,a.width-W+8)),y:Math.round(a.height<H?(a.height-H)/2:clamp(player.y-H*.55,-4,a.height-H+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+W+m&&y>=cam.y-m&&y<=cam.y+H+m;
     s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,W,H,p.sea);c.save();c.translate(-cam.x,-cam.y);
-    for(let yy=Math.floor(cam.y/12)*12;yy<cam.y+H+12;yy+=12)for(let xx=Math.floor(cam.x/21)*21;xx<cam.x+W+21;xx+=21){
-      const n=noise(xx,yy,a.seed);if(n%3===0)continue;const f=(Math.floor(t*2+n)%4),x=xx+n%10,y=yy+n%6;
-      rect(c,x,y,3+f,1,p.wave);if(f!==3)rect(c,x+4+f,y-1,2,1,p.wave);}
+    hinterland(c,a,p,cam,t);
     const actors=[];
     for(const r of a.regions){if(r.x>cam.x+W+24||r.x+r.w<cam.x-24||r.y>cam.y+H+32||r.y+r.h<cam.y-24)continue;
       terrain(c,a,r,p,cam,t);
@@ -294,14 +698,17 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
         for(let k=Math.max(0,Math.floor((cam.x-r.x-36)/62));k<r.cols&&r.x+39+k*62<cam.x+W+14;k++){
           if((j+k+r.id)%3===0){const xx=r.x+38+k*62;rect(c,xx,yy-3,18,2,'#9c835c');
             for(let i=0;i<4;i++){rect(c,xx+i*5,yy-5,2,7,'#b19267');rect(c,xx+i*5,yy-5,2,1,'#e1c68e');}}
+          if((j+k+r.id)%3===1){const lx=r.x+69+k*62;
+            if(lx<r.x+r.w-9)actors.push({y:yy,draw:()=>lantern(c,lx,yy,t,s.theme==='night')});}
         }
       }
+      ambient(c,a,r,t,near,actors,s.theme==='night');
       for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>tree(c,d,r,p,t)});
       for(const o of r.homes){if(!near(o.x,o.y,50))continue;
         actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
         const path=o.f.path, n=npcPos(o);
-        actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,true)});
-        if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)actors.push({y:o.y+4,draw:()=>boss(c,o,t,s.beaten.has(path))});
+        actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper)});
+        if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
         if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
         if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
       }
@@ -322,19 +729,50 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       c.font='bold 8px monospace';const bw=Math.ceil(c.measureText(txt).width)+10;rect(c,n.x-bw/2,sy-9,bw,12,'#263d3e');rect(c,n.x-bw/2+1,sy-8,bw-2,10,'#f3dfac');
       rect(c,n.x-1,sy+2,4,2,'#f3dfac');c.fillStyle='#3a4a40';c.textAlign='center';c.fillText(txt,n.x,sy);c.textAlign='left';}
     c.restore();
+    if(s.encounter&&!s.tourMessage)battle(c,s.encounter,t,s.still);
     if(s.tourMessage){const {head,body}=s.tourMessage; rect(c,8,H-38,W-16,30,'#263a3d');rect(c,8,H-38,3,30,'#ebc17c');c.textAlign='left';c.font='bold 8px monospace';c.fillStyle='#eac182';c.fillText(cut(head,58),18,H-26);c.font='9px monospace';c.fillStyle='#fff3dc';c.fillText(cut(body,62),18,H-14);}
   }
   const npcPos=o=>({x:o.x+o.half+8,y:o.y+8});
   function mapPaint(c,a,x,y,w,h,p,player){
-    rect(c,x,y,w,h,p.sea);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
+    rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
     for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
     for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),p.grass[r.bio]);
       if(w>200){const spacing=Math.max(1,Math.ceil(r.homes.length/100));for(let i=0;i<r.homes.length;i+=spacing){const o=r.homes[i];rect(c,ox+o.x*scale,oy+o.y*scale,Math.max(1,12*scale),Math.max(1,7*scale),p.shade);}}}
     if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
   }
+  const HISTORY_REDACTION='History names and commit subjects use best-effort redaction. Review before sharing or use --no-history.';
+  function keeperNotes(a,o){
+    const f=o.f, symbols=list(f.symbols).filter(v=>v&&typeof v.name==='string'&&typeof v.kind==='string'),
+      outgoing=list(f.imports).filter(p=>a.lookup.has(p)), incoming=list(f.imported_by).filter(p=>a.lookup.has(p));
+    const pick=items=>items[noise(o.s,53)%items.length];
+    const symbol=v=>v.kind+' '+v.name;
+    const lines=f.lines+' '+(f.lines===1?'line':'lines');
+    const size=lines+(Number.isInteger(f.bytes)&&f.bytes>=0?' · '+f.bytes+' '+(f.bytes===1?'byte':'bytes'):'');
+    const todoCount=(f.todos||0)+' '+(f.todos===1?'marker':'markers');
+    let greetings=[`Welcome to ${leaf(f.path)}. My ledger counts ${lines}.`,`I keep ${lines} of ${f.language||'text'} under this roof.`];
+    if(symbols.length){
+      const item=symbol(pick(symbols));
+      greetings=[`Need directions? The ledger marks ${item} here.`,`My field notes have a page for ${item}. Ask me about the map!`];
+    }else if(outgoing.length){
+      const route=pick(outgoing);
+      greetings=[`Follow my trail to ${route}. The map shows a resolved import.`,`I have a route marked to ${route}. Bring along your dependency ledger!`];
+    }else if(incoming.length){
+      const route=pick(incoming);
+      greetings=[`A traveler from ${route} has a recorded import to this lodge.`,`The atlas marks a trail here from ${route}. Check the ledger for that path.`];
+    }else if(f.todos>0){
+      greetings=[`My cache holds ${todoCount} under TODO / FIXME.`,`There's unfinished business in my ledger: ${todoCount} under TODO / FIXME.`];
+    }
+    const preview=(items,format)=>items.length?items.slice(0,2).map(format).join(' · ')+(items.length>2?' (+'+(items.length-2)+' more)':''):'None recorded';
+    return {quote:pick(greetings),size,todoCount,symbols:preview(symbols,symbol),outgoing:preview(outgoing,p=>p),incoming:preview(incoming,p=>p)};
+  }
   function mount({world,theme='overworld',root,lore=null}={}){
     if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
     const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+    const latestSubject=new Map();
+    for(const v of list(world.history&&world.history.last_changed)){
+      if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
+        latestSubject.set(v.path,v.subject);
+    }
     const shell=el('section','rq');shell.dataset.theme=theme;shell.setAttribute('aria-label','RepoQuest playable atlas');replace(root,shell);
     const top=el('header','rq-top'),brand=el('div','rq-brand'),mark=el('span','rq-seal','✦'),nameplate=el('div'),eyebrow=el('div','rq-kicker','REPOQUEST  /  FIELD ATLAS'),name=el('h2','rq-name',world.repo.name||'Untitled repository');
     nameplate.append(eyebrow,name);brand.append(mark,nameplate);const score=el('div','rq-score');top.append(brand,score);shell.append(top);
@@ -350,7 +788,7 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
     function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
     for(const [key,letter,ar] of [['up','↑','north'],['left','←','west'],['down','↓','south'],['right','→','east']]){
       const b=btn(letter,()=>{},'rq-pad-'+key);b.setAttribute('aria-label','Walk '+ar);pad.append(b);
-      on(b,'pointerdown',e=>{e.preventDefault();if(!a.start)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
+      on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
       const release=()=>keys.delete(key);on(b,'pointerup',release);on(b,'lostpointercapture',release);on(b,'pointercancel',release);
       on(b,'click',e=>{if(e.detail===0&&a.start){move(key,9);refreshPosition();paint();}});
     }
@@ -364,8 +802,8 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
     for(const key of Object.keys(THEMES)){const op=el('option','',key[0].toUpperCase()+key.slice(1));op.value=key;swatch.append(op);}swatch.value=theme;
     const shareBtn=btn('Save share card ↓',downloadCard,'rq-textbtn');foot.append(footnote,swatch,shareBtn);shell.append(foot);
     const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
-    const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),tourMessage:null};
-    let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,detail='',last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
+    const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches),tourMessage:null};
+    let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
     let completed=false,query='';const visited=new Set(),talked=new Set(),read=new Set(),routes=new Set(),extraQuest=new Set();
     const qs=[];
     function quest(id,label,desc,path,done){if(path&&a.lookup.has(path))qs.push({id,label,desc,path,done});}
@@ -374,7 +812,7 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       quest('start','Sign the guestbook','Inspect the entry lodge at '+f+'.',f,()=>visited.has(f));
       quest('talk','Meet the keeper','Speak to the file keeper at '+f+'.',f,()=>talked.has(f));
       quest('ledger','Read the ledger','Read the dependency ledger for '+hubPath+'.',hubPath,()=>read.has(hubPath));
-      quest('boss','Face the stone warden','Answer the guardian of '+bossPath+'.',bossPath,()=>s.beaten.has(bossPath));
+      quest('boss','Break the guardian’s seal','Answer the guardian of '+bossPath+'.',bossPath,()=>s.beaten.has(bossPath));
       const n=Math.min(3,a.objects.length);
       quest('survey','Chart the district','Visit '+n+' distinct file '+(n===1?'lodge.':'lodges.'),f,()=>visited.size>=n);
       const edge=a.objects.find(o=>list(o.f.imports).some(p=>a.lookup.has(p)));
@@ -384,13 +822,13 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       for(const [i,q] of list(lore&&lore.quests).slice(0,8).entries())if(q&&typeof q.title==='string'&&q.title.length<=120&&a.lookup.has(q.path))quest('lore'+i,q.title,'Visit '+q.path+'.',q.path,()=>q.title==='Find the chest at '+q.path?s.chests.has(q.path):visited.has(q.path));
     }
     const say=t=>{live.textContent=t;};
-    function syncScore(){const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
+    function syncScore(keepView=false){const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;if(!keepView)view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
     function setTabs(){for(const [k,b] of tabBtns)b.setAttribute('aria-pressed',String(k===tab));}
-    function switchTab(t){if(touring)endTour();tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
+    function switchTab(t){if(touring)endTour();if(s.encounter){s.encounter=null;view='file';paint();}tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
     function heading(k,h,text){if(k)content.append(el('div','rq-kicker',k));content.append(el('h3','',h));if(text)content.append(el('p','rq-copy',text));}
-    function action(label,callback,secondary=false){content.append(btn(label,callback,secondary?'rq-rowbtn':'rq-primary'));}
+    function action(label,callback,secondary=false){const b=btn(label,callback,secondary?'rq-rowbtn':'rq-primary');content.append(b);return b;}
     function facts(pairs){const dl=el('dl','rq-facts');for(const [k,v] of pairs){dl.append(el('dt','',k),el('dd','',v));}content.append(dl);}
-    function inspectFile(o,mode='file'){if(!o)return;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
+    function inspectFile(o,mode='file'){if(!o)return;s.encounter=null;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
     function follow(o,path,mode){if(mode==='imports')routes.add(o.f.path);fastTravel(path);syncScore();panel();}
     function searchPanel(){
       heading('WAYFINDER','Find a file','Choose a result to travel straight to its door.');
@@ -422,8 +860,12 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       scope.append(el('strong','',a.objects.length+' of '+total+' eligible files'+(partial?' · partial scan':'')));
       const warnings=list(world.warnings);
       if(partial)scope.append(el('p','','Files outside this scan and their dependency links are not mapped.'));
-      for(const w of warnings)scope.append(el('p','',String(w)));
-      if(!world.history)scope.append(el('p','','History not included in this scan.'));
+      for(const w of warnings)if(!world.history||w!==HISTORY_REDACTION)scope.append(el('p','',String(w)));
+      if(world.history){
+        const info=el('details','rq-history-info');
+        info.append(el('summary','','ⓘ History & privacy'),el('p','',HISTORY_REDACTION));
+        scope.append(info);
+      }else scope.append(el('p','','History not included in this scan.'));
       content.append(scope);
     }
     function panel(){
@@ -442,30 +884,67 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
         action('Open the quest log →',()=>switchTab('Quests'),true);action('Find a file →',()=>switchTab('Search'),true);
         if(completed)action('View completion card →',()=>{view='complete';panel();},true);return;}
       const o=inspected,f=o.f,path=f.path,back=()=>{view='file';panel();};
-      if(view==='npc'){const sym=list(f.symbols).find(q=>q&&typeof q.name==='string'),extra=lore&&lore.npc&&owns(lore.npc,path)?lore.npc[path]:null;
-        heading('KEEPER’S DIALOGUE',sym?String(sym.name):'Module keeper');const quote=sym?'“You’ll find '+sym.kind+' '+sym.name+' in '+path+'.”':'“My ledger belongs to '+path+'.”';content.append(el('blockquote','rq-dialogue',quote));content.append(el('p','rq-copy',(f.language||'Text')+' · '+f.lines+' lines. '+list(f.imports).length+' resolved imports; '+list(f.imported_by).length+' files depend on this one.'));
+      if(view==='npc'){const notes=keeperNotes(a,o),extra=lore&&lore.npc&&owns(lore.npc,path)?lore.npc[path]:null;
+        heading('KEEPER’S DIALOGUE','Keeper of '+leaf(path),path);
+        content.append(el('blockquote','rq-dialogue','“'+notes.quote+'”'));
+        const ledger=el('dl','rq-keeper-ledger');
+        const pairs=[['Recorded size',(f.language||'Text')+' · '+notes.size],['Symbols recorded',notes.symbols],
+          ['Imports on this map',notes.outgoing],['Imported by on this map',notes.incoming],['TODO / FIXME',notes.todoCount]];
+        if(latestSubject.has(path))pairs.push(['Latest recorded commit for this path',latestSubject.get(path)]);
+        for(const [label,value] of pairs)ledger.append(el('dt','',label),el('dd','',value));
+        content.append(ledger);
         if(typeof extra==='string'&&extra.length<=320)content.append(el('p','rq-copy',extra));action('Back to file',back,true);return;}
       if(view==='ledger'){heading('DEPENDENCY LEDGER',leaf(path),path);for(const [key,label] of [['imports','Imports →'],['imported_by','Imported by ←']]){
         const arr=list(f[key]).filter(p=>a.lookup.has(p));content.append(el('h4','',label+' '+arr.length));if(!arr.length)content.append(el('p','rq-muted','None recorded.'));for(const p of arr){action(p,()=>follow(o,p,key),true);}}
         action('Back to file',back,true);return;}
-      if(view==='boss'){heading('STONE WARDEN',leaf(path),path);if(s.beaten.has(path)){content.append(el('p','rq-dialogue','The warden bows. This file is charted.'));action('Back to file',back,true);return;}
-        content.append(el('p','rq-copy','The warden guards this module’s ledger. How many lines did the scan count?'));if(detail)content.append(el('p','rq-muted',detail));
-        const n=Number(f.lines)||0,answers=[n,n+3,n+11];answers.sort((x,y)=>noise(x,1,o.s)-noise(y,1,o.s));for(const ans of answers)action(String(ans)+' lines',()=>{if(ans===n){s.beaten.add(path);detail='';say('Warden cleared.');syncScore();}else{detail='Not this ledger. Check the file facts and try again.';}panel();},true);
-        action('Read file facts',back,true);return;}
+      if(view==='boss'&&s.encounter){const b=s.encounter,won=s.beaten.has(path);
+        heading('GUARDIAN ENCOUNTER',won?'Victory · '+guardian(o).name:guardian(o).name,path);
+        if(won){
+          content.append(el('p','rq-dialogue',b.phase==='cleared'?'The guardian recognises your seal.':'The shield opens. '+(b.xp?'Quest complete: +'+b.xp+' XP.':'This seal is now recorded.')));
+          if(b.phase==='victory')facts([['Answer',b.question.correct]]);
+          if(completed)action('Save completion card ↓',downloadCard,true);
+          const next=action(completed?'View completed atlas':'Back to file',()=>{if(s.encounter!==b)return;s.encounter=null;view=completed?'complete':'file';panel();paint();canvas.focus();});
+          next.dataset.rqAction='boss-continue';next.focus({preventScroll:true});return;
+        }
+        content.append(el('p','rq-dialogue',b.question.prompt));
+        if(b.phase==='wrong')content.append(el('p','rq-copy','Not this ledger. The shield held. Try another rune.'));
+        const buttons=b.question.options.map(answer=>{
+          const button=action(answer,()=>answerBoss(b,answer),true);button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;return button;});
+        action('Read file facts',()=>leaveBoss(b),true);
+        buttons[Math.max(0,b.question.options.indexOf(b.selected))].focus({preventScroll:true});return;
+      }
       if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([['TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers; it does not put source comments into the atlas.'));action('Back to file',back,true);return;}
       heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
       facts([['Language',f.language||'Text'],['Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],['TODO markers',String(f.todos||0)]]);
       action('Talk to keeper',()=>{talked.add(path);view='npc';syncScore();panel();});
       action('Read dependency ledger →',()=>{read.add(path);view='ledger';syncScore();panel();},true);
-      if(o===a.giant||o===a.hub&&list(o.f.imported_by).length>0)action(s.beaten.has(path)?'Visit the stone warden':'Challenge the stone warden',()=>{detail='';view='boss';panel();},true);
+      if(a.guardians.has(o)){const challenge=action(s.beaten.has(path)?'Visit the warden':'Challenge the warden',()=>{if(inspected===o&&view==='file'&&tab==='Field guide')openBoss(o);},true);challenge.dataset.rqAction='boss-challenge';}
       if(f.todos)action(s.chests.has(path)?'Inspect opened cache':'Open TODO chest',()=>{s.chests.add(path);view='chest';syncScore();panel();},true);
       if(a.cycles.has(path))action('Enter cycle portal →',()=>{extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));syncScore();panel();},true);
       if(a.relics.length)action('Visit archive garden →',()=>{const r=a.relics[0];player.x=r.x;player.y=r.y+4;refreshPosition();view='relic';selection=r;panel();paint();},true);
     }
+    function openBoss(o){
+      if(touring)endTour();keys.clear();player.walk=false;visited.add(o.f.path);
+      s.routeOrigin=o;inspected=o;selection=o;view='boss';tab='Field guide';setTabs();syncScore(true);
+      s.encounter={o,question:bossQuestion(a,o),phase:s.beaten.has(o.f.path)?'cleared':'question',
+        attempts:0,selected:null,effectAt:clock,xp:0};
+      say(guardian(o).name+' guards '+o.f.path+'.');panel();paint();
+    }
+    function leaveBoss(b){if(s.encounter!==b)return;s.encounter=null;view='file';panel();paint();canvas.focus();}
+    function answerBoss(b,answer){
+      if(dead||s.encounter!==b||s.beaten.has(b.o.f.path)||!b.question.options.includes(answer))return;
+      b.attempts++;b.selected=answer;b.effectAt=clock;
+      if(answer===b.question.correct){
+        const before=qs.filter(q=>q.done()).length;s.beaten.add(b.o.f.path);b.phase='victory';
+        b.xp=(qs.filter(q=>q.done()).length-before)*25;syncScore(true);
+        say('Victory. '+guardian(b.o).name+' yields the seal.'+(b.xp?' '+b.xp+' XP.':''));
+      }else{b.phase='wrong';say('The shield held. Try another rune.');}
+      panel();paint();
+    }
     function stand(o,dy=14){player.x=o.x;player.y=o.y+dy;player.dir='up';player.walk=false;}
     function canWalk(x,y){const r=landAt(a,x,y);if(!r&&!a.bridges.some(b=>inBox(b,x,y)))return false;
       if(r&&r.homes.some(o=>Math.abs(x-o.x)<o.half+1&&y>o.y-o.wall+2&&y<o.y+3))return false;return true;}
-    function move(d,dist){const dx=d==='left'?-1:d==='right'?1:0,dy=d==='up'?-1:d==='down'?1:0;player.dir=d;
+    function move(d,dist){if(s.encounter)return;const dx=d==='left'?-1:d==='right'?1:0,dy=d==='up'?-1:d==='down'?1:0;player.dir=d;
       const steps=Math.ceil(dist/2);for(let k=0;k<steps;k++){const x=player.x+dx*dist/steps,y=player.y+dy*dist/steps;if(!canWalk(x,y))break;player.x=x;player.y=y;}player.walk=true;}
     function refreshPosition(){
       const r=landAt(a,player.x,player.y);currentRegion=r||null;nearObj=null;nearRelic=null;let min=34;
@@ -479,24 +958,32 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       maphint.textContent=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
     }
     function fastTravel(path){const o=a.lookup.get(path);if(!o)return false;if(touring)endTour();stand(o);refreshPosition();inspectFile(o);say('Travelled to '+path);paint();return true;}
-    function nearAction(o){const path=o.f.path,hasBoss=o===a.giant||o===a.hub&&list(o.f.imported_by).length>0;
+    function nearAction(o){const path=o.f.path,hasBoss=a.guardians.has(o);
       const spots=[['npc',npcPos(o)],['chest',o.f.todos&&{x:o.x+o.half-2,y:o.y+6}],
         ['portal',a.cycles.has(path)&&{x:o.x-o.half+1,y:o.y+9}],['boss',hasBoss&&{x:o.x-o.half-9,y:o.y+4}]];
       let m=8,kind='file';for(const [k,z] of spots)if(z){const d=Math.hypot(z.x-player.x,z.y-player.y);if(d<m){m=d;kind=k;}}return kind;}
-    function interact(){if(!a.start)return;if(touring)endTour();refreshPosition();if(nearRelic){view='relic';selection=nearRelic;tab='Field guide';setTabs();panel();return;}if(nearObj){const o=nearObj,path=o.f.path,kind=nearAction(o);
+    function interact(){if(!a.start||s.encounter)return;if(touring)endTour();refreshPosition();if(nearRelic){view='relic';selection=nearRelic;tab='Field guide';setTabs();panel();return;}if(nearObj){const o=nearObj,path=o.f.path,kind=nearAction(o);
       if(kind==='npc')talked.add(path);if(kind==='chest')s.chests.add(path);
       if(kind==='portal'){extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));return;}
-      detail='';inspectFile(o,kind);}}
+      if(kind==='boss'){openBoss(o);return;}inspectFile(o,kind);}}
     const dirs={ArrowUp:'up',w:'up',ArrowLeft:'left',a:'left',ArrowDown:'down',s:'down',ArrowRight:'right',d:'right'};
     on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+      if(s.encounter){if(k==='Escape'){e.preventDefault();leaveBoss(s.encounter);}
+        else if(/^[1-3]$/.test(k)){e.preventDefault();if(!e.repeat)answerBoss(s.encounter,s.encounter.question.options[Number(k)-1]);}
+        else if(owns(dirs,k)||k==='e')e.preventDefault();return;}
       if(owns(dirs,k)){e.preventDefault();if(!a.start)return;if(touring)endTour();keys.add(dirs[k]);}
       else if(k==='e'){e.preventDefault();interact();}else if(k==='/'){e.preventDefault();switchTab('Search');}});
     on(window,'keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(owns(dirs,k))keys.delete(dirs[k]);});
     on(window,'blur',()=>keys.clear());on(shell,'focusout',e=>{if(!shell.contains(e.relatedTarget))keys.clear();});
     on(canvas,'pointerdown',e=>{canvas.focus({preventScroll:true});const b=canvas.getBoundingClientRect();if(!b.width)return;
-      const x=(e.clientX-b.left)*W/b.width+s.cam.x,y=(e.clientY-b.top)*H/b.height+s.cam.y;
+      const sx=(e.clientX-b.left)*W/b.width,sy=(e.clientY-b.top)*H/b.height;
+      if(s.encounter){const index=Math.floor((sy-98)/22);
+        if(sx>=147&&sx<360&&index>=0&&index<3&&sy-(98+22*index)<18)answerBoss(s.encounter,s.encounter.question.options[index]);return;}
+      const x=sx+s.cam.x,y=sy+s.cam.y;
       const rel=a.relics.find(o=>Math.abs(x-o.x)<9&&y>o.y-19&&y<o.y+6);if(rel){player.x=rel.x;player.y=rel.y+4;selection=rel;view='relic';tab='Field guide';refreshPosition();setTabs();panel();paint();return;}
       const r=landAt(a,x,y);if(!r)return;
+      const guard=r.homes.find(o=>a.guardians.has(o)&&Math.abs(x-o.x+o.half+9)<13&&y>=o.y-19&&y<=o.y+6);
+      if(guard){stand(guard);refreshPosition();openBoss(guard);return;}
       const hit=r.homes.find(o=>Math.abs(x-o.x)<o.half+5&&y>=o.y-o.wall-16&&y<=o.y+8);if(hit)fastTravel(hit.f.path);
     });
     function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
@@ -513,11 +1000,16 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
       if(phase===1){stand(o,14);s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+o.f.lines+' lines  /  '+list(o.f.imports).length+' resolved imports'};}
       if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
-        const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:symbol?'This lodge records '+symbol.kind+' '+symbol.name+'.':list(o.f.imported_by).length+' mapped files depend on this file.'};}
+        const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).quote};}
       if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
       if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
-        s.tourMessage={head:'05  /  STONE WARDEN · '+leaf(o.f.path),body:'Largest lodge by line count: '+o.f.lines+' lines.'};}
+        s.tourMessage={head:'05  /  '+guardian(o).name.toUpperCase()+' · '+leaf(o.f.path),body:'Largest lodge by line count: '+o.f.lines+' lines.'};}
       clock=t;refreshPosition();s.hintObj=o;paint();return canvas;
+    }
+    function captureFrameAt(elapsed=0){
+      const out=el('canvas');out.width=W;out.height=H;
+      const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
+      render({...s,c:out.getContext('2d')},t);return out;
     }
     function exportCard(){
       const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -526,7 +1018,7 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
       c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';c.fillText(cut(world.repo.name||'Untitled repository',39),48,116,854);
       rect(c,48,143,553,301,'#c8b38d');
       const postcard=el('canvas');postcard.width=W;postcard.height=H;
-      const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null};
+      const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
       render(scene,0.8);c.drawImage(postcard,51,146,547,295);
       rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
       const region=landAt(a,player.x,player.y);c.fillText('PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
@@ -540,8 +1032,10 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
     }
     function downloadCard(){const c=exportCard(),link=el('a');link.download='repoquest-card.png';link.href=c.toDataURL('image/png');link.click();}
     function destroy(){if(dead)return;dead=true;cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
-    const api={canvas,destroy,setTheme,exportCard,seekTour,flythrough:seekTour,endTour,fastTravel,
+    const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
       getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
+        boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,
+          hit:s.encounter.phase==='victory',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
         filesVisited:visited.size,quests:qs.length,questsDone:qs.filter(q=>q.done()).length,xp:qs.filter(q=>q.done()).length*25,completed})};
     syncScore();refreshPosition();panel();paint();raf=requestAnimationFrame(tick);return api;
   }

@@ -1,35 +1,33 @@
-#!/usr/bin/env python3
-"""Re-record the gallery into a fresh output directory. Never fetches a world."""
+"""Record the four README worlds, real guardian puzzle and release tour offline."""
+
 import argparse
 import hashlib
 import json
-from pathlib import Path
+import os
+import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "skills/repoquest/scripts"
-PINS = Path(__file__).resolve().parents[1] / "examples/sources.json"
+ROOT = Path(__file__).resolve().parent
 HERO = ("repoquest", "branchweft", "lsd", "color")
-CHAPTERS = ("repoquest", "branchweft", "lsd", "color", "pytest-xdist", "pipenv")
-GALLERY = CHAPTERS + ("giget",)
-PICKS = (8, 106, 198, 298, 383, 464)
+CHAPTERS = HERO + ("giget", "pytest-xdist")
+SLUGS = CHAPTERS + ("pipenv",)
 
 
-def cut_gif(ffmpeg, movie, target):
-    # Six two-second excerpts from the release movie. Keep a single palette
-    # across scenes; the eight-fps GIF alternates 13 and 12 centisecond frames.
-    selected = "+".join(f"between(n,{start},{start+15})" for start in PICKS)
-    filters = ("[0:v]fps=8,select='" + selected + "',setpts=N/(8*TB),scale=320:180:flags=neighbor,"
-               "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:diff_mode=rectangle")
-    subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n", "-filter_complex_threads", "1",
-                    "-i", str(movie), "-filter_complex", filters, "-an", "-loop", "0", "-final_delay", "12",
-                    "-threads", "2", str(target)], check=True)
+def sha(path):
+    with path.open("rb") as source:
+        digest = hashlib.sha256()
+        for part in iter(lambda: source.read(256 * 1024), b""):
+            digest.update(part)
+        return digest.hexdigest()
 
 
 def source_hash(path, pin):
     """Reject a renamed, stale or empty world before starting the encoder."""
-    if not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError(f"missing or oversized local world: {path}")
     raw = path.read_bytes()
     tag = b'<script type="application/json" id="repoquest-data">'
@@ -37,8 +35,12 @@ def source_hash(path, pin):
     try:
         payload = json.loads(data)
         world, repo = payload["world"], payload["world"]["repo"]
-        valid = (repo["commit"] == pin["commit"] and repo["name"] == pin["title"] and
-                 payload["theme"] == pin["theme"] and len(world["files"]) == repo["scanned_files"] > 0)
+        valid = (
+            repo["commit"] == pin["commit"]
+            and repo["name"] == pin["title"]
+            and payload["theme"] == pin["theme"]
+            and len(world["files"]) == repo["scanned_files"] > 0
+        )
     except (ValueError, KeyError, TypeError):
         valid = False
     if not valid:
@@ -46,64 +48,422 @@ def source_hash(path, pin):
     return hashlib.sha256(raw).hexdigest()
 
 
-def capture(worlds, output, browser_args):
-    sources = {slug: worlds / slug / "index.html" for slug in GALLERY}
-    pins = {item["slug"]: item for item in json.loads(PINS.read_text("utf-8"))}
-    hashes = {slug: source_hash(src, pins[slug]) for slug, src in sources.items()}
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        raise ValueError("FFmpeg is required to encode the gallery")
-    output.mkdir(parents=True, exist_ok=True)
-    if output.is_symlink() or any(output.iterdir()):
-        raise ValueError("output must be a new or empty directory")
-    out = output / "media"
-    out.mkdir()
-    tool = [sys.executable, "-I", str(SCRIPTS / "export_media.py")]
-    for slug, source in sources.items():
-        args = ["--card", str(output / "worlds" / slug / "card.png")]
-        if slug in HERO:
-            args += ["--webp", str(out / (slug + ".webp")), "--fps", "10"]
-        subprocess.run(tool + [str(source)] + browser_args + args, check=True)
-    movie = out / "demo.mp4"
-    chapters = []
-    for slug in CHAPTERS[1:]:
-        chapters.extend(["--also", str(sources[slug])])
-    subprocess.run(tool + [str(sources[CHAPTERS[0]])] + browser_args + chapters +
-                   ["--seconds", "10", "--intro", "1", "--fps", "12", "--width", "768",
-                    "--mp4", str(movie), "--webm", str(out / "demo.webm")],
-                   check=True)
-    cut_gif(ffmpeg, movie, out / "demo.gif")
-    for asset in [out / (slug + ".webp") for slug in HERO] + [out / "demo.gif"]:
-        if asset.stat().st_size >= 3 * 1024 * 1024:
-            raise ValueError(f"{asset.name} is above the 3 MiB review target; lower the frame rate or width")
-    if hashes != {slug: source_hash(src, pins[slug]) for slug, src in sources.items()}:
-        raise ValueError("the input worlds changed during capture; regenerate from stable inputs")
-    assets = ([output / "worlds" / slug / "card.png" for slug in GALLERY] +
-              [out / (slug + ".webp") for slug in HERO] +
-              [movie, out / "demo.webm", out / "demo.gif"])
-    manifest = {"chapters": list(CHAPTERS), "chapter_seconds": 10, "hero_worlds": list(HERO),
-                "source_html_sha256": hashes,
-                "gif_sample_starts_at_8fps": list(PICKS),
-                "bytes": {p.relative_to(output).as_posix(): p.stat().st_size for p in sorted(assets)}}
-    with (output / "captures.json").open("x", encoding="utf-8") as fp:
-        json.dump(manifest, fp, indent=2)
-        fp.write("\n")
+def write_plan(checkout, worlds, output):
+    """Only record the exact registered scans packed with this engine."""
+    builder = runpy.run_path(str(checkout / "skills/repoquest/scripts/build.py"))
+    pins = json.loads((checkout / "examples/sources.json").read_text(encoding="utf-8"))
+    if {row["slug"] for row in pins} != set(SLUGS) or len(pins) != len(SLUGS):
+        raise ValueError("expected the seven registered gallery sources")
+    rows = {}
+    for pin in pins:
+        slug = pin["slug"]
+        source = worlds / slug / "index.html"
+        digest = source_hash(source, pin)
+        raw = source.read_bytes()
+        tag = b'<script type="application/json" id="repoquest-data">'
+        if raw.count(tag) != 1:
+            raise ValueError("invalid gallery payload count: " + slug)
+        payload = json.loads(raw.partition(tag)[2].partition(b"</script>")[0])
+        world = payload["world"]
+        if raw != builder["render"](world, payload["theme"], payload["lore"]).encode("utf-8"):
+            raise ValueError("world uses an older game engine: " + slug)
+        biggest = max(world["files"], key=lambda f: f["lines"])
+        rows[slug] = {
+            "commit": pin["commit"],
+            "source_html_sha256": digest,
+            "largest": {"path": biggest["path"]},
+        }
+    assets = checkout / "skills/repoquest/assets"
+    data = {
+        "worlds": rows,
+        "runtime_files_sha256": {
+            p.relative_to(assets).as_posix(): sha(p) for p in sorted(assets.rglob("*")) if p.is_file()
+        },
+    }
+    output.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--worlds", type=Path, required=True, help="folder containing <slug>/index.html")
-    p.add_argument("--output", type=Path, required=True, help="new or empty folder; existing media is never replaced")
-    group = p.add_mutually_exclusive_group()
-    for flag in ("--browser", "--slicer"):
-        group.add_argument(flag, metavar="EXECUTABLE")
-    args = p.parse_args()
-    browser_args = ["--browser", args.browser] if args.browser else ["--slicer", args.slicer] if args.slicer else []
-    try:
-        capture(args.worlds, args.output, browser_args)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        p.exit(1, f"gallery capture: {exc}\n")
+def call(*args):
+    subprocess.run(list(map(str, args)), check=True)
+
+
+def probe(p):
+    r = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-count_frames",
+                "-show_entries",
+                "stream=codec_type,codec_name,width,height,nb_read_frames,duration:format=duration",
+                "-of",
+                "json",
+                str(p),
+            ]
+        )
+    )
+    if len(r["streams"]) != 1 or r["streams"][0]["codec_type"] != "video":
+        raise ValueError("expected exactly one video stream")
+    v = r["streams"][0]
+    return {
+        "codec": v["codec_name"],
+        "size": [v["width"], v["height"]],
+        "frames": int(v["nb_read_frames"]),
+        "seconds": float(r["format"]["duration"]),
+    }
+
+
+def inspect_image(p):
+    from PIL import Image
+
+    with Image.open(p) as im:
+        frames = []
+        duration = 0
+        for i in range(im.n_frames):
+            im.seek(i)
+            rgb = im.convert("RGB")
+            frames.append(hashlib.sha256(rgb.tobytes()).hexdigest())
+            duration += im.info.get("duration", 0)
+        return {
+            "size": list(im.size),
+            "frames": len(frames),
+            "distinct": len(set(frames)),
+            "seconds": duration / 1000,
+        }
+
+
+def make_gif(movie, target):
+    # Four worlds, wrong shield, true hit/victory; no overlays or captions added.
+    starts = (0, 12, 22, 32, 63, 65)
+    # Dense new terrain can push a 12-second, 8 fps scene over the 3 MiB
+    # README budget. Shorten/lower the sampling rate before sacrificing width.
+    for fps, shotframes, colors in ((8, 16, 256), (6, 12, 256), (6, 9, 192), (6, 8, 128)):
+        pick = "+".join(f"between(n,{i * fps},{i * fps + shotframes - 1})" for i in starts)
+        vf = (
+            f"[0:v]fps={fps},select='"
+            + pick
+            + f"',setpts=N/({fps}*TB),split[a][b];[a]palettegen=max_colors={colors}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:diff_mode=rectangle"
+        )
+        candidate = target.with_name(f"demo-{fps}-{shotframes}-{colors}.gif")
+        call(
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-n",
+            "-filter_complex_threads",
+            "1",
+            "-i",
+            movie,
+            "-filter_complex",
+            vf,
+            "-an",
+            "-loop",
+            "0",
+            "-final_delay",
+            str(round(100 / fps)),
+            "-threads",
+            "2",
+            candidate,
+        )
+        if candidate.stat().st_size < 3 * 1024**2:
+            candidate.rename(target)
+            return {
+                "start_seconds": starts,
+                "frames_per_shot": shotframes,
+                "fps": fps,
+                "seconds": len(starts) * shotframes / fps,
+            }
+        candidate.unlink()
+    raise ValueError("768px GIF exceeds budget even after bounded recuts")
+
+
+def recording_identity(preflight, battle):
+    """Hash the exact renderer assets in a path-delimited canonical order."""
+    digest = hashlib.sha256()
+    for name, checksum in sorted(preflight["runtime_files_sha256"].items()):
+        digest.update(name.encode("utf-8") + b"\0" + bytes.fromhex(checksum))
+    return {
+        "runtime_sha256": digest.hexdigest(),
+        "source_commits": {slug: item["commit"] for slug, item in preflight["worlds"].items()},
+        "renderer": battle["renderer"],
+    }
+
+
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for k in ("worlds", "output"):
+        parser.add_argument("--" + k, required=True, type=Path)
+    render = parser.add_mutually_exclusive_group()
+    render.add_argument("--slicer")
+    render.add_argument("--browser")
+    parser.add_argument("--expected-self-sha", help="optionally require this exact RepoQuest source revision")
+    args = parser.parse_args()
+    from PIL import Image
+
+    out = args.output.resolve()
+    if args.output.exists() or any(p.is_symlink() for p in (args.output, *args.output.parents)):
+        parser.error("output must be new")
+    checkout = ROOT.parent
+    worlds = args.worlds.resolve()
+    backend = (
+        ["--slicer", args.slicer] if args.slicer else ["--browser", args.browser] if args.browser else []
+    )
+    py = sys.executable
+    tool = checkout / "skills/repoquest/scripts/export_media.py"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Render and validate before reserving the final destination.
+    with tempfile.TemporaryDirectory(prefix="rq11-record-", dir=out.parent) as tmp:
+        base = Path(tmp)
+        dest = base / "deliverable"
+        dest.mkdir()
+        media = dest / "media"
+        media.mkdir()
+        release = dest / "release"
+        release.mkdir()
+        preflight = dest / "preflight.json"
+        write_plan(checkout, worlds, preflight)
+        manifest = json.loads(preflight.read_text(encoding="utf-8"))
+        meta = manifest["worlds"]
+        if args.expected_self_sha and meta["repoquest"]["commit"] != args.expected_self_sha:
+            raise ValueError("unexpected RepoQuest self scan; do not release")
+        boss = dest / "encounter"
+        call(
+            py,
+            ROOT / "recording/capture_encounter.py",
+            "--worlds",
+            worlds,
+            "--plan",
+            preflight,
+            "--output",
+            boss,
+            *backend,
+        )
+        images = {}
+        shutil.copyfile(boss / "boss.webp", media / "boss.webp")
+        images["media/boss.webp"] = fight = inspect_image(media / "boss.webp")
+        if (
+            fight["size"] != [768, 432]
+            or abs(fight["seconds"] - 9) > 0.02
+            or fight["distinct"] < 60
+            or (media / "boss.webp").stat().st_size >= 3 * 1024**2
+        ):
+            raise ValueError("boss loop timing/size/frames failed")
+        for slug in SLUGS:
+            source = worlds / slug / "index.html"
+            card = dest / "worlds" / slug / "card.png"
+            params = [*backend, "--card", card]
+            if slug in HERO:
+                params += ["--width", 768, "--fps", 10, "--seconds", 12, "--webp", media / (slug + ".webp")]
+            call(py, "-I", tool, source, *params)
+            images[f"worlds/{slug}/card.png"] = d = inspect_image(card)
+            if d["size"] != [960, 540] or d["frames"] != 1:
+                raise ValueError("invalid genuine card " + slug)
+            if slug in HERO:
+                asset = media / (slug + ".webp")
+                images["media/" + asset.name] = d = inspect_image(asset)
+                if (
+                    d["size"] != [768, 432]
+                    or d["frames"] != 120
+                    or d["seconds"] != 12
+                    or d["distinct"] < 30
+                    or asset.stat().st_size >= 3 * 1024**2
+                ):
+                    raise ValueError("hero clip failed " + slug)
+        tours = base / "tours.mp4"
+        args2 = []
+        for slug in CHAPTERS[1:]:
+            args2 += ["--also", worlds / slug / "index.html"]
+        call(
+            py,
+            "-I",
+            tool,
+            worlds / CHAPTERS[0] / "index.html",
+            *args2,
+            *backend,
+            "--width",
+            768,
+            "--fps",
+            12,
+            "--intro",
+            1,
+            "--seconds",
+            10,
+            "--mp4",
+            tours,
+        )
+        mp4 = release / "demo.mp4"
+        webm = release / "demo.webm"
+        call(
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-n",
+            "-filter_complex_threads",
+            "1",
+            "-i",
+            tours,
+            "-i",
+            boss / "boss.mp4",
+            "-filter_complex",
+            "[0:v][1:v]concat=n=2:v=1:a=0[v]",
+            "-map",
+            "[v]",
+            "-map_metadata",
+            "-1",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "18",
+            "-preset",
+            "medium",
+            "-threads",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            mp4,
+        )
+        call(
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-n",
+            "-i",
+            mp4,
+            "-map",
+            "0:v:0",
+            "-map_metadata",
+            "-1",
+            "-an",
+            "-c:v",
+            "libvpx-vp9",
+            "-crf",
+            "27",
+            "-b:v",
+            "0",
+            "-deadline",
+            "good",
+            "-cpu-used",
+            "4",
+            "-threads",
+            "2",
+            webm,
+        )
+        vids = {p.name: probe(p) for p in [mp4, webm]}
+        for d in vids.values():
+            if d["size"] != [768, 432] or d["frames"] != 828 or abs(d["seconds"] - 69) > 0.01:
+                raise ValueError("invalid final movie")
+        gif = media / "demo.gif"
+        cut = make_gif(mp4, gif)
+        images["media/demo.gif"] = d = inspect_image(gif)
+        if (
+            d["size"] != [768, 432]
+            or abs(d["seconds"] - cut["seconds"]) > 0.035
+            or d["distinct"] < 30
+            or gif.stat().st_size >= 3 * 1024**2
+        ):
+            raise ValueError("GIF timing/size/frames failed")
+        shutil.copyfile(gif, release / "demo.gif")
+        contact = Image.new("RGB", (384 * 4, 216 * 4))
+        for row, slug in enumerate(HERO):
+            with Image.open(media / (slug + ".webp")) as im:
+                for col, k in enumerate((0, 37, 66, 105)):
+                    im.seek(k)
+                    contact.paste(
+                        im.convert("RGB").resize((384, 216), Image.Resampling.NEAREST), (384 * col, 216 * row)
+                    )
+        contact.save(dest / "four-worlds-contact.png")
+        if any(sha(worlds / k / "index.html") != v["source_html_sha256"] for k, v in meta.items()):
+            raise ValueError("input world changed during capture")
+        actual = {
+            p.relative_to(dest).as_posix(): {"bytes": p.stat().st_size, "sha256": sha(p)}
+            for p in sorted(dest.rglob("*"))
+            if p.is_file()
+        }
+        # Portable published proof: no host paths, private command lines or broad DOM dumps.
+        battle = json.loads((boss / "proof.json").read_text(encoding="utf-8"))
+        actions = [e for e in battle["events"] if e.get("action") in ("open", "answer")]
+        if len(actions) != 4:
+            raise ValueError("missing real question, wrong, victory, replay events")
+        fact = next(e["verified_scan_fact"] for e in battle["events"] if "verified_scan_fact" in e)
+        states = {}
+        for name, e in zip(("question", "wrong", "victory", "replay"), actions):
+            state = e["state"]
+            arena = state["boss"]
+            states[name] = {
+                "phase": arena["phase"],
+                "xp": state["xp"],
+                "quests_done": state["questsDone"],
+                "attempts": arena["attempts"],
+                "cleared": arena["cleared"],
+            }
+        receipt = {
+            "slug": "branchweft",
+            "source_commit": battle["revision"],
+            "source_html_sha256": battle["world_sha256"],
+            "path": fact["path"],
+            "fact": {"field": fact["field"], "values": fact["value"]},
+            "choices": [o["value"] for o in actions[0]["choices"]],
+            "wrong_answer": actions[1]["argument"],
+            "correct_answer": actions[2]["argument"],
+            "states": states,
+            "frames": battle["frames"],
+            "fps": battle["fps"],
+            "size": [battle["width"], battle["height"]],
+            "sha256": sha(media / "boss.webp"),
+        }
+        public = {k: v for k, v in actual.items() if k.startswith(("media/", "release/", "worlds/"))}
+        portable = {
+            "schema_version": 2,
+            "hero_worlds": HERO,
+            "chapters": CHAPTERS,
+            "chapter_seconds": 10,
+            "source_html_sha256": {k: v["source_html_sha256"] for k, v in meta.items()},
+            "runtime_files_sha256": manifest["runtime_files_sha256"],
+            "bytes": {k: v["bytes"] for k, v in public.items()},
+            "sha256": {k: v["sha256"] for k, v in public.items()},
+            "images": images,
+            "videos": vids,
+            "boss_receipt": receipt,
+        }
+        portable.update(recording_identity(manifest, battle))
+        (media / "capture-manifest.json").write_text(json.dumps(portable, indent=2) + "\n", encoding="utf-8")
+        report = {
+            "format": 1,
+            "chapters": CHAPTERS,
+            "tour_seconds": 60,
+            "encounter_seconds": 9,
+            "gif_cut": cut,
+            "videos": vids,
+            "images": images,
+            "assets": actual,
+            "source_html_sha256": {k: v["source_html_sha256"] for k, v in meta.items()},
+            "runtime_files_sha256": manifest["runtime_files_sha256"],
+        }
+        (dest / "capture-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        # Reserve with mkdir, not rename: an empty destination created during this
+        # long capture must not be silently replaced on POSIX.
+        out.mkdir()
+        for path in sorted(dest.rglob("*")):
+            target = out / path.relative_to(dest)
+            if path.is_dir():
+                target.mkdir()
+            else:
+                os.link(path, target)
+    print("Finished recording. Review the contact sheets and capture report:", out)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        run()
+    except (ValueError, OSError, KeyError, ImportError, subprocess.CalledProcessError) as exc:
+        sys.exit("Capture failed: " + str(exc))
