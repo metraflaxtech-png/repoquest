@@ -12,6 +12,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import stat
+import zipfile
+from pathlib import PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "skills" / "repoquest" / "scripts"
@@ -19,6 +22,30 @@ SCRIPTS = ROOT / "skills" / "repoquest" / "scripts"
 
 def run(*args):
     return subprocess.check_output([str(arg) for arg in args], text=True).strip()
+
+
+def export_snapshot(checkout, commit, directory):
+    """Use only verified tracked files from a local commit; ignore symlinks."""
+    archive = directory.with_suffix(".zip")
+    subprocess.run(["git", "-C", str(checkout), "archive", "--format=zip",
+                    "-o", str(archive), commit], check=True)
+    directory.mkdir()
+    with zipfile.ZipFile(archive) as z:
+        if sum(i.file_size for i in z.infolist()) > 128 * 1024 * 1024:
+            raise ValueError("Example archive exceeds safe size.")
+        for info in z.infolist():
+            rel = PurePosixPath(info.filename)
+            if (not rel.parts or rel.is_absolute() or ".." in rel.parts
+                    or any(p in {".git", ""} for p in rel.parts)
+                    or "\\" in info.filename or ":" in rel.parts[0]):
+                raise ValueError("Invalid archived path.")
+            if info.is_dir() or stat.S_ISLNK(info.external_attr >> 16):
+                continue
+            target = directory.joinpath(*rel.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, target.open("xb") as out:
+                out.write(src.read())
+    return directory
 
 
 def main():
@@ -57,8 +84,17 @@ def main():
             dest = args.output / "worlds" / slug
             dest.mkdir(parents=True)
             data = Path(tmp) / (slug + ".json")
-            command = [sys.executable, "-I", str(SCRIPTS / "scan.py"), str(sources[slug]),
+            checkout = sources[slug]
+            # Linked-worktree metadata is not needed for a gallery world. Extract
+            # the exact public commit into a source-only tree instead, with no
+            # external gitfile traversal and no fabricated history.
+            plain_snapshot = not (checkout / ".git").is_dir() or (checkout / ".git").is_symlink()
+            if plain_snapshot:
+                checkout = export_snapshot(checkout, entry["commit"], Path(tmp) / slug)
+            command = [sys.executable, "-I", str(SCRIPTS / "scan.py"), str(checkout),
                        "--name", entry["title"], "--commit", entry["commit"], "-o", str(data)]
+            if plain_snapshot:
+                command.append("--no-history")
             subprocess.run(command, check=True)
             world = json.loads(data.read_text("utf-8"))
             if world["repo"]["commit"] != entry["commit"]:
