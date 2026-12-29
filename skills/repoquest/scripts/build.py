@@ -98,7 +98,7 @@ def validate_world(world):
         check_edges(cycle)
     hist = world.get("history")
     if hist is not None:
-        fields(hist, ("deleted", "changed", "contributors"))
+        fields(hist, ("deleted", "changed", "contributors"), ("last_changed",))
         for contributor in hist["contributors"]:
             fields(contributor, ("name", "commits"))
             if not isinstance(contributor["name"], str) or type(contributor["commits"]) is not int:
@@ -113,6 +113,19 @@ def validate_world(world):
                 raise ValueError("invalid change count")
         for r in hist["deleted"] + hist["changed"]:
             relative_path(r["path"])
+        latest = hist.get("last_changed", [])
+        if not isinstance(latest, list) or len(latest) > len(indexed):
+            raise ValueError("invalid latest commit subjects")
+        seen = set()
+        for record in latest:
+            fields(record, ("path", "subject"))
+            path = relative_path(record["path"])
+            subject = record["subject"]
+            if (path not in indexed or path in seen or not isinstance(subject, str)
+                    or not subject.strip() or len(subject) > 100 or re.search(r"[\x00-\x1f\x7f]", subject)):
+                raise ValueError("invalid latest commit subject")
+            seen.add(path)
+
     return indexed
 
 

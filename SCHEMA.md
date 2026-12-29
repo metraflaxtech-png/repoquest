@@ -12,12 +12,12 @@ UTF-8 JSON with stable key/array order. Paths are POSIX-relative; the scan does 
   ],
   "regions":[{"name":"src","paths":["src/main.py","src/util.py"]}],
   "cycles":[],
-  "history":{"contributors":[{"name":"Contributor","commits":2}],"deleted":[{"path":"old.py","subject":"Remove obsolete file"}],"changed":[{"path":"src/main.py","count":2}]},
+  "history":{"contributors":[{"name":"Contributor","commits":2}],"deleted":[{"path":"old.py","subject":"Remove obsolete file"}],"changed":[{"path":"src/main.py","count":2}],"last_changed":[{"path":"src/main.py","subject":"Record entry point"}]},
   "warnings":[]
 }
 ```
 
-Files are sorted by path, imports/imported_by are sorted and distinct resolved in-repository file paths (unresolved or dynamic references are not edges), and symbols follow source occurrence order. Regions use each top-level folder; files in root have region name ".". Cycles are sorted arrays of paths for retained strongly connected components. History is null when unavailable or disabled; otherwise it contains bounded names and subjects from the last 100 local commits, with best-effort redaction.
+Files are sorted by path, imports/imported_by are sorted and distinct resolved in-repository file paths (unresolved or dynamic references are not edges), and symbols follow source occurrence order. Regions use each top-level folder; files in root have region name ".". Cycles are sorted arrays of paths for retained strongly connected components. History is null when unavailable or disabled; otherwise it contains bounded names and subjects from the last 100 local commits, with best-effort redaction. The optional `history.last_changed` array contains at most one latest recorded commit subject per indexed path in that bounded traversal. Absent, redacted or unrecorded subjects are omitted, including in legacy history and browser scans. It describes recorded Git history, not the provenance of uncommitted working-tree contents.
 
 Local defaults: 1,000 eligible text/source files, 128 KiB per file, 12 MiB attempted source bytes. Binaries, symlinks and dependency caches are excluded. In ordinary Git checkouts, scans include eligible tracked files and eligible untracked files that repository-local ignore rules allow. User and system Git configuration, including global ignore files, are intentionally not loaded. Use a fresh clean checkout to index only committed files. Unsafe Git metadata causes enumeration to fail closed. Linked worktree gitfiles are not followed; export a source-only snapshot if needed. See warnings for truncation including edge-budget exclusions.
 

@@ -288,3 +288,30 @@ test('a full archive wraps inside a one-file home and retains every record',()=>
   assert.equal(positions.size,10);
   game.destroy();
 });
+test('keepers recount scanned facts only and history privacy is opt-in disclosure',()=>{
+  const files=[{path:'app.py',language:'Python',lines:57,bytes:494,todos:3,symbols:[{kind:'function',name:'<b>launch</b>'},{kind:'class',name:'Atlas'},{kind:'function',name:'open'}],
+      imports:['lib/guide.py','lib/rooms.py','lib/third.py'],imported_by:['entry.py']},
+    {path:'entry.py',imports:['app.py']},{path:'lib/guide.py',imported_by:['app.py']},{path:'lib/rooms.py',imported_by:['app.py']},{path:'lib/third.py',imported_by:['app.py']}];
+  const {game,root,click}=rig(files,{world:{
+    history:{contributors:[],deleted:[],changed:[],last_changed:[{path:'app.py',subject:'Record <i>launch</i>'}]},
+    warnings:['History names and commit subjects use best-effort redaction. Review before sharing or use --no-history.','Dependency link limits omitted edges; cycles may be incomplete.']
+  }});
+  game.fastTravel('app.py');click('Talk to keeper');
+  const quote=root.find(e=>e.className==='rq-dialogue').textContent;
+  assert.match(root.textContent,/57 lines/);assert.match(root.textContent,/494 bytes/);
+  assert.match(root.textContent,/TODO \/ FIXME/);assert.match(root.textContent,/3 markers/);
+  assert.match(root.textContent,/lib\/guide\.py/);assert.match(root.textContent,/entry\.py/);
+  assert.match(root.textContent,/<b>launch<\/b>/);assert.match(root.textContent,/Record <i>launch<\/i>/);
+  assert.equal(root.find(e=>e.tagName==='B'||e.tagName==='I'),undefined);
+  const info=root.find(e=>e.tagName==='DETAILS');
+  assert.ok(info);assert.match(info.querySelector('summary').textContent,/History.*privacy/i);
+  assert.ok(!info.open);assert.match(info.textContent,/best-effort redaction/);
+  assert.match(root.textContent,/cycles may be incomplete/);
+  click('Back to file');click('Talk to keeper');assert.equal(root.find(e=>e.className==='rq-dialogue').textContent,quote);
+  game.fastTravel('entry.py');click('Talk to keeper');assert.doesNotMatch(root.textContent,/Record <i>launch<\/i>/);
+  game.destroy();
+  const empty=rig([{path:'plain.txt',language:'Text',lines:0}]);
+  empty.game.fastTravel('plain.txt');empty.click('Talk to keeper');
+  assert.match(empty.root.textContent,/0 lines/);assert.doesNotMatch(empty.root.textContent,/undefined bytes|NaN|Latest recorded commit/);
+  assert.match(empty.root.textContent,/History not included/);assert.equal(empty.root.find(e=>e.tagName==='DETAILS'),undefined);
+});

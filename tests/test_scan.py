@@ -252,6 +252,36 @@ class LocalScanner(unittest.TestCase):
             self.assertEqual(w,scan.scan_repo(root))
 
     @unittest.skipUnless(shutil.which('git'),'git unavailable')
+    def test_latest_recorded_subjects_are_scoped_and_redacted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            def git(*args):
+                subprocess.run(['git','-c','user.name=Tester','-c','user.email=none@example.test',
+                    '-c','commit.gpgsign=false','-c','core.hooksPath='+os.devnull,'-C',temp,*args],
+                    capture_output=True,check=True)
+            git('init','-q')
+            sub=root/'pkg'; sub.mkdir()
+            for p in (sub/'main.py',sub/'private.py',sub/'other.py',root/'outside.py'):
+                p.write_text('# start\n')
+            git('add','.'); git('commit','-qm','Record originals')
+            (sub/'main.py').write_text('def launch(): pass\n')
+            git('add','pkg/main.py'); git('commit','-qm','Add launch')
+            (sub/'private.py').write_text('# changed\n')
+            (root/'outside.py').write_text('# changed again\n')
+            git('add','pkg/private.py','outside.py'); git('commit','-qm','token=example')
+            (sub/'untracked.py').write_text('# not in history\n')
+            w=scan.scan_repo(sub)
+            self.assertEqual(w['history']['last_changed'],[
+                {'path':'main.py','subject':'Add launch'},
+                {'path':'other.py','subject':'Record originals'},
+            ])
+            self.assertEqual(scan.scan_repo(sub,max_files=1)['history']['last_changed'],[
+                {'path':'main.py','subject':'Add launch'},
+            ])
+            self.assertNotIn('token=example',json.dumps(w))
+            self.assertIsNone(scan.scan_repo(sub,history=False)['history'])
+
+    @unittest.skipUnless(shutil.which('git'),'git unavailable')
     def test_git_ignore_and_untracked_local_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

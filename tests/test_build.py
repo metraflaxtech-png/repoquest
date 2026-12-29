@@ -70,6 +70,23 @@ class BuildTests(unittest.TestCase):
         self.assertIn("Ink &lt;atlas&gt; @@DATA@@", data)
         self.assertEqual(build.render(w, "night"), data)
 
+    def test_latest_commit_subject_roundtrips_escaped_and_bounded(self):
+        world=fixture()
+        notes=[{'path':'src/main.py','subject':'Add <tag> and </script> 東京'}]
+        world['history']={'contributors':[],'changed':[],'deleted':[],'last_changed':notes}
+        page=Document();page.feed(build.render(world))
+        self.assertEqual(page.scripts,['repoquest-data',None,None])
+        self.assertEqual(json.loads(page.raw)['world'],world)
+        self.assertNotIn('<',page.raw)
+        for bad in (None,[{'path':'else.py','subject':'No'}],
+                    [{'path':'src/main.py','subject':7}],
+                    [{'path':'src/main.py','subject':'x'*101}],
+                    [{'path':'src/main.py','subject':'a\nb'}],
+                    notes*2):
+            world['history']['last_changed']=bad
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                build.render(world)
+
     def test_build_wont_embed_unknown_paths(self):
         for bad in ["/tmp/repo/a.py", "C:/tmp/a.py", "../a.py", "dir\\a.py"]:
             w = fixture()

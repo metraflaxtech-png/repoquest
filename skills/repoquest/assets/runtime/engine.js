@@ -651,9 +651,39 @@
       if(w>200){const spacing=Math.max(1,Math.ceil(r.homes.length/100));for(let i=0;i<r.homes.length;i+=spacing){const o=r.homes[i];rect(c,ox+o.x*scale,oy+o.y*scale,Math.max(1,12*scale),Math.max(1,7*scale),p.shade);}}}
     if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
   }
+  const HISTORY_REDACTION='History names and commit subjects use best-effort redaction. Review before sharing or use --no-history.';
+  function keeperNotes(a,o){
+    const f=o.f, symbols=list(f.symbols).filter(v=>v&&typeof v.name==='string'&&typeof v.kind==='string'),
+      outgoing=list(f.imports).filter(p=>a.lookup.has(p)), incoming=list(f.imported_by).filter(p=>a.lookup.has(p));
+    const pick=items=>items[noise(o.s,53)%items.length];
+    const symbol=v=>v.kind+' '+v.name;
+    const lines=f.lines+' '+(f.lines===1?'line':'lines');
+    const size=lines+(Number.isInteger(f.bytes)&&f.bytes>=0?' · '+f.bytes+' '+(f.bytes===1?'byte':'bytes'):'');
+    const todoCount=(f.todos||0)+' '+(f.todos===1?'marker':'markers');
+    let greetings=[`Welcome to ${leaf(f.path)}. My ledger counts ${lines}.`,`I keep ${lines} of ${f.language||'text'} under this roof.`];
+    if(symbols.length){
+      const item=symbol(pick(symbols));
+      greetings=[`Need directions? The ledger marks ${item} here.`,`My field notes have a page for ${item}. Ask me about the map!`];
+    }else if(outgoing.length){
+      const route=pick(outgoing);
+      greetings=[`Follow my trail to ${route}. The map shows a resolved import.`,`I have a route marked to ${route}. Bring along your dependency ledger!`];
+    }else if(incoming.length){
+      const route=pick(incoming);
+      greetings=[`A traveler from ${route} has a recorded import to this lodge.`,`The atlas marks a trail here from ${route}. Check the ledger for that path.`];
+    }else if(f.todos>0){
+      greetings=[`My cache holds ${todoCount} under TODO / FIXME.`,`There's unfinished business in my ledger: ${todoCount} under TODO / FIXME.`];
+    }
+    const preview=(items,format)=>items.length?items.slice(0,2).map(format).join(' · ')+(items.length>2?' (+'+(items.length-2)+' more)':''):'None recorded';
+    return {quote:pick(greetings),size,todoCount,symbols:preview(symbols,symbol),outgoing:preview(outgoing,p=>p),incoming:preview(incoming,p=>p)};
+  }
   function mount({world,theme='overworld',root,lore=null}={}){
     if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
     const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+    const latestSubject=new Map();
+    for(const v of list(world.history&&world.history.last_changed)){
+      if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
+        latestSubject.set(v.path,v.subject);
+    }
     const shell=el('section','rq');shell.dataset.theme=theme;shell.setAttribute('aria-label','RepoQuest playable atlas');replace(root,shell);
     const top=el('header','rq-top'),brand=el('div','rq-brand'),mark=el('span','rq-seal','✦'),nameplate=el('div'),eyebrow=el('div','rq-kicker','REPOQUEST  /  FIELD ATLAS'),name=el('h2','rq-name',world.repo.name||'Untitled repository');
     nameplate.append(eyebrow,name);brand.append(mark,nameplate);const score=el('div','rq-score');top.append(brand,score);shell.append(top);
@@ -741,8 +771,12 @@
       scope.append(el('strong','',a.objects.length+' of '+total+' eligible files'+(partial?' · partial scan':'')));
       const warnings=list(world.warnings);
       if(partial)scope.append(el('p','','Files outside this scan and their dependency links are not mapped.'));
-      for(const w of warnings)scope.append(el('p','',String(w)));
-      if(!world.history)scope.append(el('p','','History not included in this scan.'));
+      for(const w of warnings)if(!world.history||w!==HISTORY_REDACTION)scope.append(el('p','',String(w)));
+      if(world.history){
+        const info=el('details','rq-history-info');
+        info.append(el('summary','','ⓘ History & privacy'),el('p','',HISTORY_REDACTION));
+        scope.append(info);
+      }else scope.append(el('p','','History not included in this scan.'));
       content.append(scope);
     }
     function panel(){
@@ -761,8 +795,15 @@
         action('Open the quest log →',()=>switchTab('Quests'),true);action('Find a file →',()=>switchTab('Search'),true);
         if(completed)action('View completion card →',()=>{view='complete';panel();},true);return;}
       const o=inspected,f=o.f,path=f.path,back=()=>{view='file';panel();};
-      if(view==='npc'){const sym=list(f.symbols).find(q=>q&&typeof q.name==='string'),extra=lore&&lore.npc&&owns(lore.npc,path)?lore.npc[path]:null;
-        heading('KEEPER’S DIALOGUE',sym?String(sym.name):'Module keeper');const quote=sym?'“You’ll find '+sym.kind+' '+sym.name+' in '+path+'.”':'“My ledger belongs to '+path+'.”';content.append(el('blockquote','rq-dialogue',quote));content.append(el('p','rq-copy',(f.language||'Text')+' · '+f.lines+' lines. '+list(f.imports).length+' resolved imports; '+list(f.imported_by).length+' files depend on this one.'));
+      if(view==='npc'){const notes=keeperNotes(a,o),extra=lore&&lore.npc&&owns(lore.npc,path)?lore.npc[path]:null;
+        heading('KEEPER’S DIALOGUE','Keeper of '+leaf(path),path);
+        content.append(el('blockquote','rq-dialogue','“'+notes.quote+'”'));
+        const ledger=el('dl','rq-keeper-ledger');
+        const pairs=[['Recorded size',(f.language||'Text')+' · '+notes.size],['Symbols recorded',notes.symbols],
+          ['Imports on this map',notes.outgoing],['Imported by on this map',notes.incoming],['TODO / FIXME',notes.todoCount]];
+        if(latestSubject.has(path))pairs.push(['Latest recorded commit for this path',latestSubject.get(path)]);
+        for(const [label,value] of pairs)ledger.append(el('dt','',label),el('dd','',value));
+        content.append(ledger);
         if(typeof extra==='string'&&extra.length<=320)content.append(el('p','rq-copy',extra));action('Back to file',back,true);return;}
       if(view==='ledger'){heading('DEPENDENCY LEDGER',leaf(path),path);for(const [key,label] of [['imports','Imports →'],['imported_by','Imported by ←']]){
         const arr=list(f[key]).filter(p=>a.lookup.has(p));content.append(el('h4','',label+' '+arr.length));if(!arr.length)content.append(el('p','rq-muted','None recorded.'));for(const p of arr){action(p,()=>follow(o,p,key),true);}}
@@ -870,7 +911,7 @@
       if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
       if(phase===1){stand(o,14);s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+o.f.lines+' lines  /  '+list(o.f.imports).length+' resolved imports'};}
       if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
-        const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:symbol?'This lodge records '+symbol.kind+' '+symbol.name+'.':list(o.f.imported_by).length+' mapped files depend on this file.'};}
+        const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).quote};}
       if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
       if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
         s.tourMessage={head:'05  /  '+guardian(o).name.toUpperCase()+' · '+leaf(o.f.path),body:'Largest lodge by line count: '+o.f.lines+' lines.'};}

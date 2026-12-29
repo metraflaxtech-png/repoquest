@@ -468,24 +468,30 @@ def git_history(root, allowed, present, prefix=''):
                    '--format=%x00COMMIT%x00%an%x00%s%x00','--name-status','-z','HEAD','--',*([prefix] if prefix else [])],2*1024*1024)
     if raw is None: return None
     authors,changed,deleted=Counter(),Counter(),{}
-    parts=raw.split(b'\0'); i=0; subject='Commit'
+    latest={}
+    parts=raw.split(b'\0'); i=0; subject=None
     while i<len(parts):
         item=parts[i].lstrip(b'\n'); i+=1
         if not item: continue
         if item==b'COMMIT' and i+1<len(parts):
-            author=_history_field(parts[i],'Contributor'); subject=_history_field(parts[i+1],'Commit')
+            author=_history_field(parts[i],'Contributor'); subject=_history_field(parts[i+1],None)
             authors[author]+=1; i+=2; continue
         if item not in (b'A',b'M',b'D',b'T',b'U',b'X',b'B') or i>=len(parts): continue
         full=os.fsdecode(parts[i]); i+=1
         if not full.startswith(prefix) or not lang_for(full): continue
         path=full[len(prefix):]
         if not lang_for(path): continue
-        if item==b'D' and path not in present and not os.path.lexists(root/full): deleted.setdefault(path,subject)
-        elif path in allowed: changed[path]+=1
+        if item==b'D' and path not in present and not os.path.lexists(root/full): deleted.setdefault(path,subject or 'Commit')
+        elif path in allowed:
+            changed[path]+=1
+            # The first log entry is the latest one recorded for this path.
+            # A redacted subject stays absent; do not substitute an older one.
+            latest.setdefault(path,subject)
     return {
         'contributors':[{'name':k,'commits':v} for k,v in sorted(authors.items(),key=lambda x:(-x[1],x[0]))[:20]],
         'deleted':[{'path':k,'subject':deleted[k]} for k in sorted(deleted)[:50]],
         'changed':[{'path':k,'count':v} for k,v in sorted(changed.items(),key=lambda x:(-x[1],x[0]))[:50]],
+        'last_changed':[{'path':k,'subject':v} for k,v in sorted(latest.items()) if v is not None],
     }
 
 

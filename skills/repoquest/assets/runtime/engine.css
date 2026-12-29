@@ -54,3 +54,12 @@
 .rq-scan strong{display:block;font:700 10px/1.35 ui-monospace,monospace;color:var(--ink);margin:0}.rq-scan p{margin:4px 0 0}
 .rq-hitcount{display:block;margin-top:6px}.rq-pages{display:flex;gap:5px;margin:5px 0}.rq-pages[hidden]{display:none}
 .rq .rq-pagebtn{flex:1;text-align:center;padding:6px 3px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 11px/1.35 system-ui,sans-serif}
+
+/* The privacy notice is a native, tap- and keyboard-operable disclosure. */
+.rq-history-info{margin:5px 0 0}
+.rq-history-info summary{width:fit-content;max-width:100%;font-weight:700;cursor:pointer;color:#384e45}
+.rq-history-info summary:focus-visible{outline:2px solid #b46035;outline-offset:2px}
+.rq-history-info[open] p{padding:7px 8px;background:#f9f1dc;border:1px solid var(--line);border-radius:3px}
+.rq-keeper-ledger{margin:10px 0;font:12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.rq-keeper-ledger dt{margin:6px 0 1px;font-weight:700;color:#586452}
+.rq-keeper-ledger dd{margin:0;padding:0 0 5px;border-bottom:1px solid var(--line);color:#344b40}
