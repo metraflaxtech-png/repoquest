@@ -29,10 +29,13 @@ The recording contains:
   three distinct verified answers break the seals. The recorder checks each against the actual scan, and that
   revisiting the cleared guardian does not award the quest twice.
 * **Eight 960×540 gallery cards** exported directly by the game.
+* **A 1200×630 social preview:** a frame from the recorded RepoQuest map
+  paired with the project’s own wordmark. Its crop and revision are in the manifest.
 * **A 75-second silent release film** in MP4 and WebM. Six ten-second chapters
   open with each world's field card, followed by fifteen seconds of the actual
   Click guardian challenge.
-* **An eight-second GIF from the staged demo:** paste Click, open its world,
+* **An eight-second GIF under 2 MB from the staged demo:** see the featured
+  world at full frame, then paste Click, open its world,
   walk, talk to a keeper and defeat a guardian. The browser scanner reads real
   pinned Git objects from the supplied Click checkout, without making network
   requests. The edit shows the controls, not a benchmark of scan speed.
@@ -44,7 +47,7 @@ FFprobe counts every decoded MP4 and WebM frame; Pillow decodes every GIF frame.
 Open the contact sheets and play the decoded files before replacing any media.
 The [capture manifest](capture-manifest.json) records the exact input and output
 hashes, dimensions, durations and guardian result. Keep the movies with the
-GitHub release; copy the GIF, nine WebPs and gallery cards to their matching
+GitHub release; copy the GIF, nine WebPs, social preview and gallery cards to their matching
 paths. The annotated [legend crops](legend/sources.json) identify their own
 source scene and rectangle; they are game renders rather than separate sprite
 drawings.

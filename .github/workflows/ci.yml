@@ -49,4 +49,6 @@ jobs:
           python tests/integration/verify_site.py "$RUNNER_TEMP/repoquest-site" --min-worlds 8 --strict-current-gallery
           python web/check_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
           python web/check_share.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
+          python web/check_tour_worker.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
           python web/check_transport_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
+          python tests/integration/check_game_controls.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"

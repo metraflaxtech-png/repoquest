@@ -158,6 +158,54 @@ def recording_identity(preflight, battle):
     }
 
 
+def social_preview(clip, commit, output):
+    """Frame the scanned RepoQuest map with its own cover lettering."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    ink, rim, paper, gold = "#162c2c", "#9caca0", "#fff0d0", "#f4ce79"
+    pic = Image.new("RGB", (1200, 630), ink)
+    draw = ImageDraw.Draw(pic)
+    # At the end of the tour the camera is in the biggest file's district,
+    # showing a guardian as well as the buildings and roads. Preserve a
+    # three-to-one scale of the game's native pixels.
+    frame, crop = 108, (0, 48, 768, 318)
+    with Image.open(clip) as frames:
+        if frames.size != (768, 432) or frames.n_frames != 120:
+            raise ValueError("social preview needs the 12-second gallery capture")
+        frames.seek(frame)
+        map_image = frames.convert("RGB").crop(crop)
+    draw.rectangle((21, 164, 1178, 574), fill=rim)
+    pic.paste(map_image.resize((1152, 405), Image.Resampling.NEAREST), (24, 167))
+    for x, y in runpy.run_path(str(ROOT / "wordmark.py"))["pixels"]():
+        a, b = 56 + x * 9, 63 + y * 9
+        draw.rectangle((a, b, a + 8, b + 8), fill=paper)
+
+    def label(x, y, words, size, color):
+        try:
+            font = ImageFont.load_default(size=size)
+        except TypeError:
+            font = ImageFont.load_default()
+        box = font.getbbox(words)
+        glyphs = Image.new("L", (box[2]-box[0], box[3]-box[1]))
+        ImageDraw.Draw(glyphs).text((-box[0], -box[1]), words, font=font, fill=255)
+        scale = size * .8 / glyphs.height
+        mask = glyphs.resize((round(glyphs.width * scale), round(glyphs.height * scale)), Image.Resampling.NEAREST)
+        if x + mask.width > 1180 or y + mask.height > 625:
+            raise ValueError("social preview label extends beyond the card")
+        pic.paste(color, (x, y, x+mask.width, y+mask.height), mask)
+
+    label(56, 26, "CODEBASE FIELD ATLAS", 19, gold)
+    draw.line((616, 49, 616, 132), fill=rim, width=2)
+    label(648, 49, "Files are buildings.", 37, paper)
+    label(648, 99, "Imports are roads.", 37, paper)
+    label(43, 591, "MAP  /  metraflaxtech-png/repoquest", 21, paper)
+    label(879, 591, "REV  /  " + commit[:8], 21, gold)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as f:
+        pic.save(f, format="PNG", optimize=True)
+    return {"source": "media/repoquest.webp", "frame": frame, "crop": crop, "source_commit": commit}
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ("worlds", "output"):
@@ -254,6 +302,9 @@ def run():
                     or asset.stat().st_size >= 3 * 1024**2
                 ):
                     raise ValueError("hero clip failed " + slug)
+        preview_path = dest / "web/social-preview.png"
+        preview = social_preview(media / "repoquest.webp", meta["repoquest"]["commit"], preview_path)
+        images["web/social-preview.png"] = inspect_image(preview_path)
         tours = base / "tours.mp4"
         args2 = []
         for slug in CHAPTERS[1:]:
@@ -349,7 +400,7 @@ def run():
             d["size"] != [768, 432]
             or abs(d["seconds"] - intro["seconds"]) > 0.035
             or d["distinct"] < 30
-            or gif.stat().st_size >= 3 * 1024**2
+            or gif.stat().st_size >= 2_000_000
         ):
             raise ValueError("GIF timing/size/frames failed")
         shutil.copyfile(gif, release / "demo.gif")
@@ -395,11 +446,12 @@ def run():
             "frames": battle["frames"], "fps": battle["fps"],
             "size": [battle["width"], battle["height"]], "sha256": sha(media / "boss.webp"),
         }
-        public = {k: v for k, v in actual.items() if k.startswith(("media/", "release/", "worlds/"))}
+        public = {k: v for k, v in actual.items() if k.startswith(("media/", "release/", "worlds/", "web/"))}
         portable = {
             "schema_version": 3,
             "safe_area": {"source_frames": safe_frames, "chapters": captions, "encounter": battle["text_safe_area"]},
             "intro": intro,
+            "social_preview": preview,
             "hero_worlds": HERO,
             "chapters": CHAPTERS,
             "chapter_seconds": 10,

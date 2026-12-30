@@ -11,7 +11,7 @@ function names(owner,repo) {
 }
 export function validPath(value) {
   return typeof value==='string' && value.length<=4096 && !invalidPart.test(value) &&
-    value.split('/').every(p=>p&&p!=='.'&&p!=='..'&&[...p].length<=255);
+    value.split('/').every(p=>p&&p!=='.'&&p!=='..'&&(p.length<=255||[...p].length<=255));
 }
 export function validRef(value) {
   return typeof value==='string'&&value.length<=512&&value!=='@'&&!value.includes('..')&&!value.includes('@{')&&
@@ -76,4 +76,17 @@ export function coverageNote({scanned_files:n,total_files:m,truncated,tree_sampl
   const count='Showing '+n+' of '+m+' eligible '+(m===1?'file.':'files.');
   if(truncated)return count+' Browser limits applied; use the local CLI for a larger map (up to 1,000 files).';
   return count+(n<m?' Binary or non-UTF-8 files were not mapped.':'');
+}
+
+// A local index: nothing contacts GitHub until the visitor chooses a world.
+export const FAMOUS_REPOS=Object.freeze([
+  'pallets/click','psf/requests','expressjs/express','BurntSushi/ripgrep',
+  'spf13/cobra','pallets/flask','jqlang/jq','vitejs/vite',
+  'facebook/react','vuejs/core','sveltejs/svelte','django/django',
+  'fastapi/fastapi','pytest-dev/pytest','astral-sh/ruff','evanw/esbuild',
+  'gohugoio/hugo','charmbracelet/bubbletea','lodash/lodash','prettier/prettier',
+]);
+export function randomRepository(current,random=Math.random){
+  const options=FAMOUS_REPOS.filter(name=>name.toLowerCase()!==current.toLowerCase());
+  return options[Math.floor(random()*options.length)];
 }

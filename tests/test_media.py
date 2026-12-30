@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +30,33 @@ class MediaTests(unittest.TestCase):
         self.folder = Path(self.tmp.name)
         self.html = self.folder / "world.html"
         self.html.write_text("test input", encoding="utf-8")
+
+    def test_social_preview_uses_recorded_frame_and_does_not_overwrite(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("optional capture dependency: Pillow")
+        clip = MagicMock()
+        clip.size, clip.n_frames = (768, 432), 120
+        frame = Image.new("RGB", clip.size, "#553311")
+        ImageDraw.Draw(frame).rectangle((380, 40, 767, 319), fill="#336699")
+        clip.convert.return_value = frame
+        output = self.folder / "social-preview.png"
+        with patch("PIL.Image.open") as reader:
+            reader.return_value.__enter__.return_value = clip
+            proof = gallery.social_preview(self.folder/"repoquest.webp", "f"*40, output)
+            clip.seek.assert_called_once_with(proof["frame"])
+            with self.assertRaises(FileExistsError):
+                gallery.social_preview(self.folder/"repoquest.webp", "f"*40, output)
+            clip.n_frames = 1
+            with self.assertRaisesRegex(ValueError, "gallery capture"):
+                gallery.social_preview(self.folder/"repoquest.webp", "f"*40, output)
+        self.assertEqual(proof["source_commit"], "f"*40)
+        with Image.open(output) as card:
+            self.assertEqual(card.size, (1200, 630))
+            self.assertEqual(card.getpixel((37, 170)), (85, 51, 17))
+            self.assertEqual(card.getpixel((1162, 560)), (51, 102, 153))
+            self.assertNotEqual(card.getpixel((56, 63)), card.getpixel((30, 63)))
 
     def test_encoders_selected_and_bounds_checked(self):
         args, files, out = media.options([str(self.html), "--webm", str(self.folder / "a.webm")])

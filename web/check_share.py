@@ -5,10 +5,11 @@ import gzip
 import hashlib
 import json
 import mimetypes
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 BASE = 'https://metraflaxtech-png.github.io/repoquest/'
@@ -22,6 +23,19 @@ SOURCE = b'def entry():\n    return 1\n'
 
 def verify(site, executable):
     site = site.resolve()
+    class Meta(HTMLParser):
+        def handle_starttag(self, tag, fields):
+            row = dict(fields)
+            if tag == 'meta':
+                tags[row.get('property') or row.get('name')] = row.get('content')
+    # Share bots on static Pages read the HTML, not client-side mutations.
+    tags = {}
+    Meta().feed((site / 'index.html').read_text(encoding='utf-8'))
+    assert tags['og:type'] == 'website' and tags['twitter:card'] == 'summary_large_image'
+    for prefix in ('og', 'twitter'):
+        assert 'RepoQuest' in tags[prefix + ':title'] and tags[prefix + ':description']
+        assert tags[prefix + ':image'] == BASE + 'social-preview.png' and tags[prefix + ':image:alt']
+    assert (site / 'social-preview.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
     manifest = json.loads((site / 'gallery.json').read_text(encoding='utf-8'))
     click = next(row for row in manifest if row['repo'] == 'pallets/click')
     path = 'src/click/__init__.py'
@@ -122,7 +136,7 @@ def verify(site, executable):
               };
             })()""")
             page.goto(BASE)
-            page.wait_for_function('Number.isFinite(window.firstPreview)')
+            expect(page.locator('#enter-preview')).to_be_enabled()
             first = page.evaluate('window.firstPreview')
             assert first <= 1000, ('first drawn preview in staged no-network fixture', width, first)
             preview = page.locator('#preview-scene')
@@ -133,6 +147,22 @@ def verify(site, executable):
             assert page.locator('.builder input[type="text"]:visible').count() == 1
             a, b = preview.bounding_box(), box.bounding_box()
             assert a['y'] + a['height'] < b['y']
+            # Choose Click, then exclude the currently entered Click and choose
+            # Requests. The former is prebuilt, the latter uses the real worker.
+            picker = page.get_by_role('button', name='Random famous repo')
+            page.evaluate("Math.random=()=>0")
+            picker.focus()
+            picker.press('Enter')
+            page.locator('#play .rq-scene').wait_for()
+            assert page.title() == 'pallets/click · RepoQuest' and not upstream
+            assert page.locator('#repository').input_value() == 'pallets/click'
+            picker.click()
+            expect(page).to_have_title('psf/requests · RepoQuest')
+            assert page.locator('#repository').input_value() == 'psf/requests'
+            assert set(upstream) == {url for url in example_records if '/psf/requests' in url}
+            assert page.locator('meta[property="og:title"]').get_attribute('content') == page.title()
+            assert page.locator('meta[name="twitter:title"]').get_attribute('content') == page.title()
+            page.goto(BASE)
             nav = page.get_by_role('navigation', name='Example repositories')
             assert nav.get_by_role('link').count() == len(examples)
             for label, (repo, core_path) in examples.items():
@@ -169,6 +199,7 @@ def verify(site, executable):
             page.goto(BASE + '?repo=atlas/fixture&file=..%2Fescape')
             page.get_by_text('Invalid world link.', exact=False).wait_for()
             assert not upstream and not page.locator('#play').is_visible()
+            assert page.title() == 'RepoQuest · The codebase field atlas'
             live = BASE + '?repo=atlas/fixture&rev=' + SHA + '&scan=1'
             open_link(live + '&file=' + quote(FILE, safe=''))
             check_source('https://github.com/atlas/fixture/blob/' + SHA + '/' + rawpath)
@@ -182,6 +213,7 @@ def verify(site, executable):
             assert manual.evaluate('e=>e===document.activeElement && e.selectionStart===0 && e.selectionEnd===e.value.length')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'horizontal overflow'
             page.locator('#close').press('Enter')
+            assert page.title() == 'RepoQuest · The codebase field atlas'
             assert page.url == BASE and page.locator('#repository').evaluate('e=>e===document.activeElement')
             assert not errors, errors
             print(f'{width}×{height}: gallery + pinned scan; keyboard building link round-trip; special characters; clipboard fallback')

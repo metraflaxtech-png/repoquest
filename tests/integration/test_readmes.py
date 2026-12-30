@@ -16,7 +16,9 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = ("README.md", "README.zh-TW.md", "README.zh-CN.md", "README.ja.md", "README.ko.md")
 HERO = ("repoquest", "click", "lsd", "color", "branchweft", "giget", "pipenv", "pytest-xdist")
-RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4"
+# Take the label and asset path from the same release as the changelog.
+VERSION = re.search(r"^## (\d+\.\d+\.\d+)\b", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.M)[1]
+RELEASE = f"https://github.com/metraflaxtech-png/repoquest/releases/download/v{VERSION}/demo.mp4"
 
 
 def digest(path):
@@ -164,16 +166,37 @@ class Readmes(unittest.TestCase):
                     self.assertTrue(any(fact["path"] in c and info["facts"]["target"] in c for c in world["cycles"]))
                 if kind=="todo":self.assertEqual(info["facts"]["markers"],fact["todos"]);self.assertGreater(fact["todos"],0)
                 if kind=="boss":
-                    self.assertIn(info["facts"]["kind"],("Cinderwing","Prism moth","Tide basilisk"))
-                    self.assertEqual(info["facts"]["phase"],"question")
+                    species = ("Cinderwing", "Prism moth", "Tide basilisk",
+                               "Kiln tortoise", "Folio owl", "Frost hare",
+                               "Copper millipede", "Mossback colossus")
+                    self.assertIn(info["facts"]["kind"], species)
+                    self.assertEqual(info["facts"]["phase"], "question")
+                    # Recompute the species from the captured public file facts,
+                    # not its path hash or an unverified legend caption.
+                    runtime = ROOT / "skills/repoquest/assets/runtime"
+                    script = """
+                        import {readFileSync} from 'node:fs';
+                        const {structure} = await import(process.argv[1]);
+                        const {guardian} = await import(process.argv[2]);
+                        const f = JSON.parse(readFileSync(0, 'utf8')), role = structure(f);
+                        console.log(JSON.stringify({role, kind: guardian({f, role}).name}));
+                    """
+                    result = json.loads(subprocess.check_output(
+                        ["node", "--input-type=module", "-e", script,
+                         (runtime / "styles.mjs").as_uri(), (runtime / "guardians.mjs").as_uri()],
+                        input=json.dumps(fact), text=True, encoding="utf-8", timeout=20))
+                    self.assertEqual(result, {k: info["facts"][k] for k in ("role", "kind")})
         for slug in (*HERO, "boss"):
             path=ROOT/"media"/(slug+".webp")
             raw=path.read_bytes()
             self.assertLess(len(raw),3*1024*1024)
             shape,frames,time=webp_stats(raw)
-            self.assertIn(shape, ((768,432),(800,450)))
-            self.assertGreaterEqual(frames,40)
-            self.assertGreaterEqual(time,5000)
+            self.assertEqual(shape, (768, 432))
+            if slug in HERO:
+                self.assertEqual((frames, time), (120, 12_000), "same 12-second framing in every world")
+            else:
+                self.assertGreaterEqual(frames, 40)
+                self.assertGreaterEqual(time, 5000)
             key="media/"+path.name
             self.assertEqual((len(raw),digest(path)),(manifest["bytes"][key],manifest["sha256"][key]))
             stats=manifest["images"]["media/"+path.name]
@@ -182,7 +205,7 @@ class Readmes(unittest.TestCase):
         gif=ROOT/"media/demo.gif"
         shape,count,time=gif_stats(gif.read_bytes())
         self.assertIn(shape,((768,432),(800,450)))
-        self.assertLess(gif.stat().st_size,3*1024*1024)
+        self.assertLess(gif.stat().st_size, 2_000_000)
         self.assertGreaterEqual(count,40)
         self.assertTrue(600<=time<=1000)
         self.assertEqual((gif.stat().st_size,digest(gif)),(manifest["bytes"]["media/demo.gif"],manifest["sha256"]["media/demo.gif"]))
@@ -210,6 +233,17 @@ class Readmes(unittest.TestCase):
                 self.assertIn('`?repo=owner/name`', intro[:2000])
                 self.assertIn(base + "?repo=pallets/click", intro[:2000])
                 self.assertIn("```md\n" + badge + "\n```", intro)
+                lead = Anchors()
+                lead.feed(intro)
+                self.assertEqual(lead.images[0], "media/demo.gif")
+                self.assertRegex(intro, r'(?s)src="media/demo.gif"[^>]*></a></h1>\s*'
+                                 r'<p align="center"><strong>[^<>\n]+</strong></p>\s*'
+                                 r'<h2 align="center"><a href="' + re.escape(base) + r'">[^<>\n]+</a></h2>')
+                tours = re.findall(r'<a href="([^"]*/releases/download/[^"]+)">([^<]+)</a>', data)
+                self.assertEqual(len(tours), 1)
+                href, label = tours[0]
+                self.assertEqual(href, RELEASE)
+                self.assertEqual(re.findall(r"v\d+(?:\.\d+)+", label), ["v" + VERSION])
                 self.assertLess(intro.index('src="media/demo.gif"'), intro.index("?repo="))
                 grid = gallery.split('<table', 1)[1].split('</table>', 1)[0]
                 cells = re.findall(r"<td[^>]*>(.*?)</td>", grid, re.S)
@@ -277,15 +311,36 @@ class Readmes(unittest.TestCase):
         self.assertEqual(fight["frames"],180)
         self.assertEqual(sum(c["tour_frames"]+c["slate_frames"] for c in movie.values())+fight["frames"],safe["source_frames"])
         self.assertEqual(safe["source_frames"],900)
+        preview=manifest["social_preview"]
+        key="web/social-preview.png"
+        card=(ROOT/key).read_bytes()
+        self.assertEqual(card[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack(">II", card[16:24]), (1200,630))
+        self.assertEqual((len(card),hashlib.sha256(card).hexdigest()),
+                         (manifest["bytes"][key],manifest["sha256"][key]))
+        self.assertEqual(preview["source"], "media/repoquest.webp")
+        self.assertEqual(preview["source_commit"], manifest["source_commits"]["repoquest"])
+        self.assertTrue(0 <= preview["frame"] < 120)
+        left,top,right,bottom=preview["crop"]
+        self.assertTrue(0 <= left < right <= 768 and 0 <= top < bottom <= 432)
         intro=manifest["intro"]; events=intro["events"]
         self.assertEqual((intro["repo"],intro["commit"]),("pallets/click",manifest["source_commits"]["click"]))
         self.assertEqual(intro["gif_sha256"],manifest["sha256"]["media/demo.gif"])
         self.assertEqual(intro["frames"],8*intro["fps"])
         self.assertTrue(6<=intro["seconds"]<=10)
-        self.assertEqual([e["phase"] for e in events[:4]],["paste","world","walk","keeper"])
-        self.assertTrue(events[2]["moved"]);self.assertTrue(events[3]["dialogue"])
+        self.assertEqual([e["phase"] for e in events[:5]],["preview","paste","world","walk","keeper"])
+        self.assertEqual(intro["schema_version"], 2)
+        self.assertEqual(events[0]["repo"], "metraflaxtech-png/repoquest")
+        self.assertEqual(events[0]["commit"], manifest["source_commits"]["repoquest"])
+        self.assertEqual(events[0]["frames"], intro["fps"])
+        frame=0
+        for event in events:
+            self.assertEqual(event["start"], frame)
+            frame += event["frames"]
+        self.assertEqual(frame, intro["frames"])
+        self.assertTrue(events[3]["moved"]);self.assertTrue(events[4]["dialogue"])
         self.assertTrue(events[-1]["heading"].startswith("Victory"))
-        for i,e in enumerate(events[4:-1],1):
+        for i,e in enumerate(events[5:-1],1):
             self.assertEqual(e["phase"],"guardian-"+str(i))
             self.assertEqual(len(set(e["choices"])),4)
             self.assertIn(e["verified_answer"],e["choices"])

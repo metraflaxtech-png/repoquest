@@ -4,11 +4,27 @@ import { BODIES, HEADS } from './styles.mjs';
 import { npcPos, roadRadius, streets } from './layout.mjs';
 import { guardian } from './guardians.mjs';
 
+// Hand-placed pixels: lit faces are always on the upper-left. The little
+// gaps at the boughs keep silhouettes legible even in the night palette.
 const PINE=[
-  '......i......','.....iti.....','....ittci....','...ittccci...','....tccsci...','..ittccssci..','.itccccsssci.','...cccsssci..',
-  '.itcccccssci.','itccccssssssi','...ccsssssi..','..itcccssssi.','itccccssssssi','..sssssssssi.','.....bbi.....','.....bbi.....'];
-const OAK=['....iiiii.....','..iittcccii...','.ittttcccsti..','ittttccctcccii','itcccttccccsci','icctccccccsssi','iccccccssscssi',
-  '.iscsscccsssi.','..isssssissi..','....ibbbii....','.....ibbi.....','.....ibbi.....'];
+  '.......i.......','......iti......','......itci.....','.....itccsi....','....ittccssi...',
+  '.....cctcsi....','...ittcccssi...','..ittcccssssi..','....ccctcssi...','..iitcccssssi..',
+  '.ittcttccssssi.','itcccccssssssi.','...ssccccsss...','.iittcccsssssi.',
+  'ittcctccsssssii','..csssssisssi..','......ibbi.....','......ibhi.....','.....ibbibi....'];
+const OAK=[
+  '.....iiii.......','...iittcciii....','..ittTtccctcii..','.itTttccctttcci.',
+  '.ittcccsctTtccci','itcccsttcccctssi','itcttcttTccsssci','isctttccccssscci',
+  '.iscccssscctcssi','..isscscccssssi.','...iiissssiii...','.....ibsbbi.....',
+  '.....ibbhbi.....','......ibbbi.....','.....ibbibbi....'];
+const WILLOW=[
+  '.....iiiii.....','...iittcccii...','..ittttccctci..','.itTttcccttcci.',
+  '.itcttcccscttci','itcsscscssctcci','icssccsscscscci','ici.scisscscsii',
+  'ici.ic.csicisci','.i..ic.bsi.c.i.','.i...i.bbi.i...','......ibbi.....',
+  '......ibhi.....','.....ibbibi....'];
+const CACTUS=[
+  '......ii......','.....itci.....','.....itci...i.','..i..itci..ici',
+  '.itciitci..ici','.itciitci..isi','.itcsscciiissi','..issiccccssi.',
+  '.....itciss...','.....itci.....','.....itci.....','....iiccsi....'];
 const HERO=['....iiii....','...irrrri...','..irrrarrri.','.irrrraarri.','....iffti...','...iffftti..','...iiifiii..','..irrrraai..','..irrrrccsi.',
   '..iskkccssi.','...ikgggki..','...ibiiibi..','...ib..ibi..','..ibb..ibbi.'];
 function person(c,x,y,dir,step,keeper=null,t=0){
@@ -44,7 +60,13 @@ function person(c,x,y,dir,step,keeper=null,t=0){
     if(prop===7){rect(c,px+3,py-10,7,5,'#915d45');rect(c,px+5,py-14,3,6,'#c68b55');rect(c,px+5,py-8,2,2,'#544949');} // lute
     return;
   }
-  rect(c,x-6,y-1,13,3,'#535c4d');sprite(c,s,x-7,y-20-(step?1:0),1.5,col,dir==='left');
+  // A quiet inhale and loose scarf, not a whole-character bounce.
+  const breath=!step&&Math.floor(t*1.5)%4===2?1:0,flip=dir==='left';
+  rect(c,x-6,y-1,13,3,'#535c4d');
+  sprite(c,s.slice(0,8),x-7,y-20-(step?1:0)-breath,1.5,col,flip);
+  sprite(c,s.slice(8),x-7,y-8-(step?1:0),1.5,col,flip);
+  if(dir!=='up'){const sign=flip?1:-1;
+    rect(c,x+sign*5-1,y-10-breath,3,2,col.a);rect(c,x+sign*7-1,y-10-breath,2,1,col.r);}
 }
 const shade=(color,amount)=>{
   const n=parseInt(color.slice(1),16),r=Math.round((n>>16)*amount),g=Math.round((n>>8&255)*amount),b=Math.round((n&255)*amount);
@@ -70,8 +92,15 @@ function roof(c,x,y,half,height,style,colors){
     if(style==='cupola'||style==='dome'||style==='arched')span=Math.max(3,Math.round((half+3)*Math.sqrt(Math.max(.04,1-(h/height)**2))));
     if(style==='shed'){span=half+3-Math.floor(h*.39);off=-Math.floor(h*.39);}
     if(style==='saw'){span=half+3-Math.floor(h*.42);off=Math.floor(h*.36);}
-    rect(c,x+off-span,y-height+j,span*2+1,1,j===0?dark:j<3?light:j%4===0?dark:mid);
-    if(j>2&&j%4===2)for(let k=-span+3+(j%8?0:3);k<span;k+=7)rect(c,x+off+k,y-height+j,2,1,light);
+    const row=y-height+j,l=x+off-span,rr=x+off+span,ridge=x+(style==='shed'?half>>2:-(half>>2));
+    rect(c,l,row,2*span+1,1,j<2?dark:mid);
+    if(j>=2){
+      rect(c,l+1,row,Math.max(1,Math.min(ridge-l-1,span)),1,j%4===0?mid:light);
+      rect(c,rr-Math.floor(span*.22),row,Math.floor(span*.22),1,dark);
+      if(j%4===0)for(let k=l+4+(j%8?0:3);k<rr-2;k+=7)rect(c,k,row,4,1,dark);
+      if(j%4===2)for(let k=ridge+2+(j%8?0:3);k<rr-2;k+=7)rect(c,k,row,2,1,light);
+    }
+    rect(c,l,row,1,1,j>2?light:dark);rect(c,rr,row,1,1,dark);
   }
   rect(c,x-half-3,y-1,half*2+7,2,dark);rect(c,x-half-3,y-2,half*2+7,1,light);
 }
@@ -85,18 +114,27 @@ function lantern(c,x,y,t,warm){
   rect(c,x-2,y-14,4,3,warm?(Math.floor(t*5)%4===0?'#ffd89b':'#ffe8b3'):'#d8ac67');
   rect(c,x-2,y-16,4,1,'#807055');
 }
-function building(c,o,t,p,night){
+function building(c,o,t,p,night,baked=false){
   const {x,y,s:seed,half,wall:height}=o,top=y-height;
   let [dark,mid,light,profile]=o.art;
   if(night){dark=shade(dark,.71);mid=shade(mid,.76);light=shade(light,.83);}
   const {role,design}=o,colors=[dark,mid,light],wall=night?'#a39b85':'#dfc69e',wallShadow=night?'#716e69':'#a78d6b',
-    edge=p.ink,pane=night?'#ffd58a':'#aac8bc';
+    edge=p.ink,pane=night?'#ffd58a':'#aac8bc',m=materials(o.r,p);
+  const alpine=o.r.landscape.tree==='fir',fired=o.r.landscape.tree==='fruit';
   rect(c,x-half-3,y+1,half*2+8,3,p.grassDark[o.r.bio]);
   // Every visual facade preserves the original solid base and door footprint.
   rect(c,x-half,top,half*2,height,edge);
   rect(c,x-half+1,top+1,half*2-2,height-2,wall);
   rect(c,x+half-4,top+1,3,height-2,wallShadow);
   rect(c,x-half+1,y-3,half*2-2,2,wallShadow);
+  // Half-timbered snow-country lodges and ochre courses in orchards carry
+  // the landscape into the architecture; roofs still identify the language.
+  if(alpine&&role!=='ruin'){
+    for(const d of [-1,1])for(let i=0;i<Math.min(8,height/2);i++)rect(c,x+d*(half-3-i),top+3+i,2,2,m.timber);
+    rect(c,x-half+1,top+Math.floor(height*.5),half*2-2,1,m.timber);
+  }else if(fired&&role!=='ruin'){
+    for(let j=top+3;j<y-3;j+=4)for(let i=x-half+2+(j%3)*2;i<x+half-4;i+=9)rect(c,i,j,4,1,wallShadow);
+  }
   if(role==='castle'){
     const tower=6+design%4,tx=x-half-2,ty=top-6-design%5;
     rect(c,x-half,top-4,half*2,5,mid);crenel(c,x-half,top-8,half*2,dark,light);
@@ -129,9 +167,9 @@ function building(c,o,t,p,night){
   }else if(role==='forge'){
     roof(c,x,top,half,8+design%4,['shed','saw','hip'][design%3],colors);
     const cx=design%2?x-half+2:x+half-6;rect(c,cx,top-14,6,15,dark);rect(c,cx+1,top-13,4,14,wallShadow);rect(c,cx-1,top-14,8,2,light);
-    smoke(c,cx+2,top-15,t,seed,2);
+
     rect(c,x-half+3,y-11,8,9,dark);rect(c,x-half+4,y-8,6,5,'#db814b');
-    rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
+
     rect(c,x+half-9,top+4,5,6,edge);rect(c,x+half-10,top+5,7,2,light);rect(c,x+half-7,top+6,1,3,mid);
   }else if(role==='lab'){
     // A glass dome and copper ribs over a solid laboratory base.
@@ -162,7 +200,25 @@ function building(c,o,t,p,night){
     // Five footprints read at walking distance: a lantern cupola, paired
     // gables, a stepped longhouse, a low workshop or a plain village roof.
     const rise=10+design%7,form=design%5;
-    if(form===0){
+    if(alpine&&form!==3){
+      // Alpine half-timber hall: a long ridge, deep eaves, and a forward
+      // gable with a carved vent. Its front wall stays the walkable width.
+      roof(c,x,top+1,half,rise-2,'hip',colors);
+      const cx=x+(form%2?-1:1)*Math.floor(half/3),wide=6+form;
+      for(let j=0;j<wide+3;j++)rect(c,cx-j,top-wide-6+j,1+j*2,1,j<2?light:m.rockLight);
+      for(const d of [-1,1])for(let j=0;j<wide+3;j++)rect(c,cx+d*j,top-wide-7+j,2,2,d<0?light:dark);
+      rect(c,cx-1,top-8,3,4,dark);rect(c,cx-5,top-3,11,2,m.timber);
+    }else if(fired&&(form===0||form===2||form===4)){
+      // Orchard lodges have a tiled terrace, a rounded stair pavilion
+      // and a shaded front arcade; there is no triangular chalet roof.
+      roof(c,x,top+1,half,5,'terrace',colors);
+      const cx=x+(form===2?-1:1)*Math.floor(half/2);
+      rect(c,cx-4,top-10,9,8,m.rockLight);rect(c,cx-2,top-9,3,4,dark);
+      roof(c,cx,top-10,5,7,'dome',colors);
+      rect(c,x-half+1,top+1,half*2-2,5,wallShadow);
+      for(let dx=3-half;dx<half-3;dx+=8){rect(c,x+dx,top+2,5,3,edge);rect(c,x+dx+1,top+1,3,1,edge);
+        rect(c,x+dx+5,top+3,2,6,wall);rect(c,x+dx+4,top+8,4,1,m.rockLight);}
+    }else if(form===0){
       roof(c,x,top,half,rise-2,'hip',colors);
       rect(c,x-5,top-rise-4,10,7,dark);windowPane(c,x-3,top-rise-3,6,5,pane,edge);
       roof(c,x,top-rise-3,5,7,'cupola',colors);
@@ -176,7 +232,7 @@ function building(c,o,t,p,night){
     }else if(form===3){
       roof(c,x,top,half,rise,'shed',colors);
       rect(c,x-half+1,top-rise-4,6,9,wallShadow);rect(c,x-half,top-rise-5,8,3,dark);
-      smoke(c,x-half+4,top-rise-6,t,seed);
+
     }else roof(c,x,top,half,rise,profile,colors);
     for(let i=-half+3;i<half-1;i+=9)rect(c,x+i,top+2,1,height-4,wallShadow);
     rect(c,x-half+1,top+1,half*2-2,2,mid);
@@ -206,12 +262,74 @@ function building(c,o,t,p,night){
       rect(c,wx-3,y-9,7,9,'#926d4c');rect(c,wx-4,y-8,9,6,'#a9835b');
       rect(c,wx-4,y-7,9,1,dark);rect(c,wx-4,y-4,9,1,dark);break;
   }
+  if(o.entry){
+    const cx=x-half+2,cy=top-12;
+    // The entry keep has a visible local skyline, not just another flag.
+    // Highland stone and an open clock lantern; in an orchard, a sun mill
+    // with ivory canvas, four lattice sails, and a copper stair pavilion.
+    if(fired){
+      rect(c,cx-5,cy-7,11,22,edge);rect(c,cx-4,cy-6,8,20,m.rockLight);
+      roof(c,cx,cy-6,6,8,'dome',colors);rect(c,cx-3,cy+4,3,6,dark);
+      for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
+        rect(c,cx+dx*i,cy+dy*i,2,2,dark);
+        if(i>=5){const side=dx*dy;rect(c,cx+dx*i+(side>0?-2:1),cy+dy*i,3,2,i%3?'#f4d7a3':m.timber);}
+      }
+      rect(c,cx-1,cy-1,4,4,dark);rect(c,cx,cy,2,2,light);
+    }else{
+      rect(c,cx-5,cy-3,12,21,edge);rect(c,cx-4,cy-4,8,20,m.rockLight);
+      for(const d of [-5,4]){rect(c,cx+d,cy-10,3,9,dark);rect(c,cx+d,cy-10,2,2,light);}
+      rect(c,cx-2,cy-8,5,7,m.timber);rect(c,cx-1,cy-7,3,4,'#f5ca79');
+      roof(c,cx+1,cy-9,7,13,'spire',colors);
+      rect(c,cx+1,cy-28,1,7,edge);rect(c,cx+2,cy-28,9,2,light);rect(c,cx+2,cy-26,6,2,mid);
+      rect(c,cx-2,cy+2,6,6,dark);rect(c,cx-1,cy+3,4,4,'#f3dfaa');rect(c,cx+1,cy+3,1,2,dark);
+    }
+
+  }
+  if(role==='castle'){const cx=x+half-7,cy=top-16;
+    rect(c,cx-1,cy,5,9,wallShadow);rect(c,cx-2,cy,7,2,dark);}
   guildSign(c,o);
   // Common passable doorway and front windows retain consistent affordances.
   rect(c,x-4,y-10,9,10,edge);rect(c,x-3,y-9,7,9,role==='ruin'?'#505951':'#805d4b');
   rect(c,x+2,y-6,1,1,'#f7ca85');rect(c,x-5,y,11,2,'#baad8d');
   if(role==='house'||role==='tower'||role==='ruin')
     windowPane(c,x+(o.propSide>0?-half+3:half-8),y-12,5,6,pane,dark);
+  if(!baked)lodgeLife(c,o,t);
+}
+function lodgeLife(c,o,t){
+  const {x,y,wall,half,role,design,s}=o,top=y-wall;
+  if(role==='forge'){
+    const cx=design%2?x-half+2:x+half-6;
+    smoke(c,cx+2,top-15,t,s,2);rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
+  }else if(role==='castle')smoke(c,x+half-6,top-17,t,s,2);
+  else if(role==='house'&&design%5===3)smoke(c,x-half+4,top-16-design%7,t,s);
+}
+// Rasterize static masonry and a keeper's few animation cels only on a miss.
+// A single bounded sheet per running world avoids hundreds of tiny canvases.
+// Headless drawing without OffscreenCanvas follows exactly the same paint code.
+const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20]};
+function tileSheet(s){
+  const cols=12,rows=12,tw=72,th=88,aw=cols*tw,ah=rows*th;
+  if(!s.c.canvas||typeof OffscreenCanvas==='undefined')return null;
+  if(!s.tiles||s.tiles.theme!==s.theme){
+    const canvas=new OffscreenCanvas(aw,ah),ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    s.tiles={theme:s.theme,canvas,ctx,keys:new Map(),slots:[],cursor:0};
+  }
+  const pool=s.tiles;
+  return (key,x,y,draw)=>{
+    let i=pool.keys.get(key);
+    if(i===undefined){
+      i=pool.cursor;pool.cursor=(i+1)%(cols*rows);
+      if(pool.slots[i]!==undefined)pool.keys.delete(pool.slots[i]);
+      pool.slots[i]=key;pool.keys.set(key,i);
+      const px=i%cols*tw,py=Math.floor(i/cols)*th;
+      pool.ctx.setTransform(1,0,0,1,px,py);pool.ctx.clearRect(0,0,tw,th);
+      draw(pool.ctx);
+    }
+    // Don't blend an entire transparent tile to move a nine-pixel portal.
+    const [l,u,w,h]=TILE_CLIP[key[0]];
+    s.c.drawImage(pool.canvas,i%cols*tw+l,Math.floor(i/cols)*th+u,w,h,x-36+l,y-74+u,w,h);
+  };
 }
 const DYES=['#975754','#5678a4','#735690','#358477','#9f6f38','#5f7963','#a35779','#5c7281'];
 function guildSign(c,o){
@@ -221,19 +339,72 @@ function guildSign(c,o){
   for(let j=0;j<3;j++)rect(c,x+1+j*2,y+1+((n>>(3+j))&1)*2,1,2,'#f7dd9c');
   rect(c,x+1,y+6,2,1,DYES[n%8]);rect(c,x+5,y+6,2,1,DYES[n%8]);
 }
+const materialCache=new WeakMap();
+function materials(r,p){
+  let cache=materialCache.get(r);if(!cache){cache=new WeakMap();materialCache.set(r,cache);}
+  let m=cache.get(p);if(m)return m;
+  const l=r.landscape,native=p.sea==='#2d7580',land=r.bio,wood=land===0&&native;
+  m={ground:wood?l.turf:p.grass[land],low:wood?l.shadow:p.grassDark[land],
+    rim:land===1?'#edf2e6':land===2?'#f0cf94':p.sand,leaf:wood?l.leaf:p.leaf,
+    crown:wood?l.crown:p.crown,tip:wood?l.tip:p.tip,stone:native?l.rock:p.cliff,
+    rockLight:native?l.stone:p.sand,timber:native?l.timber:p.cliff,
+    path:land===0&&native&&l.tree==='fir'?'#abb1a0':p.path,
+    pathRim:land===0&&native&&l.tree==='fir'?'#83948b':p.pathDark,
+    pathSun:land===0&&native&&l.tree==='fir'?'#c9ccb3':p.pathLight};
+  cache.set(p,m);return m;
+}
 function shoreline(c,r,p,cam){
+  const m=materials(r,p);
   function plate(y,inset,col){const x=r.x+inset,w=r.w-2*inset,h=r.h-2*inset;const sy=r.y+y+inset;
     rect(c,x+10,sy,w-20,h,col);rect(c,x+5,sy+3,w-10,h-6,col);rect(c,x+2,sy+6,w-4,h-12,col);rect(c,x,sy+10,w,h-20,col);}
-  plate(6,-3,p.shade);plate(4,-2,p.cliff);plate(1,-1,p.sand);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
-  const lo=r.x+8+Math.max(0,Math.floor((cam.x-r.x-20)/13))*13,hi=Math.min(r.x+r.w-10,cam.x+cam.w+8);
-  for(let xx=lo;xx<hi;xx+=13){const n=noise(xx,r.id);
-    rect(c,xx,r.y+r.h+1,3+n%6,1,p.sand);if(n%3===0)rect(c,xx+3,r.y+r.h-2,2,4,p.cliff);}
+  plate(7,-3,p.shade);plate(5,-2,p.cliff);plate(2,-1,p.sand);plate(0,0,m.rim);plate(-1,3,m.ground);
+  // Buttresses come in ledges, not a dotted border. Break both faces of the
+  // stone and let the grass overhang the outer face in small shelves.
+  const y=r.y+r.h,lo=r.x+9+Math.max(0,Math.floor((cam.x-r.x-36)/19))*19;
+  for(let x=lo;x<Math.min(r.x+r.w-15,cam.x+cam.w+14);x+=19){
+    const n=noise(x,r.id),w=6+n%8;
+    rect(c,x,y-5,w,3,m.ground);rect(c,x+1,y-2,w-2,1,m.low);
+    rect(c,x-2,y,w+2,2,p.sand);rect(c,x+2,y+3,w,2,m.stone);
+    rect(c,x+6,y+4,2,3,p.shade);if(n%3===0)rect(c,x+7,y+6,5,1,p.cliff);
+  }
+}
+function boulder(c,x,y,m,snow=false){
+  rect(c,x-4,y-1,10,3,m.low);rect(c,x-3,y-5,7,6,m.stone);rect(c,x-5,y-3,11,3,m.stone);
+  rect(c,x-2,y-6,5,2,snow?'#eef1e5':m.rockLight);rect(c,x-4,y-4,4,2,snow?'#ddebe7':m.rockLight);
+  rect(c,x+2,y-2,3,2,m.low);
+}
+function drift(c,x,y,n,m,snow){
+  const h=snow?'#edf0e4':m.rim;
+  // A dry ripple and a snow cornice use two broken contours, not speckle.
+  rect(c,x-8,y+1,6,1,m.low);rect(c,x-2,y,6,1,m.low);rect(c,x+4,y-1,4,1,m.low);
+  rect(c,x-3,y-1,7,1,h);if(n%3===0)rect(c,x+4,y-2,5,1,h);
+}
+function bed(c,r,a,p,x,y,t){
+  const m=materials(r,p),bio=r.bio;
+  // One rooted group per large cell, with an uneven footprint. Shelves,
+  // ribbons and cobbles read as connected materials from walking height.
+  const n=noise(x>>4,y>>4,a.seed),v=noise(x>>5,y>>5,a.seed^72);
+  x+=2+(n&7);y+=3+(n>>>4&7);
+  if(bio===2||bio===1){if(n%3===0)drift(c,x,y,n,m,bio===1);
+    else if(n%13===0)boulder(c,x,y,m,bio===1);return;}
+  if(bio===3||bio===5){if(v%4===0){
+    rect(c,x-6,y,8,1,m.low);rect(c,x+2,y-2,1,3,m.low);rect(c,x-2,y-3,6,1,m.rockLight);
+    if(n%2===0)rect(c,x-4,y+2,5,1,m.rockLight);}return;}
+  if(bio===6||bio===4){if(v%6===0){
+    rect(c,x-7,y,14,3,m.low);rect(c,x-4,y-1,10,4,p.sea);rect(c,x-5+Math.floor(t*2+n)%4,y+1,5,1,p.wave);
+    if(n%3===0){rect(c,x+2,y-1,4,2,m.leaf);rect(c,x+2,y-2,2,1,m.tip);}return;}}
+  if(v%4!==0&&n%4!==0)return;
+  const k=Math.floor((Math.sin(t*1.8+n%11)+1)*.6);
+  for(let i=0;i<3;i++){const dx=i*3-4,dy=i===1?-2:0;
+    rect(c,x+dx,y+dy,2,1,m.low);rect(c,x+dx+k,y+dy-2,1,2,m.low);}
+  if(v%7===0){rect(c,x-3,y-3,2,1,m.tip);rect(c,x+1,y-5,2,2,n%2?'#f4d68b':'#dd9b81');}
 }
 // Dense, non-walkable wilderness extends past the last district. Its
 // features live on world coordinates (not the viewport), so they stay put
 // while the camera moves. Work is bounded by the visible area, not repo size.
 function hinterland(c,a,p,cam,t){
   const x0=cam.x-28,y0=cam.y-26,x1=cam.x+cam.w+28,y1=cam.y+cam.h+26;
+  const home=a.start?.r||a.regions[0],m=home?materials(home,p):{leaf:p.leaf,crown:p.crown,tip:p.tip};
   rect(c,cam.x,cam.y,cam.w,cam.h,p.shade);
   const visible=a.regions.filter(r=>r.x<x1&&r.x+r.w>x0&&r.y<y1&&r.y+r.h>y0);
   const covered=(x,y,w,h)=>visible.some(r=>x>=r.x+5&&y>=r.y+6&&x+w<=r.x+r.w-5&&y+h<=r.y+r.h-6);
@@ -269,28 +440,59 @@ function hinterland(c,a,p,cam,t){
     if(n%5===0||n%7===3){rect(c,x-2,y-1,5,2,p.leaf);rect(c,x-2,y-3,2,2,p.crown);rect(c,x+2,y-2,2,2,p.tip);if(n%3===1){rect(c,x-2,y-4,2,1,p.sand);rect(c,x+3,y-3,2,1,p.sand);}continue;}
     const dx=n%4,sz=7+(n>>>7)%6;
     rect(c,x-1,y-6,3,7,p.ink);rect(c,x,y-3,2,3,p.cliff);
-    if(n&1){ // pine: three staggered tiers
+    if(home?.landscape.tree==='fir'?n%5!==0:home?.landscape.tree==='fruit'?n%5===0:n&1){ // pine: three staggered tiers
       for(let v=0;v<3;v++){const half=3+v*2+(sz>>2),top=y-19+v*5;
-        rect(c,x-half+2,top+1,half*2-3,3,p.leaf);rect(c,x-half,top+3,half*2,3,p.leaf);
-        rect(c,x-half+2,top+1,half,2,p.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
-      rect(c,x-2,y-20,4,2,p.crown);
+        rect(c,x-half+2,top+1,half*2-3,3,m.leaf);rect(c,x-half,top+3,half*2,3,m.leaf);
+        rect(c,x-half+2,top+1,half,2,m.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
+      rect(c,x-2,y-20,4,2,m.crown);
     }else{ // broadleaf: a bright crown with two separated leaf clusters
-      rect(c,x-sz+2,y-17,sz*2-3,11,p.leaf);rect(c,x-sz,y-14,sz*2,6,p.leaf);
-      rect(c,x-sz+4,y-19,sz+2,8,p.crown);rect(c,x-sz+2,y-16,sz,4,p.crown);
-      rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,p.tip);
+      rect(c,x-sz+2,y-17,sz*2-3,11,m.leaf);rect(c,x-sz,y-14,sz*2,6,m.leaf);
+      rect(c,x-sz+4,y-19,sz+2,8,m.crown);rect(c,x-sz+2,y-16,sz,4,m.crown);
+      rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,m.tip);
     }
   }
+}
+function garden(c,o,r,m,p){
+  // Thin beds nest against the back wall. The access road sets their axis;
+  // no collision objects, random trees in a road, or imaginary import paths.
+  const sign=o.s%2?1:-1,x=o.x+sign*(o.half+4),y=o.y-o.wall+4,n=o.design;
+  if(r.bio===2){drift(c,x,y-4,n,m,false);if(n%3===0)boulder(c,x+sign*2,y-3,m);return;}
+  if(r.bio===1){boulder(c,x,y-3,m,true);drift(c,x+sign*3,y+1,n,m,true);return;}
+  if(r.bio===4||r.bio===6){
+    rect(c,x-8,y-1,17,3,m.low);rect(c,x-6,y-2,13,4,p.sea);rect(c,x-3,y-1,6,1,p.wave);
+    for(let i=0;i<4;i++){const dx=sign*(i*2-5);rect(c,x+dx,y-7+i%2,1,7-i%2,m.leaf);rect(c,x+dx-1,y-10+i%2,2,4,m.timber);}return;
+  }
+  if(r.bio===3||r.bio===5){for(let i=0;i<3;i++)rect(c,x-6+i*4,y-2+i%2,3,2,m.rockLight);
+    rect(c,x-5,y-5,12,2,m.timber);for(const d of [-5,4])rect(c,x+d,y-7,2,8,m.timber);return;}
+  const fir=r.landscape.tree==='fir',wet=r.landscape.tree==='willow';
+  if(fir){
+    // A retaining wall of uneven schist, and young firs behind it.
+    const width=14+n%8;rect(c,x-width/2,y-2,width,3,m.low);
+    for(let i=0;i<3;i++){
+      const dx=i*5-7,dy=i===1?-3:-1;
+      rect(c,x+dx,y+dy-3,5+i%2,4,m.stone);rect(c,x+dx+1,y+dy-4,4,2,m.rockLight);}
+    if(n%4!==0){const dx=sign*3,scale=n%3===0?1.1:.8;
+      sprite(c,PINE,x+dx-7*scale,y-5-PINE.length*scale,scale,{i:p.shade,b:m.timber,h:m.rockLight,s:m.leaf,c:m.crown,t:m.tip});}
+  }else if(r.landscape.tree==='fruit'){
+    // An espalier in each orchard court: two posts, fruit on trained canes,
+    // a warm earth patch and a clay pot, rather than free-floating flecks.
+    rect(c,x-9,y-2,18,4,m.low);rect(c,x-8,y-2,16,2,'#bb965d');
+    for(const d of [-7,6]){rect(c,x+d,y-10,2,11,m.timber);rect(c,x+d,y-10,2,1,m.rockLight);}
+    rect(c,x-6,y-8,12,1,m.timber);rect(c,x-6,y-4,12,1,m.timber);
+    for(let i=0;i<3;i++){const dx=i*4-5,dy=(n>>(i*2))%3;
+      rect(c,x+dx,y-8+dy,5,3,m.leaf);rect(c,x+dx,y-9+dy,3,2,m.tip);rect(c,x+dx+2,y-7+dy,2,2,'#dd915f');}
+    if(n%3===0){rect(c,x+8,y-4,4,4,'#b57451');rect(c,x+7,y-5,6,2,'#d4a366');}
+  }else{boulder(c,x,y-1,m);if(wet){rect(c,x+3,y-10,2,9,m.leaf);rect(c,x+2,y-12,3,4,m.timber);}}
 }
 function terrain(c,a,r,p,cam,t){
   shoreline(c,r,p,cam);
   const gx=Math.max(r.x+8,cam.x-8),gy=Math.max(r.y+5,cam.y-8),ex=Math.min(r.x+r.w-8,cam.x+cam.w+10),ey=Math.min(r.y+r.h-7,cam.y+cam.h+10);
-  for(let yy=Math.floor(gy/8)*8;yy<ey;yy+=8)for(let xx=Math.floor(gx/8)*8;xx<ex;xx+=8){
-    const n=noise(xx>>3,yy>>3,a.seed);
-    const x=xx+(n&3),y=yy+(n>>>3&3);if(x<r.x+8||y<r.y+5)continue;
-    const g=p.grassDark[r.bio],sway=Math.floor((Math.sin(t*2+n%17)+1)*.75);
-    if(n%5===0){rect(c,x,y,2,1,g);rect(c,x+1+sway,y-2,1,3,g);rect(c,x+3,y-1,1,2,g);}
-    else if(n%7===2){rect(c,x,y,2,1,g);rect(c,x+2,y+1,2,1,g);}
-    else if(n%13===0){rect(c,x,y+1,1,3,g);rect(c,x-1+sway,y,3,1,r.bio===3?'#edf0dc':(n%2?'#eed8a1':'#dba383'));}
+  for(let yy=Math.ceil(gy/16)*16;yy<ey-8;yy+=16)
+    for(let xx=Math.ceil(gx/16)*16;xx<ex-8;xx+=16)bed(c,r,a,p,xx,yy,t);
+  const m=materials(r,p);
+  for(const o of r.homes){
+    if(o.x<cam.x-40||o.x>cam.x+cam.w+40||o.y<cam.y-14||o.y>cam.y+cam.h+70)continue;
+    garden(c,o,r,m,p);
   }
   // The landing and spine join footbridges; residential lanes turn with the plots.
   const spine=r.x+25;
@@ -298,8 +500,8 @@ function terrain(c,a,r,p,cam,t){
   // visible at quiet crossings and lay wider courses on the through route.
   const walk=(x,y,xx,yy,load)=>{
     if(xx<cam.x-8||x>cam.x+cam.w+8||yy<cam.y-8||y>cam.y+cam.h+8)return;
-    const n=roadRadius(load);rect(c,x-n-1,y-n-1,xx-x+2*n+3,yy-y+2*n+3,p.pathDark);
-    rect(c,x-n,y-n,xx-x+2*n+1,yy-y+2*n+1,load?p.path:p.grassDark[r.bio]);
+    const n=roadRadius(load);rect(c,x-n-1,y-n-1,xx-x+2*n+3,yy-y+2*n+3,m.pathRim);
+    rect(c,x-n,y-n,xx-x+2*n+1,yy-y+2*n+1,load?m.path:m.low);
   };
   walk(r.x+4,r.gate,spine,r.gate,r.quayLeft);walk(spine,r.gate,r.x+r.w-5,r.gate,r.quayRight);
   let previous=r.gate;
@@ -312,22 +514,33 @@ function terrain(c,a,r,p,cam,t){
     if(lane[0][1]<cam.y-40||lane[0][1]>cam.y+cam.h+40)continue;
     // Border first, then fill: bends have one continuous worn edge, not seams.
     for(const rim of [1,0])for(let i=1;i<lane.length;i++){
-      const load=lane.loads[i-1],radius=roadRadius(load)+rim,color=rim?p.pathDark:load?p.path:p.grassDark[r.bio];
+      const load=lane.loads[i-1],radius=roadRadius(load)+rim,color=rim?m.pathRim:load?m.path:m.low;
       const [x,y]=lane[i-1],[xx,yy]=lane[i];
       if(xx<cam.x-8||x>cam.x+cam.w+8)continue;
       rect(c,x-radius,Math.min(y,yy)-radius,xx-x+2*radius+1,Math.abs(yy-y)+2*radius+1,color);
     }
   }
+  for(const lane of r.lanes){
+    if(lane[0][1]<cam.y-38||lane[0][1]>cam.y+cam.h+32)continue;
+    for(let j=1;j<lane.length;j++){
+      const [l,y]=lane[j-1],[h,yy]=lane[j];if(y!==yy||h-l<7)continue;
+      const rad=roadRadius(lane.loads[j-1]);
+      for(let x=Math.ceil(Math.max(l+2,cam.x-6)/12)*12;x<Math.min(h-2,cam.x+cam.w+6);x+=12){
+        const n=noise(x,y,a.seed);rect(c,x,y-rad-2,3+n%3,1,m.low);
+        if(rad>1){rect(c,x-1,y-rad,4,1,m.pathSun);if(n%2===0)rect(c,x+2,y+rad-1,3,1,m.pathRim);}
+      }
+    }
+  }
   for(const o of r.homes){if(o.x<cam.x-28||o.x>cam.x+cam.w+28||o.y<cam.y-28||o.y>cam.y+cam.h+4)continue;
-    const ly=o.lane[o.join][1],rad=roadRadius(o.traffic);rect(c,o.x-rad,o.y,rad*2+1,ly-o.y,o.traffic?p.path:p.grassDark[r.bio]);
-    const n=o.s;for(let i=0;i<4;i++)rect(c,o.x-9+i*6,ly-3+noise(i,n)%6,2+(n%2),1,p.pathDark);
+    const ly=o.lane[o.join][1],rad=roadRadius(o.traffic);rect(c,o.x-rad,o.y,rad*2+1,ly-o.y,o.traffic?m.path:p.grassDark[r.bio]);
+    const n=o.s;for(let i=0;i<4;i++)rect(c,o.x-9+i*6,ly-3+noise(i,n)%6,2+(n%2),1,m.pathRim);
   }
   for(const q of r.squares){if(q.x<cam.x-24||q.x>cam.x+cam.w+24||q.y<cam.y-32||q.y>cam.y+cam.h+30)continue;
     const {x,y,n}=q,wide=17+n%5;
     // Low clipped corners and broken courses of cobbles mark a little public square.
-    rect(c,x-wide+4,y-17,wide*2-7,29,p.pathDark);rect(c,x-wide,y-13,wide*2+1,21,p.pathDark);
-    rect(c,x-wide+5,y-16,wide*2-9,27,p.path);rect(c,x-wide+1,y-12,wide*2-1,19,p.path);
-    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const v=noise(i,j,n);if(v%3!==1)rect(c,x-14+i*6+j%2*2,y-11+j*4,3+v%3,1,v%2?p.pathDark:p.pathLight);}
+    rect(c,x-wide+4,y-17,wide*2-7,29,m.pathRim);rect(c,x-wide,y-13,wide*2+1,21,m.pathRim);
+    rect(c,x-wide+5,y-16,wide*2-9,27,m.path);rect(c,x-wide+1,y-12,wide*2-1,19,m.path);
+    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const v=noise(i,j,n);if(v%3!==1)rect(c,x-14+i*6+j%2*2,y-11+j*4,3+v%3,1,v%2?m.pathRim:m.pathSun);}
   }
 }
 function squareFurnishing(c,q,p,t,night){
@@ -366,10 +579,34 @@ function tree(c,d,r,p,t){
       rect(c,x,y-13,2,14,'#996d46');rect(c,x-6,y-12,14,2,'#916946');
       rect(c,x-3,y-13,7,8,'#caa668');rect(c,x-2,y-18,5,5,'#e1bf81');rect(c,x-3,y-11,7,1,'#99694d');return;}
   }
-  const spruce=r.bio===1||r.bio===3||n%3===0,rows=spruce?PINE:OAK,sz=n%4===0?1:2, off=Math.floor((Math.sin(t*2+n%13)+1)*.55);
-  rect(c,x-6*sz,y-1,13*sz,2*sz,p.grassDark[r.bio]);
-  const colors={i:p.shade,b:'#835f43',s:p.leaf,c:p.crown,t:r.bio===3?'#d4e1cf':p.tip};
-  sprite(c,rows,x-7*sz+off,y-rows.length*sz,sz,colors);
+  const m=materials(r,p),hab=r.landscape.tree;
+  if(r.bio===2&&k!==1){
+    if(n%4===0){boulder(c,x-3,y,m);boulder(c,x+4,y+1,m);return;}
+    const size=n%2?1:1.5;rect(c,x-5,y,11,2,m.low);
+    sprite(c,CACTUS,x-7*size,y-CACTUS.length*size,size,{i:'#526b59',c:'#81a07a',s:'#627f66',t:'#b0ba83'});
+    if(n%3===0)rect(c,x,y-CACTUS.length*size,3,2,'#de9b88');return;
+  }
+  if((r.bio===3||r.bio===5)&&k===2){
+    // Paired fence posts and lap joints frame a street lamp, facing the road.
+    for(const off of [-8,0,8]){rect(c,x+off,y-7,3,8,m.timber);rect(c,x+off,y-8,2,2,m.rockLight);}
+    rect(c,x-7,y-5,16,2,m.timber);rect(c,x-7,y-3,16,1,m.rockLight);lantern(c,x+8,y,t,true);return;
+  }
+  if(r.bio===6&&n%3===1){for(let i=0;i<6;i++){
+    const k=i*3-8,dy=(i*7+n)%6;rect(c,x+k,y-12+dy,1,12-dy,m.leaf);rect(c,x+k-1,y-16+dy,3,5,'#8d7954');}
+    return;}
+  const fir=r.bio===1||r.bio===3||hab==='fir'&&n%4!==0||hab==='juniper'&&n%2===0;
+  const rows=r.bio===6||hab==='willow'&&n%4!==0?WILLOW:fir?PINE:OAK;
+  const sz=n%4===0?1:1.5,off=Math.round(Math.sin(t*1.6+n%13));
+  rect(c,x-6*sz,y-1,13*sz,2*sz,m.low);
+  const snow=r.bio===1;
+  const colors={i:p.shade,b:m.timber,h:m.rockLight,s:m.leaf,c:snow?'#8daba1':m.crown,
+    t:snow?'#e7eee4':m.tip,T:snow?'#f7f5e5':m.rockLight};
+  // Sway just the crown, not the point at which the tree meets the ground.
+  const top=rows.length-4,left=x-7*sz,root=y-rows.length*sz;
+  sprite(c,rows.slice(0,top),left+off,root,sz,colors);sprite(c,rows.slice(top),left,root+top*sz,sz,colors);
+  if(rows===OAK&&hab==='fruit'&&r.bio===0)for(const [dx,dy] of [[-3,4],[2,6],[-1,9],[4,3]]){
+    rect(c,x+dx*sz+off,root+dy*sz,2,2,'#bb7051');rect(c,x+dx*sz+off,root+dy*sz,1,1,'#f2ae6d');}
+
 }
 // A district's public landmark is visible from the ferry landing. Repeat
 // its materials at the squares so large districts retain their identity.
@@ -398,6 +635,11 @@ function civic(c,x,y,kind,p,t){
     for(const dx of [-12,10])rect(c,x+dx,y-18,3,16,wood);rect(c,x-15,y-21,31,4,wood);
     for(let i=0;i<8;i++){const xx=x-13+i*4,yy=y-21+(i%3);rect(c,xx,yy,4,5,p.leaf);rect(c,xx,yy+3,2,2+i%4,p.crown);
       if(i%2)rect(c,xx,yy+3,2,2,'#db9cb2');}
+  }else if(kind===6){ // A reed-thatched stilt shelter over the peat.
+    rect(c,x-12,y-8,24,4,'#785f4e');for(const dx of [-10,-3,7])rect(c,x+dx,y-10,2,12,wood);
+    rect(c,x-9,y-17,19,10,'#ad976c');rect(c,x-2,y-15,5,7,ink);
+    roof(c,x,y-15,12,8,'hip',[ink,'#8c9471','#c3bb86']);
+    rect(c,x-13,y+2,7,1,p.wave);rect(c,x+2,y+3,8,1,p.wave);
   }else{ // Raised signal watchtower with a view over both approaches.
     for(const dx of [-7,6])rect(c,x+dx,y-19,3,19,wood);
     for(let i=0;i<10;i++){rect(c,x-6+i,y-12+i,2,2,'#a1815e');rect(c,x+6-i,y-12+i,2,2,'#a1815e');}
@@ -405,7 +647,11 @@ function civic(c,x,y,kind,p,t){
     roof(c,x,y-25,10,8,'gable',[ink,tile,'#a8bed0']);pole(10,34,'#c48359');
   }
 }
-function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,p.grassDark[r.bio]);civic(c,x,y,r.bio,p,t);}
+function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);civic(c,x,y,r.bio,p,t);
+  // A direction board at the quay, never on a traversable lane.
+  rect(c,r.x+33,r.gate-14,2,11,p.cliff);rect(c,r.x+29,r.gate-15,10,4,p.ink);
+  rect(c,r.x+30,r.gate-14,8,2,p.sand);rect(c,r.x+38,r.gate-14,2,1,p.sand);
+}
 // Non-interactive wildlife uses absolute seeded loops, so playback can be
 // sought in any order and the animals never become phantom collision objects.
 function critter(c,x,y,t,seed){
@@ -477,7 +723,7 @@ function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,
   if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
   else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
 function creature(c,o,x,y,k,t,cleared=false){
-  const g=guardian(o),kind=o.s%3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
+  const g=guardian(o),kind=g.name==='Cinderwing'?0:g.name==='Prism moth'?1:g.name==='Tide basilisk'?2:3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
     lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
   const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
   rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
@@ -494,12 +740,14 @@ function creature(c,o,x,y,k,t,cleared=false){
         bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
       }
     }
-  }else{
+  }else if(kind===2){
     const sway=Math.round(Math.sin(phase)*2);
     block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
     block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
     for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
   }
+  if(g.name==='Kiln tortoise'&&!cleared){const w=Math.floor((t*2)%3);
+    block(0,-15-w,2,2,g.light);block(1,-18-w,1,1,g.spark);}
   sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
     {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
 }
@@ -518,7 +766,16 @@ function battle(c,b,t,still){
   const hit=b.phase==='hit'||b.phase==='victory';
   const recoil=!still&&b.attempts&&age<.36?Math.round(Math.sin(age*32)*(1-age/.36)*(hit?5:2)):0;
   creature(c,b.o,75+recoil,119,3,still?0:t,won);
-  if(!still&&b.attempts&&age<.9){
+  if(b.phase==='victory'){
+    // The four-piece compass stamp snaps shut around the opened seal.
+    // Reduced motion goes straight to the same steady final emblem.
+    const v=still?1:Math.min(1,age/.52),sx=346,sy=142,pad=Math.round((1-v)*7);
+    for(const [dx,dy] of [[-1,0],[0,-1],[1,0],[0,1]]){
+      const px=sx+dx*(7+pad),py=sy+dy*(5+pad);
+      rect(c,px-1,py-1,3,3,g.light);rect(c,px,py-1,1,1,g.spark);}
+    rect(c,sx-3,sy-1,7,3,g.light);rect(c,sx-1,sy-3,3,7,g.light);rect(c,sx,sy,1,1,g.sky);
+  }
+  if(!still&&b.attempts&&age<(b.phase==='victory'?.55:.65)){
     for(let i=0;i<9;i++){const u=i*2.399,d=12+age*32;
       rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,hit?g.spark:g.light);}
   }
@@ -596,40 +853,68 @@ function render(s,t){
   if(s.still)t=0;
   const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
   s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
-  const visible=a.regions.filter(r=>r.x<=cam.x+w+24&&r.x+r.w>=cam.x-24&&r.y<=cam.y+h+32&&r.y+r.h>=cam.y-24);
-  const beat=Math.floor(t*10);
-  function ground(g){
-    const time=beat/10;hinterland(g,a,p,cam,time);
-    for(const b of a.bridges)ferryWater(g,b,p,cam,time);
-    for(const r of visible)terrain(g,a,r,p,cam,time);
-    for(const b of a.bridges)if(b.x<cam.x+w&&b.x+b.w>cam.x&&b.y<cam.y+h&&b.y+b.h>cam.y)bridge(g,b,p,cam);
+  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
+  const visible=visibleAt(cam);
+  function ground(g,v,regions){
+    hinterland(g,a,p,v,0);
+    for(const b of a.bridges)ferryWater(g,b,p,v,0);
+    for(const r of regions)terrain(g,a,r,p,v,0);
+    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
   }
-  // Only the grass tips and glints move in this layer. Reuse one native
-  // pixel buffer between those steps, but repaint on every camera change.
-  // Actors, walking and input still receive every animation frame.
+  // A small world-aligned overscan lets the camera move pixel by pixel
+  // without repainting every lawn. Live bridge glints never invalidate it.
+  const rim=32;
   if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
     let bg=s.ground;
-    if(!bg||bg.canvas.width!==w||bg.canvas.height!==h){
-      const buffer=new OffscreenCanvas(w,h);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
+    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
+      const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
     }
-    if(bg.x!==cam.x||bg.y!==cam.y||bg.theme!==s.theme||bg.beat!==beat){
-      Object.assign(bg,{x:cam.x,y:cam.y,theme:s.theme,beat});bg.ctx.setTransform(1,0,0,1,-cam.x,-cam.y);ground(bg.ctx);
+    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
+      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
+      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
     }
-    c.drawImage(bg.canvas,cam.x,cam.y);
-  }else ground(c);
-  const actors=[];
+    c.drawImage(bg.canvas,bg.x,bg.y);
+  }else ground(c,cam,visible);
+  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
+    // Reflection pairs deliberately avoid the bridge deck in either direction.
+    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
+      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
+      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
+  }
+  const actors=[],tile=tileSheet(s);
   for(const r of visible){
     if(near(r.x+110,r.y+29))actors.push({y:r.y+29,draw:()=>vista(c,r,p,t)});
     for(const q of r.squares)if(near(q.x,q.y))actors.push({y:q.y-7,draw:()=>q.n%3!==2?civic(c,q.x,q.y-10,r.bio,p,t):squareFurnishing(c,q,p,t,s.theme==='night')});
     ambient(c,a,r,t,near,actors,s.theme==='night',p);
-    for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>tree(c,d,r,p,t)});
-    for(const o of r.homes){if(!near(o.x,o.y,50))continue;
-      actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
+    for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>{
+      if(!tile){tree(c,d,r,p,t);return;}
+      const sway=Math.round(Math.sin(t*1.6+d.n%13)),flicker=r.bio===5?Math.floor(t*3+d.n)%2:0;
+      const flame=r.bio===3||r.bio===5?Number(Math.floor(t*5)%4===0):0;
+      tile('t'+[r.id,d.x,d.y,sway,flicker,flame].join(':'),d.x,d.y,g=>tree(g,{...d,x:36,y:74},r,p,t));
+    }});
+    for(const o of r.homes){if(!near(o.x,o.y,74))continue;
+      actors.push({y:o.y,draw:()=>{if(!tile){building(c,o,t,p,s.theme==='night');return;}
+        tile('b:'+o.f.path,o.x,o.y,g=>building(g,{...o,x:36,y:74},0,p,s.theme==='night',true));lodgeLife(c,o,t);}});
       const path=o.f.path, n=npcPos(o);
-      actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper,s.still?0:t)});
-      if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
+      actors.push({y:n.y,draw:()=>{
+        const k=o.keeper,phase=(t/(2.2+k.idle*.54)+k.phase)%1,active=phase>.52&&phase<.76;
+        if(!tile){person(c,n.x,n.y,'down',0,k,t);return;}
+        const cel=(active?2:0)+(k.prop===2&&Math.floor(t*5)%4===0?1:0);
+        tile('k'+cel+':'+path,n.x,n.y,g=>person(g,36,74,'down',0,k,t));}});
+      if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>{
+        const cleared=s.beaten.has(path);
+        if(!tile){boss(c,o,t,cleared);return;}
+        // Eight hand-stepped poses per gait; the player and camera remain independent.
+        const cel=Math.floor(t*2.5*8/(2*Math.PI))%8,pose=cel*(2*Math.PI)/(2.5*8);
+        tile('g'+cel+Number(cleared)+':'+path,o.x-o.half-9,o.y+4,g=>creature(g,o,36,74,1.35,pose,cleared));
+      }});
       if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
-      if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
+      if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>{
+        const x=o.x-o.half+1,y=o.y+9;
+        if(!tile){portal(c,x,y,t);return;}
+        const cel=Math.floor(t*3*6/(2*Math.PI))%6;
+        tile('v'+cel,x,y,g=>portal(g,36,74,cel*(2*Math.PI)/18));
+      }});
     }
     for(const o of a.relics)if(o.r===r&&near(o.x,o.y))actors.push({y:o.y,draw:()=>relic(c,o)});
   }
@@ -641,11 +926,17 @@ function render(s,t){
     for(const trail of s.trails){c.lineWidth=trail.width;c.beginPath();trail.points.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.stroke();}c.restore();}
   if(!s.still&&s.theme!=='night'){const dusk=(1-Math.cos(t*Math.PI/70))*.065;
     c.save();c.globalAlpha=dusk;rect(c,cam.x,cam.y,cam.w,cam.h,'#aa663d');c.restore();}
-  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2)});
+  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2,null,t)});
   actors.sort((x,y)=>x.y-y.y);for(const item of actors)item.draw();
+  if(s.guideBattle&&s.encounter?.phase==='victory'){
+    const b=s.encounter,o=b.o,age=Math.max(0,t-b.effectAt);
+    if(s.still||age<.55){const radius=s.still?5:3+age*16,g=guardian(o);
+      for(let i=0;i<6;i++){const angle=i*Math.PI/3;
+        rect(c,o.x-o.half-9+Math.cos(angle)*radius,o.y-14+Math.sin(angle)*radius,2,2,g.spark);}}
+  }
   mapCaption(c,s,cam);
   c.restore();
-  if(s.encounter&&!s.tourMessage){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
+  if(s.encounter&&!s.tourMessage&&!s.guideBattle){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
   if(s.tourMessage)tourCaption(c,s.tourMessage,w,h);
 }
 function tourCaption(c,message,w,h){
@@ -675,9 +966,9 @@ function tourCaption(c,message,w,h){
 function mapPaint(c,a,x,y,w,h,p,player){
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
   for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
-  for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),p.grass[r.bio]);
+  for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),materials(r,p).ground);
     if(w>200){const spacing=Math.max(1,Math.ceil(r.homes.length/100));for(let i=0;i<r.homes.length;i+=spacing){const o=r.homes[i];rect(c,ox+o.x*scale,oy+o.y*scale,Math.max(1,12*scale),Math.max(1,7*scale),p.shade);}}}
   if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
 }
 
-export { building, civic, mapPaint, render, tourCaption };
+export { building, civic, creature, mapPaint, person, render, tourCaption };

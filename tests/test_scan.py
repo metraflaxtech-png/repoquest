@@ -25,6 +25,11 @@ def indexed(world):
 
 
 class Languages(unittest.TestCase):
+    def test_namespaced_project_headers_only(self):
+        w=mapped({'src/main.c':'#include <os/memory.h>\n#include <stdio.h>\n#include <../private/key.h>\n#include <other/memory.h>\n',
+                  'include/os/memory.h':'typedef int page_t;', 'include/stdio.h':'', 'private/key.h':'', 'lib/memory.h':''})
+        self.assertEqual(indexed(w)['src/main.c']['imports'],['include/os/memory.h'])
+
     def test_python_packages_symbols_and_cycles(self):
         w=mapped({'pkg/a.py':'from . import b\nfrom unrelated import x\nclass Example: pass\nasync def make(): pass\n',
                   'pkg/b.py':'from pkg.a import Example\nfrom .a import make\n',

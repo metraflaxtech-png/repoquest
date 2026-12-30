@@ -1,6 +1,6 @@
 // Pack files into districts, route their imports, and find walkable paths.
 import { clamp, hash, list, noise, owns } from './shared.mjs';
-import { largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } from './styles.mjs';
+import { habitat, largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } from './styles.mjs';
 
 // The district crest follows the folder's purpose. Named districts take
 // precedence over their file extensions (a test in Python is still a test).
@@ -11,10 +11,18 @@ function districtKind(key,files){
     /^(?:assets?|media|public|static|images?|icons?|fonts?|art|textures?)$/.test(k)?4:
     /^(?:[.]?configs?|[.]devcontainer|[.]vscode|[.]husky|settings|scripts?|build|cmake|tools?|infra|devops)$/.test(k)?3:
     /^(?:src|lib|packages?|app|crates|cmd|compiler|internal|include)$/.test(k)?0:-1;
-  const direct=folder(key.toLowerCase());if(direct>=0)return direct;
-  const votes=[0,0,0,0,0,0];
+  const wet=k=>/^(?:_?vendor(?:ed|s)?|third[_-]?party|legacy|obsolete|deprecated)$/.test(k);
+  const direct=wet(key.toLowerCase())?6:folder(key.toLowerCase());if(direct>=0)return direct;
+  // Explicit source subdistricts use their own purpose rather than the src/
+  // wrapper that used to give every part of a large repository one biome.
+  if(key.includes('/')){const leaf=key.toLowerCase().split('/').at(-1),nested=wet(leaf)?6:folder(leaf);
+    if(nested>=0)return nested;
+    if(/^(?:api|apis|server|platform|controllers?|scheduler|kernel|controlplane|runtime)$/.test(leaf))return 3;
+    if(/^(?:editor|workbench|client|ui|views?|templates?)$/.test(leaf))return 4;
+  }
+  const votes=[0,0,0,0,0,0,0];
   for(const f of files){const parts=f.path.toLowerCase().split('/'),base=parts.pop();
-    let kind=parts.map(folder).find(v=>v>=0);
+    let kind=parts.some(wet)?6:parts.map(folder).find(v=>v>=0);
     if(kind==null)kind=/^(?:test_|.*[.]test[.])/.test(base)?1:
       /^(?:Markdown|Text)$/.test(f.language)?2:/^(?:Config|Make|JSON|TOML|YAML|Docker|CMake)$/.test(f.language)?3:0;
     votes[kind]++;}
@@ -79,7 +87,12 @@ function guardianTier(f){
 }
 function makeAtlas(w){
   const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
-  for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
+  const declared=new Map();
+  for(const r of list(w.regions))if(r&&typeof r.name==='string')for(const path of list(r.paths))
+    if(typeof path==='string'&&(r.name==='.'?!path.includes('/'):path.startsWith(r.name+'/'))&&!declared.has(path))declared.set(path,r.name);
+  const district=path=>declared.get(path)||(path.includes('/')?path.split('/')[0]:'.');
+  for(const f of files){const key=district(f.path);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
+  const landscape=habitat(files);
   const regions=[],lookup=new Map(),objects=[];
   const keys=[...grouped.keys()].sort(), gap=22, margin=14;
   // Start in application code when a capped scan also contains examples or
@@ -95,7 +108,7 @@ function makeAtlas(w){
       (/^(?:src|source|lib|app|cmd|pkg|crates|packages|internal|include)$/.test(bits[0])?1:0);
   };
   let landing=null,best=-1;for(const f of files){const rank=priority(f);if(rank>best){landing=f;best=rank;}}
-  const entryKey=landing?(landing.path.includes('/')?landing.path.split('/')[0]:'.'):null,hist=w.history||{};
+  const entryKey=landing?district(landing.path):null,hist=w.history||{};
   const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
   const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
   const laneStep=85,laneStart=120;
@@ -103,7 +116,7 @@ function makeAtlas(w){
     const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
     const w=Math.max(146,cols*75+48+(cols>=3?58:0)),h=rows*laneStep+82+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
     regions.push({id:i,key:k,files:g,cols,rows,w,h,lanes:[],squares:[],
-      bio:districtKind(k,g),homes:[],deco:[]});}
+      bio:districtKind(k,g),landscape,homes:[],deco:[]});}
   // Pack tall districts first. Each shelf has its own width and a single
   // west spine: unlike a rectangular grid, a large district doesn't impose
   // its dimensions on every district in the same column.
@@ -190,6 +203,7 @@ function makeAtlas(w){
   if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
+  if(start)start.entry=true;
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];
   const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
   if(home){

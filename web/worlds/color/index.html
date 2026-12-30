@@ -35,8 +35,9 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 .rq[data-theme=autumn]{--paper:#f6ead7;--soft:#ecdbc1;--line:#c9b297;--deep:#493d3b;--bright:#e8bf81}
 .rq button,.rq input,.rq select{font:inherit;letter-spacing:normal;text-transform:none;line-height:1.35;appearance:none;border-radius:3px;cursor:pointer}
 .rq button:focus-visible,.rq input:focus-visible,.rq select:focus-visible,.rq canvas:focus-visible{outline:3px solid #b46035;outline-offset:-3px}
+.rq :is(button,select,input,a.rq-rowbtn,summary){min-width:44px;min-height:44px}
 .rq button:disabled{cursor:not-allowed;opacity:.55}
-.rq-top{background:var(--deep);color:var(--paper);display:flex;align-items:center;justify-content:space-between;padding:13px 20px;gap:12px;border-bottom:3px solid var(--bright)}
+.rq-top{position:relative;min-height:68px;background:var(--deep);color:var(--paper);display:flex;align-items:center;justify-content:space-between;padding:13px 20px;gap:12px;border-bottom:3px solid var(--bright)}
 .rq-brand{display:flex;align-items:center;gap:12px;min-width:0}.rq-brand>div{min-width:0}
 .rq-seal{display:grid;place-content:center;flex:none;width:38px;height:38px;outline:1px solid #e0be7f;outline-offset:-2px;border:1px solid #81978a;color:var(--bright);font:29px/1 Georgia,serif}
 .rq-kicker,.rq-score,.rq-region small,.rq-facts dt,.rq-keys,.rq-foot small,.rq-mini{font:700 10px/1.35 ui-monospace,monospace;letter-spacing:.13em}
@@ -45,11 +46,12 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 .rq-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,25%,300px);align-items:stretch}
 .rq-main{background:var(--deep);min-width:0}
 .rq-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;background:#497b7d}
-.rq-scene{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation;cursor:crosshair}
-.rq-region{position:absolute;left:10px;top:10px;border-left:3px solid #efc57c;padding:5px 9px 6px;background:#243c3df2;color:#fff0ce;pointer-events:none;box-shadow:2px 2px #2b453940;max-width:calc(100% - 110px);line-height:1.1}
+.rq-scene{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation;cursor:crosshair}
+.rq-mapbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 12px;background:#263e3d;color:#fff0ce;border-bottom:1px solid #819482}
+.rq-region{min-width:0;line-height:1.1;padding-left:9px;border-left:3px solid #efc57c}
 .rq-region small{font-size:8px;display:block;color:#cfba89;letter-spacing:.12em}
 .rq-region span{display:block;font:600 15px/1.2 Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
-.rq-mini{position:absolute;right:10px;top:10px;width:76px;height:52px;border:2px solid #d4c193;outline:2px solid #364c48;image-rendering:pixelated;pointer-events:none}
+.rq-mini{display:block;width:69px;height:44px;image-rendering:pixelated;pointer-events:none}
 .rq-controls{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 12px;color:#ecdec0;background:var(--deep)}
 .rq-keys{color:#c9d3be;letter-spacing:.01em}.rq-where{margin-left:auto;font:11px/1.3 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c7cebb}
 .rq .rq-action{background:#ecca85;color:#283d3b;padding:6px 10px;border:1px solid #eacf9e;font:bold 11px ui-monospace,monospace}
@@ -77,8 +79,8 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 .rq .rq-select,.rq .rq-textbtn{font:600 11px/1.4 ui-monospace,monospace;color:#385245;background:transparent;border:1px solid var(--line);padding:5px 8px}
 .rq .rq-select{appearance:auto}
 .rq-pad{display:none}.rq-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-@media(max-width:760px){.rq-grid{grid-template-columns:1fr}.rq-guide{border:0;border-top:1px solid #53645b}.rq-content{flex:auto;min-height:0;max-height:370px;padding:14px}.rq-stage{aspect-ratio:16/9}.rq-tabs button{padding:11px 3px 8px}.rq-top{padding:9px 12px}.rq-foot{gap:7px}.rq-name{font-size:21px}.rq-controls{min-height:40px}.rq-region{top:7px;left:7px}.rq-mini{right:7px;top:7px}}
-@media(pointer:coarse),(max-width:600px){.rq-pad{display:grid;grid-template-columns:repeat(4,minmax(38px,56px));justify-content:center;gap:7px;padding:3px 8px 10px;background:var(--deep)}.rq-pad button{touch-action:none;user-select:none;color:#f8e3b2;background:#ffffff12;border:1px solid #92a391;min-height:40px;font:700 20px ui-monospace,monospace}.rq-keys{display:none}.rq-content{max-height:280px}.rq-top .rq-kicker{font-size:8px}.rq-score{font-size:9px}.rq-mini{width:53px;height:36px}.rq-region span{font-size:13px}.rq-foot small{width:100%}.rq-foot{justify-content:flex-start}}
+@media(max-width:760px){.rq-grid{grid-template-columns:1fr}.rq-guide{border:0;border-top:1px solid #53645b}.rq-content{flex:auto;min-height:0;max-height:370px;padding:14px}.rq-stage{aspect-ratio:16/9}.rq-tabs button{padding:11px 3px 8px}.rq-top{padding:9px 12px}.rq-foot{gap:7px}.rq-name{font-size:21px}.rq-controls{min-height:40px}}
+@media(pointer:coarse),(max-width:600px){.rq-pad{display:grid;grid-template-columns:60px repeat(4,minmax(44px,52px));justify-content:center;gap:7px;padding:3px 8px 10px;background:var(--deep)}.rq-pad button{touch-action:none;user-select:none;color:#f8e3b2;background:#ffffff12;border:1px solid #92a391;min-height:44px;font:700 20px ui-monospace,monospace}.rq-keys{display:none}.rq-content{max-height:280px}.rq-top .rq-kicker{font-size:8px}.rq-score{font-size:9px}.rq-region span{font-size:13px}.rq-foot small{width:100%}.rq-foot{justify-content:flex-start}}
 
 .rq-scan{padding:7px 8px;margin:0 0 13px;background:var(--soft);border-left:2px solid #a08354;font:11px/1.35 system-ui,sans-serif;color:#43554d;overflow-wrap:anywhere}
 .rq-scan strong{display:block;font:700 10px/1.35 ui-monospace,monospace;color:var(--ink);margin:0}.rq-scan p{margin:4px 0 0}
@@ -94,18 +96,27 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 .rq-keeper-ledger dt{margin:6px 0 1px;font-weight:700;color:#586452}
 .rq-keeper-ledger dd{margin:0;padding:0 0 5px;border-bottom:1px solid var(--line);color:#344b40}
 
-.rq a.rq-rowbtn{display:block;text-decoration:underline;text-underline-offset:.18em}.rq-share-url{min-width:0;max-width:100%;flex:1 1 14rem}
-.rq .rq-map-button{position:absolute;top:10px;right:10px;padding:0;border:2px solid #dcc597;outline:2px solid #364c48;background:#335247;line-height:0;min-width:44px;min-height:44px}
+.rq a.rq-rowbtn{display:flex;align-items:center;text-decoration:underline;text-underline-offset:.18em}.rq-share-url{min-width:0;max-width:100%;flex:1 1 14rem}
+.rq .rq-map-button{flex:none;padding:0;border:1px solid #dcc597;background:#335247;line-height:0}
 .rq .rq-map-button:focus-visible{outline:3px solid #ffdf82;outline-offset:2px}
-.rq .rq-map-button .rq-mini{position:static;display:block;width:72px;height:48px;border:0;outline:0}
-.rq-start-hint{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);padding:3px 8px;background:#213938ed;color:#fff4d3;font:11px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none;animation:rq-hint 6s forwards}
-@keyframes rq-hint{0%,75%{opacity:1}100%{opacity:0}}
+.rq-start-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 14px;background:#273f3c;color:#fff3d2;font:13px/1.35 system-ui,sans-serif}
+.rq-start-hint[hidden]{display:none}
+.rq-start-hint strong,.rq-start-hint span{display:block}
+.rq-start-hint strong{color:#f0cf86;font:700 11px/1.4 ui-monospace,monospace;letter-spacing:.04em}
+.rq .rq-dismiss{flex:none;padding:6px 10px;color:#213a35;font:700 12px/1.3 system-ui,sans-serif;background:#f0d498;border:1px solid #fff1cf}
+.rq-content h3:focus-visible{outline:2px solid #925229;outline-offset:2px}
+.rq .rq-scene:focus-visible{outline-color:#fff0a7;box-shadow:inset 0 0 0 5px #294744}
 .rq-stick{display:none}
 @media(pointer:coarse),(max-width:600px){
- .rq .rq-map-button{right:7px;top:7px}.rq .rq-map-button .rq-mini{width:60px;height:40px}
- .rq-pad{grid-template-columns:62px repeat(4,minmax(35px,48px));align-items:center}
+ .rq-mapbar{padding-inline:10px}.rq-mini{width:62px;height:42px}
+ .rq-pad{align-items:center}
  .rq-stick{grid-column:1;grid-row:1;position:relative;width:60px;height:60px;border:2px solid #9bae91;background:#314945;border-radius:50%;display:grid;place-items:center;touch-action:none;user-select:none}
  .rq-stick-nub{width:24px;height:24px;pointer-events:none;border-radius:50%;background:#e9cc8e;border:2px solid #ffeab7}
+}
+@media(max-width:600px){
+ .rq-stage{height:clamp(236px,36svh,340px);aspect-ratio:auto}
+ .rq-top{min-height:74px}.rq-start-hint{padding:5px 10px}
+ .rq-controls{flex-wrap:wrap;gap:6px;padding:5px 8px}.rq-where{min-width:0;flex:1}
 }
 
 </style>
@@ -113,7 +124,7 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 <body data-palette="autumn">
 <main id="game" aria-label="RepoQuest world"></main>
 <noscript>This world needs JavaScript to draw its map. Open this file in a browser and enable JavaScript.</noscript>
-<script type="application/json" id="repoquest-data">{"lore":{"npc":{},"quests":[]},"theme":"autumn","world":{"cycles":[],"files":[{"bytes":722,"imported_by":[],"imports":[],"language":"Markdown","lines":42,"path":".github/ISSUE_TEMPLATE/bug_report.md","symbols":[],"todos":0},{"bytes":839,"imported_by":[],"imports":[],"language":"YAML","lines":36,"path":".github/changelog.yml","symbols":[],"todos":0},{"bytes":7550,"imported_by":[],"imports":[],"language":"Markdown","lines":216,"path":".github/copilot-instructions.md","symbols":[],"todos":0},{"bytes":294,"imported_by":[],"imports":[],"language":"YAML","lines":14,"path":".github/dependabot.yml","symbols":[],"todos":0},{"bytes":2728,"imported_by":[],"imports":[],"language":"YAML","lines":72,"path":".github/workflows/codeql.yml","symbols":[],"todos":0},{"bytes":1674,"imported_by":[],"imports":[],"language":"YAML","lines":66,"path":".github/workflows/go.yml","symbols":[],"todos":0},{"bytes":1297,"imported_by":[],"imports":[],"language":"YAML","lines":44,"path":".github/workflows/release.yml","symbols":[],"todos":0},{"bytes":1072,"imported_by":[],"imports":[],"language":"Text","lines":20,"path":"LICENSE","symbols":[],"todos":0},{"bytes":17723,"imported_by":[],"imports":[],"language":"Markdown","lines":579,"path":"README.md","summary":"CLI Color","symbols":[],"todos":0},{"bytes":18258,"imported_by":[],"imports":[],"language":"Markdown","lines":589,"path":"README.zh-CN.md","summary":"CLI Color","symbols":[],"todos":0},{"bytes":1394,"imported_by":[],"imports":[],"language":"Markdown","lines":58,"path":"_examples/README.md","symbols":[],"todos":0},{"bytes":687,"imported_by":[],"imports":["color_16.go"],"language":"Go","lines":39,"path":"_examples/color_16.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1262,"imported_by":[],"imports":["color_256.go"],"language":"Go","lines":60,"path":"_examples/color_256.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":3315,"imported_by":[],"imports":["color_rgb.go","quickstart.go"],"language":"Go","lines":168,"path":"_examples/color_rgb.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":650,"imported_by":[],"imports":["color_tag.go","detect_env.go"],"language":"Go","lines":36,"path":"_examples/color_tag.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1384,"imported_by":[],"imports":["color_tag.go","style.go","utils.go"],"language":"Go","lines":55,"path":"_examples/demo.go","symbols":[{"kind":"function","name":"main"},{"kind":"function","name":"colorUsage"}],"todos":0},{"bytes":400,"imported_by":[],"imports":["utils.go"],"language":"Go","lines":18,"path":"_examples/demo_tag.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1278,"imported_by":[],"imports":["color.go","detect_env.go"],"language":"Go","lines":54,"path":"_examples/envcheck.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":522,"imported_by":[],"imports":[],"language":"Config","lines":20,"path":"_examples/go.mod","symbols":[],"todos":0},{"bytes":336,"imported_by":[],"imports":["color_rgb.go","utils.go"],"language":"Go","lines":20,"path":"_examples/issue26.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":938,"imported_by":[],"imports":[],"language":"Markdown","lines":17,"path":"_examples/navbar.md","symbols":[],"todos":0},{"bytes":4781,"imported_by":[],"imports":[],"language":"Markdown","lines":100,"path":"_examples/ref/ANSI-escape-sequence.md","symbols":[],"todos":0},{"bytes":1418,"exports":["EnableVirtualTerminalProcessing"],"imported_by":[],"imports":[],"language":"Go","lines":59,"path":"_examples/ref/cmd_color.go","symbols":[{"kind":"function","name":"main"},{"kind":"function","name":"EnableVirtualTerminalProcessing"}],"todos":0},{"bytes":293,"imported_by":[],"imports":["color.go"],"language":"Go","lines":23,"path":"_examples/ref/cmd_color1.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":12969,"imported_by":[],"imports":[],"language":"Text","lines":452,"path":"_examples/ref/deprecated.go.txt","symbols":[],"todos":0},{"bytes":3785,"imported_by":[],"imports":[],"language":"Markdown","lines":217,"path":"_examples/ref/env-term-data.md","summary":"ENV grep term data","symbols":[],"todos":0},{"bytes":523,"exports":["Logger","LogLevel2tag","NewLog"],"imported_by":[],"imports":[],"language":"Go","lines":33,"path":"_examples/ref/idea.go","symbols":[{"kind":"type","name":"Logger"},{"kind":"function","name":"NewLog"},{"kind":"function","name":"Info"},{"kind":"function","name":"Log"}],"todos":0},{"bytes":279,"imported_by":[],"imports":[],"language":"Go","lines":13,"path":"_examples/related/box-cli-maker.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":335,"imported_by":[],"imports":[],"language":"Go","lines":25,"path":"_examples/related/terminfo.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":2134,"imported_by":[],"imports":[],"language":"Shell","lines":101,"path":"_examples/scripts/24bitcolor.sh","symbols":[],"todos":0},{"bytes":224,"imported_by":[],"imports":[],"language":"Shell","lines":12,"path":"_examples/scripts/256color.sh","symbols":[],"todos":0},{"bytes":37,"imported_by":[],"imports":[],"language":"Shell","lines":2,"path":"_examples/scripts/termval.sh","symbols":[],"todos":0},{"bytes":418,"imported_by":[],"imports":[],"language":"Shell","lines":15,"path":"_examples/scripts/truecolor.sh","symbols":[],"todos":0},{"bytes":308,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_basic.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":323,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_block.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":321,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_prompt.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":602,"imported_by":[],"imports":["style.go"],"language":"Go","lines":28,"path":"_examples/theme_style_all.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":335,"imported_by":[],"imports":["style.go"],"language":"Go","lines":21,"path":"_examples/theme_tips.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":459,"exports":["TestAttributeValueBoundary"],"imported_by":[],"imports":[],"language":"Go","lines":20,"path":"attr_value_boundary_test.go","symbols":[{"kind":"function","name":"TestAttributeValueBoundary"}],"todos":0},{"bytes":395,"exports":["TestBackgroundColorNames"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"background_name_test.go","symbols":[{"kind":"function","name":"TestBackgroundColorNames"}],"todos":0},{"bytes":1800,"exports":["TestClearCode_parameterlessReset","TestClearCode_colonSeparatedColors"],"imported_by":[],"imports":[],"language":"Go","lines":48,"path":"clear_code_reset_test.go","symbols":[{"kind":"function","name":"TestClearCode_parameterlessReset"},{"kind":"function","name":"TestClearCode_colonSeparatedColors"}],"todos":0},{"bytes":2456,"exports":["TestClearCode_matchesCodeRegex","BenchmarkClearCode_ShortStyled","BenchmarkClearCode_LogLine","BenchmarkClearCode_Large","BenchmarkClearCode_NoMatchEscape","BenchmarkClearCode_Plain"],"imported_by":[],"imports":[],"language":"Go","lines":95,"path":"clear_code_test.go","symbols":[{"kind":"function","name":"TestClearCode_matchesCodeRegex"},{"kind":"function","name":"BenchmarkClearCode_ShortStyled"},{"kind":"function","name":"BenchmarkClearCode_LogLine"},{"kind":"function","name":"BenchmarkClearCode_Large"},{"kind":"function","name":"BenchmarkClearCode_NoMatchEscape"},{"kind":"function","name":"BenchmarkClearCode_Plain"}],"todos":0},{"bytes":7159,"exports":["CodeExpr","TermColorLevel","SupportColor","Support256Color","SupportTrueColor","Set","Reset","Disable","NotRenderTag","SetOutput","ResetOutput","ResetOptions","ForceSetColorLevel","ForceColor","ForceOpenColor","RevertColorLevel"],"imported_by":["_examples/envcheck.go","_examples/ref/cmd_color1.go","issues_test.go"],"imports":[],"language":"Go","lines":306,"path":"color.go","summary":"Package color is command line color library.","symbols":[{"kind":"function","name":"TermColorLevel"},{"kind":"function","name":"SupportColor"},{"kind":"function","name":"Support256Color"},{"kind":"function","name":"SupportTrueColor"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Disable"},{"kind":"function","name":"NotRenderTag"},{"kind":"function","name":"SetOutput"},{"kind":"function","name":"ResetOutput"},{"kind":"function","name":"ResetOptions"},{"kind":"function","name":"ForceSetColorLevel"},{"kind":"function","name":"ForceColor"},{"kind":"function","name":"ForceOpenColor"},{"kind":"function","name":"RevertColorLevel"},{"kind":"function","name":"EnableDebug"},{"kind":"function","name":"ResetDebug"},{"kind":"function","name":"InnerErrs"},{"kind":"function","name":"RenderCode"},{"kind":"function","name":"RenderWithSpaces"},{"kind":"function","name":"RenderString"},{"kind":"function","name":"wrapCode"},{"kind":"function","name":"isSGRParamByte"},{"kind":"function","name":"ClearCode"}],"todos":1},{"bytes":11492,"exports":["Color","Basic","Opts","Bit4","FgColors","BgColors","ExFgColors","ExBgColors","Options","AllOptions","Bg2Fg","Fg2Bg","Basic2nameMap"],"imported_by":["_examples/color_16.go"],"imports":[],"language":"Go","lines":512,"path":"color_16.go","symbols":[{"kind":"type","name":"Color"},{"kind":"type","name":"Basic"},{"kind":"type","name":"Opts"},{"kind":"function","name":"Add"},{"kind":"function","name":"IsValid"},{"kind":"function","name":"IsEmpty"},{"kind":"function","name":"String"},{"kind":"function","name":"Bit4"},{"kind":"function","name":"Name"},{"kind":"function","name":"Text"},{"kind":"function","name":"Render"},{"kind":"function","name":"Renderln"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Light"},{"kind":"function","name":"Darken"},{"kind":"function","name":"C256"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"RGB"},{"kind":"function","name":"Code"},{"kind":"function","name":"IsBg"},{"kind":"function","name":"IsFg"},{"kind":"function","name":"IsOption"},{"kind":"function","name":"Bg2Fg"},{"kind":"function","name":"Fg2Bg"},{"kind":"function","name":"Basic2nameMap"}],"todos":1},{"bytes":6706,"exports":["Color256","Bit8Color","Bit8","C256","Style256","S256"],"imported_by":["_examples/color_256.go"],"imports":[],"language":"Go","lines":287,"path":"color_256.go","symbols":[{"kind":"type","name":"Color256"},{"kind":"type","name":"Bit8Color"},{"kind":"function","name":"Bit8"},{"kind":"function","name":"C256"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"C16"},{"kind":"function","name":"Basic"},{"kind":"function","name":"RGB"},{"kind":"function","name":"RGBColor"},{"kind":"function","name":"Value"},{"kind":"function","name":"Code"},{"kind":"function","name":"FullCode"},{"kind":"function","name":"String"},{"kind":"function","name":"IsFg"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"IsBg"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"Style256"},{"kind":"function","name":"S256"},{"kind":"function","name":"SetBg"},{"kind":"function","name":"SetFg"},{"kind":"function","name":"SetOpts"},{"kind":"function","name":"AddOpts"}],"todos":0},{"bytes":1746,"exports":["TestColor_defaultConversions","TestOptionNames","TestEmptyColorConversions"],"imported_by":[],"imports":[],"language":"Go","lines":59,"path":"color_default_conv_test.go","symbols":[{"kind":"function","name":"TestColor_defaultConversions"},{"kind":"function","name":"TestOptionNames"},{"kind":"function","name":"TestEmptyColorConversions"}],"todos":0},{"bytes":10856,"exports":["RGBColor","RGB","Rgb","Bit24","RgbFromInt","RgbFromInts","HEX","Hex","RGBFromHEX","HSL","Hsl","HSLInt","HslInt","RGBFromSlice","RGBFromString","RGBStyle"],"imported_by":["_examples/color_rgb.go","_examples/issue26.go"],"imports":[],"language":"Go","lines":445,"path":"color_rgb.go","symbols":[{"kind":"type","name":"RGBColor"},{"kind":"function","name":"RGB"},{"kind":"function","name":"Rgb"},{"kind":"function","name":"Bit24"},{"kind":"function","name":"RgbFromInt"},{"kind":"function","name":"RgbFromInts"},{"kind":"function","name":"HEX"},{"kind":"function","name":"Hex"},{"kind":"function","name":"RGBFromHEX"},{"kind":"function","name":"HSL"},{"kind":"function","name":"Hsl"},{"kind":"function","name":"HSLInt"},{"kind":"function","name":"HslInt"},{"kind":"function","name":"RGBFromSlice"},{"kind":"function","name":"RGBFromString"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Values"},{"kind":"function","name":"Code"},{"kind":"function","name":"RgbString"},{"kind":"function","name":"FullCode"},{"kind":"function","name":"String"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"IsEmpty"},{"kind":"function","name":"C256"},{"kind":"function","name":"Basic"}],"todos":0},{"bytes":10668,"exports":["TestRGBSliceConstructors","TestRGBStyleOptionsNotEmpty","TestRGBStyleEmptyColors","TestRGBColor","TestRGBColor_set_reset","TestRGBFromString","TestRGBFromString_emptyFields","TestHexToRGB","TestRGBStyle","TestPrintRGBColor","TestRGBStyle_SetOpts","TestRgbToC256","TestRgbToC256Background","TestRGBColor_C16","TestHSL"],"imported_by":[],"imports":[],"language":"Go","lines":377,"path":"color_rgb_test.go","symbols":[{"kind":"function","name":"TestRGBSliceConstructors"},{"kind":"function","name":"TestRGBStyleOptionsNotEmpty"},{"kind":"function","name":"TestRGBStyleEmptyColors"},{"kind":"function","name":"TestRGBColor"},{"kind":"function","name":"TestRGBColor_set_reset"},{"kind":"function","name":"TestRGBFromString"},{"kind":"function","name":"TestRGBFromString_emptyFields"},{"kind":"function","name":"TestHexToRGB"},{"kind":"function","name":"TestRGBStyle"},{"kind":"function","name":"TestPrintRGBColor"},{"kind":"function","name":"TestRGBStyle_SetOpts"},{"kind":"function","name":"testRgbToC256Color"},{"kind":"function","name":"TestRgbToC256"},{"kind":"function","name":"TestRgbToC256Background"},{"kind":"function","name":"TestRGBColor_C16"},{"kind":"function","name":"TestHSL"}],"todos":0},{"bytes":15854,"exports":["TagParser","NewTagParser","ReplaceTag","ParseCodeFromAttr","ClearTag","GetTagCode","ApplyTag","WrapTag","GetColorTags","IsDefinedTag","Tag"],"imported_by":["_examples/color_tag.go","_examples/demo.go"],"imports":[],"language":"Go","lines":622,"path":"color_tag.go","symbols":[{"kind":"type","name":"TagParser"},{"kind":"function","name":"NewTagParser"},{"kind":"function","name":"ParseByEnv"},{"kind":"function","name":"Parse"},{"kind":"function","name":"tagCode"},{"kind":"function","name":"rgbTagCode"},{"kind":"function","name":"repairMatchedTag"},{"kind":"function","name":"ReplaceTag"},{"kind":"function","name":"ParseCodeFromAttr"},{"kind":"function","name":"rgbHex256toCode"},{"kind":"function","name":"ClearTag"},{"kind":"function","name":"GetTagCode"},{"kind":"function","name":"ApplyTag"},{"kind":"function","name":"WrapTag"},{"kind":"function","name":"GetColorTags"},{"kind":"function","name":"IsDefinedTag"},{"kind":"type","name":"Tag"},{"kind":"function","name":"code"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"}],"todos":0},{"bytes":11813,"exports":["TestReplaceTag","TestTagParser_Parse_c16_opt","TestTagParser_Parse_named_rgb_code","TestTagParser_Parse_invalid_start_tags","TestTagParser_Parse_hex_rgb_c256","TestParseCodeFromAttr_basic","TestTagParserWhiteBackground","TestTagParserUnderscoreColorNames","TestParseCodeFromAttr_c256","TestParseCodeFromAttr_hex_rgb","TestPrint","TestWrapTag","TestApplyTag","TestClearTagPreservesEmptyBrackets","TestClearTag","TestSprintColorDisabledKeepsOtherText"],"imported_by":[],"imports":[],"language":"Go","lines":469,"path":"color_tag_test.go","symbols":[{"kind":"function","name":"TestReplaceTag"},{"kind":"function","name":"TestTagParser_Parse_c16_opt"},{"kind":"function","name":"TestTagParser_Parse_named_rgb_code"},{"kind":"function","name":"TestTagParser_Parse_invalid_start_tags"},{"kind":"function","name":"TestTagParser_Parse_hex_rgb_c256"},{"kind":"function","name":"TestParseCodeFromAttr_basic"},{"kind":"function","name":"TestTagParserWhiteBackground"},{"kind":"function","name":"TestTagParserUnderscoreColorNames"},{"kind":"function","name":"TestParseCodeFromAttr_c256"},{"kind":"function","name":"TestParseCodeFromAttr_hex_rgb"},{"kind":"function","name":"TestPrint"},{"kind":"function","name":"TestWrapTag"},{"kind":"function","name":"TestApplyTag"},{"kind":"function","name":"TestClearTagPreservesEmptyBrackets"},{"kind":"function","name":"TestClearTag"},{"kind":"function","name":"TestSprintColorDisabledKeepsOtherText"},{"kind":"function","name":"TestTag_Print"},{"kind":"function","name":"TestTagSprintRegisteredStyle"},{"kind":"function","name":"TestTagSpacedLists"},{"kind":"function","name":"TestParseCodeFromAttr_outOfRange"},{"kind":"function","name":"TestTagAttributeBoundaries"}],"todos":0},{"bytes":23138,"exports":["Example","TestSet","TestSupportColor","TestRenderCode","TestClearCode","TestClearCode_withoutFullReset","TestRender_withoutColorRemovesUnresetCodes","TestPrinter","TestPrinter_NoColor","TestPrinter_NoColorNested","TestColor16","TestColorDarkenRanges","TestColor_check","TestColorIsValidRanges","TestColor_IsValid_HiBgMax","TestColor_convert"],"imported_by":[],"imports":[],"language":"Go","lines":1013,"path":"color_test.go","symbols":[{"kind":"function","name":"Example"},{"kind":"function","name":"TestSet"},{"kind":"function","name":"TestSupportColor"},{"kind":"function","name":"TestRenderCode"},{"kind":"function","name":"TestClearCode"},{"kind":"function","name":"TestClearCode_withoutFullReset"},{"kind":"function","name":"TestRender_withoutColorRemovesUnresetCodes"},{"kind":"function","name":"TestPrinter"},{"kind":"function","name":"TestPrinter_NoColor"},{"kind":"function","name":"TestPrinter_NoColorNested"},{"kind":"function","name":"TestColor16"},{"kind":"function","name":"TestColorDarkenRanges"},{"kind":"function","name":"TestColor_check"},{"kind":"function","name":"TestColorIsValidRanges"},{"kind":"function","name":"TestColor_IsValid_HiBgMax"},{"kind":"function","name":"TestColor_convert"},{"kind":"function","name":"TestColor_C256"},{"kind":"function","name":"TestColor_RGB"},{"kind":"function","name":"TestPrintBasicColor"},{"kind":"function","name":"TestQuickFunc"},{"kind":"function","name":"TestColor256_Print"},{"kind":"function","name":"TestColor256_conv"},{"kind":"function","name":"TestColor256_conv_controls"},{"kind":"function","name":"TestColor256_set_reset"},{"kind":"function","name":"TestColor256_AsBg"},{"kind":"function","name":"TestStyle256SetReplacesOptions"},{"kind":"function","name":"TestStyle256"},{"kind":"function","name":"TestPrint256color"},{"kind":"function","name":"TestOpts_Add"},{"kind":"function","name":"forceOpenColorRender"},{"kind":"function","name":"resetColorRender"},{"kind":"function","name":"mockEnvValue"}],"todos":0},{"bytes":3803,"exports":["Redp","Redf","Redln","Bluep","Bluef","Blueln","Cyanp","Cyanf","Cyanln","Grayp","Grayf","Grayln","Greenp","Greenf","Greenln","Yellowp"],"imported_by":["colorp/colorp_test.go"],"imports":[],"language":"Go","lines":111,"path":"colorp/colorp.go","summary":"Package colorp provide some functions for quick print colored text.","symbols":[{"kind":"function","name":"Redp"},{"kind":"function","name":"Redf"},{"kind":"function","name":"Redln"},{"kind":"function","name":"Bluep"},{"kind":"function","name":"Bluef"},{"kind":"function","name":"Blueln"},{"kind":"function","name":"Cyanp"},{"kind":"function","name":"Cyanf"},{"kind":"function","name":"Cyanln"},{"kind":"function","name":"Grayp"},{"kind":"function","name":"Grayf"},{"kind":"function","name":"Grayln"},{"kind":"function","name":"Greenp"},{"kind":"function","name":"Greenf"},{"kind":"function","name":"Greenln"},{"kind":"function","name":"Yellowp"},{"kind":"function","name":"Yellowf"},{"kind":"function","name":"Yellowln"},{"kind":"function","name":"Magentap"},{"kind":"function","name":"Magentaf"},{"kind":"function","name":"Magentaln"},{"kind":"function","name":"Infop"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Successp"},{"kind":"function","name":"Successf"},{"kind":"function","name":"Successln"},{"kind":"function","name":"Errorp"},{"kind":"function","name":"Errorf"},{"kind":"function","name":"Errorln"},{"kind":"function","name":"Warnp"},{"kind":"function","name":"Warnf"}],"todos":0},{"bytes":1770,"exports":["TestColorPrint"],"imported_by":[],"imports":["colorp/colorp.go"],"language":"Go","lines":45,"path":"colorp/colorp_test.go","symbols":[{"kind":"function","name":"TestColorPrint"}],"todos":0},{"bytes":33282,"exports":["RgbTo256Table","Colors2code","Hex2rgb","HexToRGB","HexToRgb","Rgb2hex","RgbToHex","BasicToHex","Basic2hex","Hex2basic","Rgb2basic","Rgb2ansi","RgbToAnsi","Rgb2short","RgbTo256","C256ToRgb"],"imported_by":[],"imports":[],"language":"Go","lines":1227,"path":"convert.go","symbols":[{"kind":"function","name":"initHex2basicMap"},{"kind":"function","name":"init256ToHexMap"},{"kind":"function","name":"RgbTo256Table"},{"kind":"function","name":"Colors2code"},{"kind":"function","name":"Hex2rgb"},{"kind":"function","name":"HexToRGB"},{"kind":"function","name":"HexToRgb"},{"kind":"function","name":"Rgb2hex"},{"kind":"function","name":"RgbToHex"},{"kind":"function","name":"BasicToHex"},{"kind":"function","name":"Basic2hex"},{"kind":"function","name":"Hex2basic"},{"kind":"function","name":"Rgb2basic"},{"kind":"function","name":"Rgb2ansi"},{"kind":"function","name":"RgbToAnsi"},{"kind":"function","name":"Rgb2short"},{"kind":"function","name":"RgbTo256"},{"kind":"function","name":"closestGray256"},{"kind":"function","name":"distSq"},{"kind":"function","name":"C256ToRgb"},{"kind":"function","name":"C256ToRgbV1"},{"kind":"function","name":"HslIntToRgb"},{"kind":"function","name":"HslToRgb"},{"kind":"function","name":"RgbStrToHslInts"},{"kind":"function","name":"RgbStrToHsl"},{"kind":"function","name":"RgbToHslInt"},{"kind":"function","name":"RgbToHsl"},{"kind":"function","name":"HSVIntToRGBInts"},{"kind":"function","name":"HSVToRGB"},{"kind":"function","name":"to255"},{"kind":"function","name":"RGBToHSVInts"},{"kind":"function","name":"RGBToHSVSlice"}],"todos":0},{"bytes":597,"exports":["TestRgbTo256BaseColors"],"imported_by":[],"imports":[],"language":"Go","lines":22,"path":"convert_base_test.go","symbols":[{"kind":"function","name":"TestRgbTo256BaseColors"}],"todos":0},{"bytes":2088,"exports":["TestHSVToRGBNearZero","TestRgbToAnsi_channelEqualToTheAverage","TestRgbTo256_channelMidwayBetweenTwoCubeSteps","TestRgbTo256_baseColorCloserThanBothCubeSteps","TestRgbStrToHsl_zeroChannelIsValid"],"imported_by":[],"imports":[],"language":"Go","lines":53,"path":"convert_boundary_test.go","symbols":[{"kind":"function","name":"TestHSVToRGBNearZero"},{"kind":"function","name":"TestRgbToAnsi_channelEqualToTheAverage"},{"kind":"function","name":"TestRgbTo256_channelMidwayBetweenTwoCubeSteps"},{"kind":"function","name":"TestRgbTo256_baseColorCloserThanBothCubeSteps"},{"kind":"function","name":"TestRgbStrToHsl_zeroChannelIsValid"}],"todos":0},{"bytes":9752,"exports":["TestRgb2basic","TestRgbToAnsiAverageOverflow","TestHex2basic","TestHslToRgb","TestRgbToHsl","TestRgbHsvConv","TestHsvToRgbRoundTrip","TestC256ToRgbPalette","TestHexToRgbRejectsSignedValues","TestHslToRgb_hueWraps","TestRgbStrToHslWrapper"],"imported_by":[],"imports":[],"language":"Go","lines":286,"path":"convert_test.go","symbols":[{"kind":"function","name":"TestRgb2basic"},{"kind":"function","name":"TestRgbToAnsiAverageOverflow"},{"kind":"function","name":"TestHex2basic"},{"kind":"function","name":"TestHslToRgb"},{"kind":"function","name":"TestRgbToHsl"},{"kind":"function","name":"TestRgbHsvConv"},{"kind":"function","name":"TestHsvToRgbRoundTrip"},{"kind":"function","name":"TestC256ToRgbPalette"},{"kind":"function","name":"TestHexToRgbRejectsSignedValues"},{"kind":"function","name":"TestHslToRgb_hueWraps"},{"kind":"function","name":"TestRgbStrToHslWrapper"}],"todos":0},{"bytes":1164,"exports":["TestC256ToRgbV1ColorCube","TestC256ToRgbV1BaseColors","TestC256ToRgbV1Grayscale"],"imported_by":[],"imports":[],"language":"Go","lines":41,"path":"convert_v1_test.go","symbols":[{"kind":"function","name":"TestC256ToRgbV1ColorCube"},{"kind":"function","name":"TestC256ToRgbV1BaseColors"},{"kind":"function","name":"TestC256ToRgbV1Grayscale"}],"todos":0},{"bytes":206,"exports":["TestDebugStyleLookup"],"imported_by":[],"imports":[],"language":"Go","lines":9,"path":"debug_style_test.go","symbols":[{"kind":"function","name":"TestDebugStyleLookup"}],"todos":0},{"bytes":9563,"exports":["Level","DetectColorLevel","IsWindows","IsConsole","IsMSys","IsSupportColor","IsSupport16Color","IsSupport256Color","IsSupportRGBColor","IsSupportTrueColor"],"imported_by":["_examples/color_tag.go","_examples/envcheck.go"],"imports":[],"language":"Go","lines":324,"path":"detect_env.go","symbols":[{"kind":"type","name":"Level"},{"kind":"function","name":"DetectColorLevel"},{"kind":"function","name":"detectTermColorLevel"},{"kind":"function","name":"detectTerminal"},{"kind":"function","name":"detectColorLevelFromEnv"},{"kind":"function","name":"detectWSL"},{"kind":"function","name":"IsWindows"},{"kind":"function","name":"IsConsole"},{"kind":"function","name":"IsMSys"},{"kind":"function","name":"IsSupportColor"},{"kind":"function","name":"IsSupport16Color"},{"kind":"function","name":"IsSupport256Color"},{"kind":"function","name":"IsSupportRGBColor"},{"kind":"function","name":"IsSupportTrueColor"}],"todos":0},{"bytes":1028,"exports":["IsTerminal"],"imported_by":[],"imports":[],"language":"Go","lines":48,"path":"detect_nonwin.go","symbols":[{"kind":"function","name":"detectSpecialTermColor"},{"kind":"function","name":"IsTerminal"}],"todos":0},{"bytes":11651,"exports":["TestForcedColorLevelOverridesTerminal","TestDetectColorLevel","TestIsDetectColorLevel_unix","TestIsDetectColorLevel_screen","TestIsDetectColorLevel_win","TestDetectColorLevel_wsl","TestDetectWSL_notKeptAfterWSLTest","TestDetectColorLevel_concurrentWSL"],"imported_by":[],"imports":[],"language":"Go","lines":456,"path":"detect_test.go","symbols":[{"kind":"function","name":"TestForcedColorLevelOverridesTerminal"},{"kind":"function","name":"TestDetectColorLevel"},{"kind":"function","name":"TestIsDetectColorLevel_unix"},{"kind":"function","name":"TestIsDetectColorLevel_screen"},{"kind":"function","name":"TestIsDetectColorLevel_win"},{"kind":"function","name":"TestDetectColorLevel_wsl"},{"kind":"function","name":"TestDetectWSL_notKeptAfterWSLTest"},{"kind":"function","name":"TestDetectColorLevel_concurrentWSL"}],"todos":0},{"bytes":6404,"exports":["EnableVirtualTerminalProcessing","IsTty","IsTerminal"],"imported_by":[],"imports":[],"language":"Go","lines":242,"path":"detect_windows.go","symbols":[{"kind":"function","name":"init"},{"kind":"function","name":"tryEnableVTP"},{"kind":"function","name":"initKernel32Proc"},{"kind":"function","name":"tryEnableOnCONOUT"},{"kind":"function","name":"tryEnableOnStdout"},{"kind":"function","name":"detectSpecialTermColor"},{"kind":"function","name":"EnableVirtualTerminalProcessing"},{"kind":"function","name":"IsTty"},{"kind":"function","name":"IsTerminal"}],"todos":0},{"bytes":262,"exports":["TestEmptyBasicConversion"],"imported_by":[],"imports":[],"language":"Go","lines":12,"path":"empty_basic_conversion_test.go","symbols":[{"kind":"function","name":"TestEmptyBasicConversion"}],"todos":0},{"bytes":171,"imported_by":[],"imports":[],"language":"Config","lines":9,"path":"go.mod","symbols":[],"todos":0},{"bytes":796,"imported_by":[],"imports":[],"language":"HTML","lines":25,"path":"index.html","symbols":[],"todos":0},{"bytes":3286,"exports":["TestIssues_51","TestIssues_52","TestIssues_95"],"imported_by":[],"imports":["color.go","utils.go"],"language":"Go","lines":114,"path":"issues_test.go","symbols":[{"kind":"function","name":"TestIssues_51"},{"kind":"function","name":"TestIssues_52"},{"kind":"function","name":"TestIssues_95"},{"kind":"type","name":"safeBuffer"},{"kind":"function","name":"Write"}],"todos":0},{"bytes":1731,"exports":["TestRenderRestoresNestedStyle"],"imported_by":[],"imports":[],"language":"Go","lines":45,"path":"nested_style_test.go","symbols":[{"kind":"function","name":"TestRenderRestoresNestedStyle"}],"todos":0},{"bytes":321,"exports":["TestPaddedNestedReset"],"imported_by":[],"imports":[],"language":"Go","lines":13,"path":"padded_reset_test.go","symbols":[{"kind":"function","name":"TestPaddedNestedReset"}],"todos":0},{"bytes":1264,"exports":["BenchmarkRenderCode_SingleString","BenchmarkRenderCode_TwoStrings","BenchmarkRenderCode_UserPattern","BenchmarkColorRender_SingleString","BenchmarkColorRender_TwoStrings","BenchmarkColorRender_UserPattern","BenchmarkFmtSprint_SingleString","BenchmarkFmtSprint_TwoStrings","BenchmarkFmtSprint_UserPattern"],"imported_by":[],"imports":[],"language":"Go","lines":65,"path":"performance_test.go","symbols":[{"kind":"function","name":"BenchmarkRenderCode_SingleString"},{"kind":"function","name":"BenchmarkRenderCode_TwoStrings"},{"kind":"function","name":"BenchmarkRenderCode_UserPattern"},{"kind":"function","name":"BenchmarkColorRender_SingleString"},{"kind":"function","name":"BenchmarkColorRender_TwoStrings"},{"kind":"function","name":"BenchmarkColorRender_UserPattern"},{"kind":"function","name":"BenchmarkFmtSprint_SingleString"},{"kind":"function","name":"BenchmarkFmtSprint_TwoStrings"},{"kind":"function","name":"BenchmarkFmtSprint_UserPattern"}],"todos":0},{"bytes":6697,"exports":["PrinterFace","Printer","NewPrinter","SimplePrinter","Redp","Redf","Redln","Bluep","Bluef","Blueln","Cyanp","Cyanf","Cyanln","Grayp","Grayf","Grayln"],"imported_by":["_examples/color_rgb.go"],"imports":[],"language":"Go","lines":239,"path":"quickstart.go","symbols":[{"kind":"type","name":"PrinterFace"},{"kind":"type","name":"Printer"},{"kind":"function","name":"NewPrinter"},{"kind":"function","name":"String"},{"kind":"function","name":"renderString"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"SimplePrinter"},{"kind":"function","name":"Successf"},{"kind":"function","name":"Successln"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Warnf"},{"kind":"function","name":"Warnln"},{"kind":"function","name":"Errorf"},{"kind":"function","name":"Errorln"},{"kind":"function","name":"Redp"},{"kind":"function","name":"Redf"},{"kind":"function","name":"Redln"},{"kind":"function","name":"Bluep"},{"kind":"function","name":"Bluef"},{"kind":"function","name":"Blueln"},{"kind":"function","name":"Cyanp"},{"kind":"function","name":"Cyanf"},{"kind":"function","name":"Cyanln"},{"kind":"function","name":"Grayp"},{"kind":"function","name":"Grayf"},{"kind":"function","name":"Grayln"}],"todos":0},{"bytes":354,"exports":["TestRejectDoubleHexPrefix"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"reject_double_hex_prefix_test.go","symbols":[{"kind":"function","name":"TestRejectDoubleHexPrefix"}],"todos":0},{"bytes":987,"exports":["TestRenderEmptyCodeWithoutColor"],"imported_by":[],"imports":[],"language":"Go","lines":37,"path":"render_empty_code_test.go","symbols":[{"kind":"function","name":"TestRenderEmptyCodeWithoutColor"}],"todos":0},{"bytes":393,"exports":["TestIntegerRGBChannelRange"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"rgb_int_range_test.go","symbols":[{"kind":"function","name":"TestIntegerRGBChannelRange"}],"todos":0},{"bytes":7715,"exports":["Style","New","Theme","NewTheme","Themes","AddTheme","GetTheme","Styles","AddStyle","GetStyle","Scheme","NewScheme","NewDefaultScheme"],"imported_by":["_examples/demo.go","_examples/theme_basic.go","_examples/theme_block.go","_examples/theme_prompt.go","_examples/theme_style_all.go","_examples/theme_tips.go"],"imports":[],"language":"Go","lines":300,"path":"style.go","symbols":[{"kind":"type","name":"Style"},{"kind":"function","name":"New"},{"kind":"function","name":"Save"},{"kind":"function","name":"Add"},{"kind":"function","name":"Render"},{"kind":"function","name":"Renderln"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Code"},{"kind":"function","name":"String"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"Theme"},{"kind":"function","name":"NewTheme"},{"kind":"function","name":"Tips"},{"kind":"function","name":"Prompt"},{"kind":"function","name":"Block"},{"kind":"function","name":"AddTheme"},{"kind":"function","name":"GetTheme"},{"kind":"function","name":"AddStyle"},{"kind":"function","name":"GetStyle"},{"kind":"type","name":"Scheme"},{"kind":"function","name":"NewScheme"},{"kind":"function","name":"NewDefaultScheme"},{"kind":"function","name":"Style"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Warnf"},{"kind":"function","name":"Warnln"},{"kind":"function","name":"Errorf"}],"todos":0},{"bytes":6502,"exports":["TestNew","TestStyle","TestLightStyleLookup","TestCommentStyleLookup","TestThemes","TestTheme_TipsLiteralName","TestStyleFunc","TestSimplePrinter_Print","TestNewScheme"],"imported_by":[],"imports":[],"language":"Go","lines":283,"path":"style_test.go","symbols":[{"kind":"function","name":"TestNew"},{"kind":"function","name":"TestStyle"},{"kind":"function","name":"TestLightStyleLookup"},{"kind":"function","name":"TestCommentStyleLookup"},{"kind":"function","name":"TestThemes"},{"kind":"function","name":"TestTheme_TipsLiteralName"},{"kind":"function","name":"TestStyleFunc"},{"kind":"function","name":"TestSimplePrinter_Print"},{"kind":"function","name":"TestNewScheme"}],"todos":0},{"bytes":1466,"exports":["TestTagSpacedAttributes"],"imported_by":[],"imports":[],"language":"Go","lines":42,"path":"tag_spaced_attr_test.go","symbols":[{"kind":"function","name":"TestTagSpacedAttributes"}],"todos":0},{"bytes":4458,"exports":["SetTerminal","ResetTerminal","Print","Printf","Println","Fprint","Fprintf","Fprintln","Lprint","Render","Sprint","Sprintf","String","Text"],"imported_by":["_examples/demo.go","_examples/demo_tag.go","_examples/issue26.go","issues_test.go"],"imports":[],"language":"Go","lines":196,"path":"utils.go","symbols":[{"kind":"function","name":"SetTerminal"},{"kind":"function","name":"ResetTerminal"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Fprint"},{"kind":"function","name":"Fprintf"},{"kind":"function","name":"Fprintln"},{"kind":"function","name":"Lprint"},{"kind":"function","name":"Render"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"String"},{"kind":"function","name":"Text"},{"kind":"function","name":"doPrintV2"},{"kind":"function","name":"doPrintlnV2"},{"kind":"function","name":"formatLikePrintln"},{"kind":"function","name":"debugf"},{"kind":"function","name":"isValidUint8"},{"kind":"function","name":"compareVal"},{"kind":"function","name":"compareF64"},{"kind":"function","name":"saveInternalError"}],"todos":0},{"bytes":6081,"exports":["TestUtil_func","TestDebugMode","TestRgbTo256Table","TestRgbTo256GrayRamp","TestC256ToRgbV1","TestC256ToRgb","TestHexToRgb","TestRgbToHex","TestRgbToAnsi","TestEnv_COLOR_DEBUG_MODE","TestSetTerminal_emptyCode"],"imported_by":[],"imports":[],"language":"Go","lines":236,"path":"utils_test.go","symbols":[{"kind":"function","name":"TestUtil_func"},{"kind":"function","name":"TestDebugMode"},{"kind":"function","name":"TestRgbTo256Table"},{"kind":"function","name":"TestRgbTo256GrayRamp"},{"kind":"function","name":"TestC256ToRgbV1"},{"kind":"function","name":"TestC256ToRgb"},{"kind":"function","name":"TestHexToRgb"},{"kind":"function","name":"TestRgbToHex"},{"kind":"function","name":"TestRgbToAnsi"},{"kind":"function","name":"TestEnv_COLOR_DEBUG_MODE"},{"kind":"function","name":"TestSetTerminal_emptyCode"}],"todos":0}],"history":{"changed":[{"count":1,"path":".github/ISSUE_TEMPLATE/bug_report.md"},{"count":1,"path":".github/changelog.yml"},{"count":1,"path":".github/copilot-instructions.md"},{"count":1,"path":".github/dependabot.yml"},{"count":1,"path":".github/workflows/codeql.yml"},{"count":1,"path":".github/workflows/go.yml"},{"count":1,"path":".github/workflows/release.yml"},{"count":1,"path":"LICENSE"},{"count":1,"path":"README.md"},{"count":1,"path":"README.zh-CN.md"},{"count":1,"path":"_examples/README.md"},{"count":1,"path":"_examples/color_16.go"},{"count":1,"path":"_examples/color_256.go"},{"count":1,"path":"_examples/color_rgb.go"},{"count":1,"path":"_examples/color_tag.go"},{"count":1,"path":"_examples/demo.go"},{"count":1,"path":"_examples/demo_tag.go"},{"count":1,"path":"_examples/envcheck.go"},{"count":1,"path":"_examples/go.mod"},{"count":1,"path":"_examples/issue26.go"},{"count":1,"path":"_examples/navbar.md"},{"count":1,"path":"_examples/ref/ANSI-escape-sequence.md"},{"count":1,"path":"_examples/ref/cmd_color.go"},{"count":1,"path":"_examples/ref/cmd_color1.go"},{"count":1,"path":"_examples/ref/deprecated.go.txt"},{"count":1,"path":"_examples/ref/env-term-data.md"},{"count":1,"path":"_examples/ref/idea.go"},{"count":1,"path":"_examples/related/box-cli-maker.go"},{"count":1,"path":"_examples/related/terminfo.go"},{"count":1,"path":"_examples/scripts/24bitcolor.sh"},{"count":1,"path":"_examples/scripts/256color.sh"},{"count":1,"path":"_examples/scripts/termval.sh"},{"count":1,"path":"_examples/scripts/truecolor.sh"},{"count":1,"path":"_examples/theme_basic.go"},{"count":1,"path":"_examples/theme_block.go"},{"count":1,"path":"_examples/theme_prompt.go"},{"count":1,"path":"_examples/theme_style_all.go"},{"count":1,"path":"_examples/theme_tips.go"},{"count":1,"path":"attr_value_boundary_test.go"},{"count":1,"path":"background_name_test.go"},{"count":1,"path":"clear_code_reset_test.go"},{"count":1,"path":"clear_code_test.go"},{"count":1,"path":"color.go"},{"count":1,"path":"color_16.go"},{"count":1,"path":"color_256.go"},{"count":1,"path":"color_default_conv_test.go"},{"count":1,"path":"color_rgb.go"},{"count":1,"path":"color_rgb_test.go"},{"count":1,"path":"color_tag.go"},{"count":1,"path":"color_tag_test.go"}],"contributors":[{"commits":1,"name":"Sangram More"}],"deleted":[],"last_changed":[{"path":".github/ISSUE_TEMPLATE/bug_report.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/changelog.yml","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/copilot-instructions.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/dependabot.yml","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/workflows/codeql.yml","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/workflows/go.yml","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":".github/workflows/release.yml","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"LICENSE","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"README.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"README.zh-CN.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/README.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/color_16.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/color_256.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/color_rgb.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/color_tag.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/demo.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/demo_tag.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/envcheck.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/go.mod","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/issue26.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/navbar.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/ANSI-escape-sequence.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/cmd_color.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/cmd_color1.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/deprecated.go.txt","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/env-term-data.md","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/ref/idea.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/related/box-cli-maker.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/related/terminfo.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/scripts/24bitcolor.sh","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/scripts/256color.sh","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/scripts/termval.sh","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/scripts/truecolor.sh","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/theme_basic.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/theme_block.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/theme_prompt.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/theme_style_all.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"_examples/theme_tips.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"attr_value_boundary_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"background_name_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"clear_code_reset_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"clear_code_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_16.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_256.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_default_conv_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_rgb.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_rgb_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_tag.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_tag_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"colorp/colorp.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"colorp/colorp_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"convert.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"convert_base_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"convert_boundary_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"convert_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"convert_v1_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"debug_style_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"detect_env.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"detect_nonwin.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"detect_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"detect_windows.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"empty_basic_conversion_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"go.mod","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"index.html","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"issues_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"nested_style_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"padded_reset_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"performance_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"quickstart.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"reject_double_hex_prefix_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"render_empty_code_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"rgb_int_range_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"style.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"style_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"tag_spaced_attr_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"utils.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"utils_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"}]},"regions":[{"name":".","paths":["LICENSE","README.md","README.zh-CN.md","attr_value_boundary_test.go","background_name_test.go","clear_code_reset_test.go","clear_code_test.go","color.go","color_16.go","color_256.go","color_default_conv_test.go","color_rgb.go","color_rgb_test.go","color_tag.go","color_tag_test.go","color_test.go","convert.go","convert_base_test.go","convert_boundary_test.go","convert_test.go","convert_v1_test.go","debug_style_test.go","detect_env.go","detect_nonwin.go","detect_test.go","detect_windows.go","empty_basic_conversion_test.go","go.mod","index.html","issues_test.go","nested_style_test.go","padded_reset_test.go","performance_test.go","quickstart.go","reject_double_hex_prefix_test.go","render_empty_code_test.go","rgb_int_range_test.go","style.go","style_test.go","tag_spaced_attr_test.go","utils.go","utils_test.go"]},{"name":".github","paths":[".github/ISSUE_TEMPLATE/bug_report.md",".github/changelog.yml",".github/copilot-instructions.md",".github/dependabot.yml",".github/workflows/codeql.yml",".github/workflows/go.yml",".github/workflows/release.yml"]},{"name":"_examples","paths":["_examples/README.md","_examples/color_16.go","_examples/color_256.go","_examples/color_rgb.go","_examples/color_tag.go","_examples/demo.go","_examples/demo_tag.go","_examples/envcheck.go","_examples/go.mod","_examples/issue26.go","_examples/navbar.md","_examples/ref/ANSI-escape-sequence.md","_examples/ref/cmd_color.go","_examples/ref/cmd_color1.go","_examples/ref/deprecated.go.txt","_examples/ref/env-term-data.md","_examples/ref/idea.go","_examples/related/box-cli-maker.go","_examples/related/terminfo.go","_examples/scripts/24bitcolor.sh","_examples/scripts/256color.sh","_examples/scripts/termval.sh","_examples/scripts/truecolor.sh","_examples/theme_basic.go","_examples/theme_block.go","_examples/theme_prompt.go","_examples/theme_style_all.go","_examples/theme_tips.go"]},{"name":"colorp","paths":["colorp/colorp.go","colorp/colorp_test.go"]}],"repo":{"commit":"b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc","github":{"kind":"gallery","repository":"gookit/color"},"name":"Color","scanned_files":79,"total_files":79,"truncated":false},"schema_version":1,"warnings":["History names and commit subjects use best-effort redaction. Review before sharing or use --no-history."]}}</script>
+<script type="application/json" id="repoquest-data">{"lore":{"npc":{},"quests":[]},"theme":"autumn","world":{"cycles":[],"files":[{"bytes":722,"imported_by":[],"imports":[],"language":"Markdown","lines":42,"path":".github/ISSUE_TEMPLATE/bug_report.md","symbols":[],"todos":0},{"bytes":839,"imported_by":[],"imports":[],"language":"YAML","lines":36,"path":".github/changelog.yml","symbols":[],"todos":0},{"bytes":7550,"imported_by":[],"imports":[],"language":"Markdown","lines":216,"path":".github/copilot-instructions.md","symbols":[],"todos":0},{"bytes":294,"imported_by":[],"imports":[],"language":"YAML","lines":14,"path":".github/dependabot.yml","symbols":[],"todos":0},{"bytes":2728,"imported_by":[],"imports":[],"language":"YAML","lines":72,"path":".github/workflows/codeql.yml","symbols":[],"todos":0},{"bytes":1674,"imported_by":[],"imports":[],"language":"YAML","lines":66,"path":".github/workflows/go.yml","symbols":[],"todos":0},{"bytes":1297,"imported_by":[],"imports":[],"language":"YAML","lines":44,"path":".github/workflows/release.yml","symbols":[],"todos":0},{"bytes":1072,"imported_by":[],"imports":[],"language":"Text","lines":20,"path":"LICENSE","symbols":[],"todos":0},{"bytes":17723,"imported_by":[],"imports":[],"language":"Markdown","lines":579,"path":"README.md","summary":"CLI Color","symbols":[],"todos":0},{"bytes":18258,"imported_by":[],"imports":[],"language":"Markdown","lines":589,"path":"README.zh-CN.md","summary":"CLI Color","symbols":[],"todos":0},{"bytes":1394,"imported_by":[],"imports":[],"language":"Markdown","lines":58,"path":"_examples/README.md","symbols":[],"todos":0},{"bytes":687,"imported_by":[],"imports":["color_16.go"],"language":"Go","lines":39,"path":"_examples/color_16.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1262,"imported_by":[],"imports":["color_256.go"],"language":"Go","lines":60,"path":"_examples/color_256.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":3315,"imported_by":[],"imports":["color_rgb.go","quickstart.go"],"language":"Go","lines":168,"path":"_examples/color_rgb.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":650,"imported_by":[],"imports":["color_tag.go","detect_env.go"],"language":"Go","lines":36,"path":"_examples/color_tag.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1384,"imported_by":[],"imports":["color_tag.go","style.go","utils.go"],"language":"Go","lines":55,"path":"_examples/demo.go","symbols":[{"kind":"function","name":"main"},{"kind":"function","name":"colorUsage"}],"todos":0},{"bytes":400,"imported_by":[],"imports":["utils.go"],"language":"Go","lines":18,"path":"_examples/demo_tag.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":1278,"imported_by":[],"imports":["color.go","detect_env.go"],"language":"Go","lines":54,"path":"_examples/envcheck.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":522,"imported_by":[],"imports":[],"language":"Config","lines":20,"path":"_examples/go.mod","symbols":[],"todos":0},{"bytes":336,"imported_by":[],"imports":["color_rgb.go","utils.go"],"language":"Go","lines":20,"path":"_examples/issue26.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":938,"imported_by":[],"imports":[],"language":"Markdown","lines":17,"path":"_examples/navbar.md","symbols":[],"todos":0},{"bytes":4781,"imported_by":[],"imports":[],"language":"Markdown","lines":100,"path":"_examples/ref/ANSI-escape-sequence.md","symbols":[],"todos":0},{"bytes":1418,"exports":["EnableVirtualTerminalProcessing"],"imported_by":[],"imports":[],"language":"Go","lines":59,"path":"_examples/ref/cmd_color.go","symbols":[{"kind":"function","name":"main"},{"kind":"function","name":"EnableVirtualTerminalProcessing"}],"todos":0},{"bytes":293,"imported_by":[],"imports":["color.go"],"language":"Go","lines":23,"path":"_examples/ref/cmd_color1.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":12969,"imported_by":[],"imports":[],"language":"Text","lines":452,"path":"_examples/ref/deprecated.go.txt","symbols":[],"todos":0},{"bytes":3785,"imported_by":[],"imports":[],"language":"Markdown","lines":217,"path":"_examples/ref/env-term-data.md","summary":"ENV grep term data","symbols":[],"todos":0},{"bytes":523,"exports":["Logger","LogLevel2tag","NewLog"],"imported_by":[],"imports":[],"language":"Go","lines":33,"path":"_examples/ref/idea.go","symbols":[{"kind":"type","name":"Logger"},{"kind":"function","name":"NewLog"},{"kind":"function","name":"Info"},{"kind":"function","name":"Log"}],"todos":0},{"bytes":279,"imported_by":[],"imports":[],"language":"Go","lines":13,"path":"_examples/related/box-cli-maker.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":335,"imported_by":[],"imports":[],"language":"Go","lines":25,"path":"_examples/related/terminfo.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":2134,"imported_by":[],"imports":[],"language":"Shell","lines":101,"path":"_examples/scripts/24bitcolor.sh","symbols":[],"todos":0},{"bytes":224,"imported_by":[],"imports":[],"language":"Shell","lines":12,"path":"_examples/scripts/256color.sh","symbols":[],"todos":0},{"bytes":37,"imported_by":[],"imports":[],"language":"Shell","lines":2,"path":"_examples/scripts/termval.sh","symbols":[],"todos":0},{"bytes":418,"imported_by":[],"imports":[],"language":"Shell","lines":15,"path":"_examples/scripts/truecolor.sh","symbols":[],"todos":0},{"bytes":308,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_basic.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":323,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_block.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":321,"imported_by":[],"imports":["style.go"],"language":"Go","lines":19,"path":"_examples/theme_prompt.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":602,"imported_by":[],"imports":["style.go"],"language":"Go","lines":28,"path":"_examples/theme_style_all.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":335,"imported_by":[],"imports":["style.go"],"language":"Go","lines":21,"path":"_examples/theme_tips.go","symbols":[{"kind":"function","name":"main"}],"todos":0},{"bytes":459,"exports":["TestAttributeValueBoundary"],"imported_by":[],"imports":[],"language":"Go","lines":20,"path":"attr_value_boundary_test.go","symbols":[{"kind":"function","name":"TestAttributeValueBoundary"}],"todos":0},{"bytes":395,"exports":["TestBackgroundColorNames"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"background_name_test.go","symbols":[{"kind":"function","name":"TestBackgroundColorNames"}],"todos":0},{"bytes":1800,"exports":["TestClearCode_parameterlessReset","TestClearCode_colonSeparatedColors"],"imported_by":[],"imports":[],"language":"Go","lines":48,"path":"clear_code_reset_test.go","symbols":[{"kind":"function","name":"TestClearCode_parameterlessReset"},{"kind":"function","name":"TestClearCode_colonSeparatedColors"}],"todos":0},{"bytes":2456,"exports":["TestClearCode_matchesCodeRegex","BenchmarkClearCode_ShortStyled","BenchmarkClearCode_LogLine","BenchmarkClearCode_Large","BenchmarkClearCode_NoMatchEscape","BenchmarkClearCode_Plain"],"imported_by":[],"imports":[],"language":"Go","lines":95,"path":"clear_code_test.go","symbols":[{"kind":"function","name":"TestClearCode_matchesCodeRegex"},{"kind":"function","name":"BenchmarkClearCode_ShortStyled"},{"kind":"function","name":"BenchmarkClearCode_LogLine"},{"kind":"function","name":"BenchmarkClearCode_Large"},{"kind":"function","name":"BenchmarkClearCode_NoMatchEscape"},{"kind":"function","name":"BenchmarkClearCode_Plain"}],"todos":0},{"bytes":7159,"exports":["CodeExpr","TermColorLevel","SupportColor","Support256Color","SupportTrueColor","Set","Reset","Disable","NotRenderTag","SetOutput","ResetOutput","ResetOptions","ForceSetColorLevel","ForceColor","ForceOpenColor","RevertColorLevel"],"imported_by":["_examples/envcheck.go","_examples/ref/cmd_color1.go","issues_test.go"],"imports":[],"language":"Go","lines":306,"path":"color.go","summary":"Package color is command line color library.","symbols":[{"kind":"function","name":"TermColorLevel"},{"kind":"function","name":"SupportColor"},{"kind":"function","name":"Support256Color"},{"kind":"function","name":"SupportTrueColor"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Disable"},{"kind":"function","name":"NotRenderTag"},{"kind":"function","name":"SetOutput"},{"kind":"function","name":"ResetOutput"},{"kind":"function","name":"ResetOptions"},{"kind":"function","name":"ForceSetColorLevel"},{"kind":"function","name":"ForceColor"},{"kind":"function","name":"ForceOpenColor"},{"kind":"function","name":"RevertColorLevel"},{"kind":"function","name":"EnableDebug"},{"kind":"function","name":"ResetDebug"},{"kind":"function","name":"InnerErrs"},{"kind":"function","name":"RenderCode"},{"kind":"function","name":"RenderWithSpaces"},{"kind":"function","name":"RenderString"},{"kind":"function","name":"wrapCode"},{"kind":"function","name":"isSGRParamByte"},{"kind":"function","name":"ClearCode"}],"todos":1},{"bytes":11492,"exports":["Color","Basic","Opts","Bit4","FgColors","BgColors","ExFgColors","ExBgColors","Options","AllOptions","Bg2Fg","Fg2Bg","Basic2nameMap"],"imported_by":["_examples/color_16.go"],"imports":[],"language":"Go","lines":512,"path":"color_16.go","symbols":[{"kind":"type","name":"Color"},{"kind":"type","name":"Basic"},{"kind":"type","name":"Opts"},{"kind":"function","name":"Add"},{"kind":"function","name":"IsValid"},{"kind":"function","name":"IsEmpty"},{"kind":"function","name":"String"},{"kind":"function","name":"Bit4"},{"kind":"function","name":"Name"},{"kind":"function","name":"Text"},{"kind":"function","name":"Render"},{"kind":"function","name":"Renderln"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Light"},{"kind":"function","name":"Darken"},{"kind":"function","name":"C256"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"RGB"},{"kind":"function","name":"Code"},{"kind":"function","name":"IsBg"},{"kind":"function","name":"IsFg"},{"kind":"function","name":"IsOption"},{"kind":"function","name":"Bg2Fg"},{"kind":"function","name":"Fg2Bg"},{"kind":"function","name":"Basic2nameMap"}],"todos":1},{"bytes":6706,"exports":["Color256","Bit8Color","Bit8","C256","Style256","S256"],"imported_by":["_examples/color_256.go"],"imports":[],"language":"Go","lines":287,"path":"color_256.go","symbols":[{"kind":"type","name":"Color256"},{"kind":"type","name":"Bit8Color"},{"kind":"function","name":"Bit8"},{"kind":"function","name":"C256"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"C16"},{"kind":"function","name":"Basic"},{"kind":"function","name":"RGB"},{"kind":"function","name":"RGBColor"},{"kind":"function","name":"Value"},{"kind":"function","name":"Code"},{"kind":"function","name":"FullCode"},{"kind":"function","name":"String"},{"kind":"function","name":"IsFg"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"IsBg"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"Style256"},{"kind":"function","name":"S256"},{"kind":"function","name":"SetBg"},{"kind":"function","name":"SetFg"},{"kind":"function","name":"SetOpts"},{"kind":"function","name":"AddOpts"}],"todos":0},{"bytes":1746,"exports":["TestColor_defaultConversions","TestOptionNames","TestEmptyColorConversions"],"imported_by":[],"imports":[],"language":"Go","lines":59,"path":"color_default_conv_test.go","symbols":[{"kind":"function","name":"TestColor_defaultConversions"},{"kind":"function","name":"TestOptionNames"},{"kind":"function","name":"TestEmptyColorConversions"}],"todos":0},{"bytes":10856,"exports":["RGBColor","RGB","Rgb","Bit24","RgbFromInt","RgbFromInts","HEX","Hex","RGBFromHEX","HSL","Hsl","HSLInt","HslInt","RGBFromSlice","RGBFromString","RGBStyle"],"imported_by":["_examples/color_rgb.go","_examples/issue26.go"],"imports":[],"language":"Go","lines":445,"path":"color_rgb.go","symbols":[{"kind":"type","name":"RGBColor"},{"kind":"function","name":"RGB"},{"kind":"function","name":"Rgb"},{"kind":"function","name":"Bit24"},{"kind":"function","name":"RgbFromInt"},{"kind":"function","name":"RgbFromInts"},{"kind":"function","name":"HEX"},{"kind":"function","name":"Hex"},{"kind":"function","name":"RGBFromHEX"},{"kind":"function","name":"HSL"},{"kind":"function","name":"Hsl"},{"kind":"function","name":"HSLInt"},{"kind":"function","name":"HslInt"},{"kind":"function","name":"RGBFromSlice"},{"kind":"function","name":"RGBFromString"},{"kind":"function","name":"Set"},{"kind":"function","name":"Reset"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Values"},{"kind":"function","name":"Code"},{"kind":"function","name":"RgbString"},{"kind":"function","name":"FullCode"},{"kind":"function","name":"String"},{"kind":"function","name":"ToBg"},{"kind":"function","name":"ToFg"},{"kind":"function","name":"IsEmpty"},{"kind":"function","name":"C256"},{"kind":"function","name":"Basic"}],"todos":0},{"bytes":10668,"exports":["TestRGBSliceConstructors","TestRGBStyleOptionsNotEmpty","TestRGBStyleEmptyColors","TestRGBColor","TestRGBColor_set_reset","TestRGBFromString","TestRGBFromString_emptyFields","TestHexToRGB","TestRGBStyle","TestPrintRGBColor","TestRGBStyle_SetOpts","TestRgbToC256","TestRgbToC256Background","TestRGBColor_C16","TestHSL"],"imported_by":[],"imports":[],"language":"Go","lines":377,"path":"color_rgb_test.go","symbols":[{"kind":"function","name":"TestRGBSliceConstructors"},{"kind":"function","name":"TestRGBStyleOptionsNotEmpty"},{"kind":"function","name":"TestRGBStyleEmptyColors"},{"kind":"function","name":"TestRGBColor"},{"kind":"function","name":"TestRGBColor_set_reset"},{"kind":"function","name":"TestRGBFromString"},{"kind":"function","name":"TestRGBFromString_emptyFields"},{"kind":"function","name":"TestHexToRGB"},{"kind":"function","name":"TestRGBStyle"},{"kind":"function","name":"TestPrintRGBColor"},{"kind":"function","name":"TestRGBStyle_SetOpts"},{"kind":"function","name":"testRgbToC256Color"},{"kind":"function","name":"TestRgbToC256"},{"kind":"function","name":"TestRgbToC256Background"},{"kind":"function","name":"TestRGBColor_C16"},{"kind":"function","name":"TestHSL"}],"todos":0},{"bytes":15854,"exports":["TagParser","NewTagParser","ReplaceTag","ParseCodeFromAttr","ClearTag","GetTagCode","ApplyTag","WrapTag","GetColorTags","IsDefinedTag","Tag"],"imported_by":["_examples/color_tag.go","_examples/demo.go"],"imports":[],"language":"Go","lines":622,"path":"color_tag.go","symbols":[{"kind":"type","name":"TagParser"},{"kind":"function","name":"NewTagParser"},{"kind":"function","name":"ParseByEnv"},{"kind":"function","name":"Parse"},{"kind":"function","name":"tagCode"},{"kind":"function","name":"rgbTagCode"},{"kind":"function","name":"repairMatchedTag"},{"kind":"function","name":"ReplaceTag"},{"kind":"function","name":"ParseCodeFromAttr"},{"kind":"function","name":"rgbHex256toCode"},{"kind":"function","name":"ClearTag"},{"kind":"function","name":"GetTagCode"},{"kind":"function","name":"ApplyTag"},{"kind":"function","name":"WrapTag"},{"kind":"function","name":"GetColorTags"},{"kind":"function","name":"IsDefinedTag"},{"kind":"type","name":"Tag"},{"kind":"function","name":"code"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"}],"todos":0},{"bytes":11813,"exports":["TestReplaceTag","TestTagParser_Parse_c16_opt","TestTagParser_Parse_named_rgb_code","TestTagParser_Parse_invalid_start_tags","TestTagParser_Parse_hex_rgb_c256","TestParseCodeFromAttr_basic","TestTagParserWhiteBackground","TestTagParserUnderscoreColorNames","TestParseCodeFromAttr_c256","TestParseCodeFromAttr_hex_rgb","TestPrint","TestWrapTag","TestApplyTag","TestClearTagPreservesEmptyBrackets","TestClearTag","TestSprintColorDisabledKeepsOtherText"],"imported_by":[],"imports":[],"language":"Go","lines":469,"path":"color_tag_test.go","symbols":[{"kind":"function","name":"TestReplaceTag"},{"kind":"function","name":"TestTagParser_Parse_c16_opt"},{"kind":"function","name":"TestTagParser_Parse_named_rgb_code"},{"kind":"function","name":"TestTagParser_Parse_invalid_start_tags"},{"kind":"function","name":"TestTagParser_Parse_hex_rgb_c256"},{"kind":"function","name":"TestParseCodeFromAttr_basic"},{"kind":"function","name":"TestTagParserWhiteBackground"},{"kind":"function","name":"TestTagParserUnderscoreColorNames"},{"kind":"function","name":"TestParseCodeFromAttr_c256"},{"kind":"function","name":"TestParseCodeFromAttr_hex_rgb"},{"kind":"function","name":"TestPrint"},{"kind":"function","name":"TestWrapTag"},{"kind":"function","name":"TestApplyTag"},{"kind":"function","name":"TestClearTagPreservesEmptyBrackets"},{"kind":"function","name":"TestClearTag"},{"kind":"function","name":"TestSprintColorDisabledKeepsOtherText"},{"kind":"function","name":"TestTag_Print"},{"kind":"function","name":"TestTagSprintRegisteredStyle"},{"kind":"function","name":"TestTagSpacedLists"},{"kind":"function","name":"TestParseCodeFromAttr_outOfRange"},{"kind":"function","name":"TestTagAttributeBoundaries"}],"todos":0},{"bytes":23138,"exports":["Example","TestSet","TestSupportColor","TestRenderCode","TestClearCode","TestClearCode_withoutFullReset","TestRender_withoutColorRemovesUnresetCodes","TestPrinter","TestPrinter_NoColor","TestPrinter_NoColorNested","TestColor16","TestColorDarkenRanges","TestColor_check","TestColorIsValidRanges","TestColor_IsValid_HiBgMax","TestColor_convert"],"imported_by":[],"imports":[],"language":"Go","lines":1013,"path":"color_test.go","symbols":[{"kind":"function","name":"Example"},{"kind":"function","name":"TestSet"},{"kind":"function","name":"TestSupportColor"},{"kind":"function","name":"TestRenderCode"},{"kind":"function","name":"TestClearCode"},{"kind":"function","name":"TestClearCode_withoutFullReset"},{"kind":"function","name":"TestRender_withoutColorRemovesUnresetCodes"},{"kind":"function","name":"TestPrinter"},{"kind":"function","name":"TestPrinter_NoColor"},{"kind":"function","name":"TestPrinter_NoColorNested"},{"kind":"function","name":"TestColor16"},{"kind":"function","name":"TestColorDarkenRanges"},{"kind":"function","name":"TestColor_check"},{"kind":"function","name":"TestColorIsValidRanges"},{"kind":"function","name":"TestColor_IsValid_HiBgMax"},{"kind":"function","name":"TestColor_convert"},{"kind":"function","name":"TestColor_C256"},{"kind":"function","name":"TestColor_RGB"},{"kind":"function","name":"TestPrintBasicColor"},{"kind":"function","name":"TestQuickFunc"},{"kind":"function","name":"TestColor256_Print"},{"kind":"function","name":"TestColor256_conv"},{"kind":"function","name":"TestColor256_conv_controls"},{"kind":"function","name":"TestColor256_set_reset"},{"kind":"function","name":"TestColor256_AsBg"},{"kind":"function","name":"TestStyle256SetReplacesOptions"},{"kind":"function","name":"TestStyle256"},{"kind":"function","name":"TestPrint256color"},{"kind":"function","name":"TestOpts_Add"},{"kind":"function","name":"forceOpenColorRender"},{"kind":"function","name":"resetColorRender"},{"kind":"function","name":"mockEnvValue"}],"todos":0},{"bytes":3803,"exports":["Redp","Redf","Redln","Bluep","Bluef","Blueln","Cyanp","Cyanf","Cyanln","Grayp","Grayf","Grayln","Greenp","Greenf","Greenln","Yellowp"],"imported_by":["colorp/colorp_test.go"],"imports":[],"language":"Go","lines":111,"path":"colorp/colorp.go","summary":"Package colorp provide some functions for quick print colored text.","symbols":[{"kind":"function","name":"Redp"},{"kind":"function","name":"Redf"},{"kind":"function","name":"Redln"},{"kind":"function","name":"Bluep"},{"kind":"function","name":"Bluef"},{"kind":"function","name":"Blueln"},{"kind":"function","name":"Cyanp"},{"kind":"function","name":"Cyanf"},{"kind":"function","name":"Cyanln"},{"kind":"function","name":"Grayp"},{"kind":"function","name":"Grayf"},{"kind":"function","name":"Grayln"},{"kind":"function","name":"Greenp"},{"kind":"function","name":"Greenf"},{"kind":"function","name":"Greenln"},{"kind":"function","name":"Yellowp"},{"kind":"function","name":"Yellowf"},{"kind":"function","name":"Yellowln"},{"kind":"function","name":"Magentap"},{"kind":"function","name":"Magentaf"},{"kind":"function","name":"Magentaln"},{"kind":"function","name":"Infop"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Successp"},{"kind":"function","name":"Successf"},{"kind":"function","name":"Successln"},{"kind":"function","name":"Errorp"},{"kind":"function","name":"Errorf"},{"kind":"function","name":"Errorln"},{"kind":"function","name":"Warnp"},{"kind":"function","name":"Warnf"}],"todos":0},{"bytes":1770,"exports":["TestColorPrint"],"imported_by":[],"imports":["colorp/colorp.go"],"language":"Go","lines":45,"path":"colorp/colorp_test.go","symbols":[{"kind":"function","name":"TestColorPrint"}],"todos":0},{"bytes":33282,"exports":["RgbTo256Table","Colors2code","Hex2rgb","HexToRGB","HexToRgb","Rgb2hex","RgbToHex","BasicToHex","Basic2hex","Hex2basic","Rgb2basic","Rgb2ansi","RgbToAnsi","Rgb2short","RgbTo256","C256ToRgb"],"imported_by":[],"imports":[],"language":"Go","lines":1227,"path":"convert.go","symbols":[{"kind":"function","name":"initHex2basicMap"},{"kind":"function","name":"init256ToHexMap"},{"kind":"function","name":"RgbTo256Table"},{"kind":"function","name":"Colors2code"},{"kind":"function","name":"Hex2rgb"},{"kind":"function","name":"HexToRGB"},{"kind":"function","name":"HexToRgb"},{"kind":"function","name":"Rgb2hex"},{"kind":"function","name":"RgbToHex"},{"kind":"function","name":"BasicToHex"},{"kind":"function","name":"Basic2hex"},{"kind":"function","name":"Hex2basic"},{"kind":"function","name":"Rgb2basic"},{"kind":"function","name":"Rgb2ansi"},{"kind":"function","name":"RgbToAnsi"},{"kind":"function","name":"Rgb2short"},{"kind":"function","name":"RgbTo256"},{"kind":"function","name":"closestGray256"},{"kind":"function","name":"distSq"},{"kind":"function","name":"C256ToRgb"},{"kind":"function","name":"C256ToRgbV1"},{"kind":"function","name":"HslIntToRgb"},{"kind":"function","name":"HslToRgb"},{"kind":"function","name":"RgbStrToHslInts"},{"kind":"function","name":"RgbStrToHsl"},{"kind":"function","name":"RgbToHslInt"},{"kind":"function","name":"RgbToHsl"},{"kind":"function","name":"HSVIntToRGBInts"},{"kind":"function","name":"HSVToRGB"},{"kind":"function","name":"to255"},{"kind":"function","name":"RGBToHSVInts"},{"kind":"function","name":"RGBToHSVSlice"}],"todos":0},{"bytes":597,"exports":["TestRgbTo256BaseColors"],"imported_by":[],"imports":[],"language":"Go","lines":22,"path":"convert_base_test.go","symbols":[{"kind":"function","name":"TestRgbTo256BaseColors"}],"todos":0},{"bytes":2088,"exports":["TestHSVToRGBNearZero","TestRgbToAnsi_channelEqualToTheAverage","TestRgbTo256_channelMidwayBetweenTwoCubeSteps","TestRgbTo256_baseColorCloserThanBothCubeSteps","TestRgbStrToHsl_zeroChannelIsValid"],"imported_by":[],"imports":[],"language":"Go","lines":53,"path":"convert_boundary_test.go","symbols":[{"kind":"function","name":"TestHSVToRGBNearZero"},{"kind":"function","name":"TestRgbToAnsi_channelEqualToTheAverage"},{"kind":"function","name":"TestRgbTo256_channelMidwayBetweenTwoCubeSteps"},{"kind":"function","name":"TestRgbTo256_baseColorCloserThanBothCubeSteps"},{"kind":"function","name":"TestRgbStrToHsl_zeroChannelIsValid"}],"todos":0},{"bytes":9752,"exports":["TestRgb2basic","TestRgbToAnsiAverageOverflow","TestHex2basic","TestHslToRgb","TestRgbToHsl","TestRgbHsvConv","TestHsvToRgbRoundTrip","TestC256ToRgbPalette","TestHexToRgbRejectsSignedValues","TestHslToRgb_hueWraps","TestRgbStrToHslWrapper"],"imported_by":[],"imports":[],"language":"Go","lines":286,"path":"convert_test.go","symbols":[{"kind":"function","name":"TestRgb2basic"},{"kind":"function","name":"TestRgbToAnsiAverageOverflow"},{"kind":"function","name":"TestHex2basic"},{"kind":"function","name":"TestHslToRgb"},{"kind":"function","name":"TestRgbToHsl"},{"kind":"function","name":"TestRgbHsvConv"},{"kind":"function","name":"TestHsvToRgbRoundTrip"},{"kind":"function","name":"TestC256ToRgbPalette"},{"kind":"function","name":"TestHexToRgbRejectsSignedValues"},{"kind":"function","name":"TestHslToRgb_hueWraps"},{"kind":"function","name":"TestRgbStrToHslWrapper"}],"todos":0},{"bytes":1164,"exports":["TestC256ToRgbV1ColorCube","TestC256ToRgbV1BaseColors","TestC256ToRgbV1Grayscale"],"imported_by":[],"imports":[],"language":"Go","lines":41,"path":"convert_v1_test.go","symbols":[{"kind":"function","name":"TestC256ToRgbV1ColorCube"},{"kind":"function","name":"TestC256ToRgbV1BaseColors"},{"kind":"function","name":"TestC256ToRgbV1Grayscale"}],"todos":0},{"bytes":206,"exports":["TestDebugStyleLookup"],"imported_by":[],"imports":[],"language":"Go","lines":9,"path":"debug_style_test.go","symbols":[{"kind":"function","name":"TestDebugStyleLookup"}],"todos":0},{"bytes":9563,"exports":["Level","DetectColorLevel","IsWindows","IsConsole","IsMSys","IsSupportColor","IsSupport16Color","IsSupport256Color","IsSupportRGBColor","IsSupportTrueColor"],"imported_by":["_examples/color_tag.go","_examples/envcheck.go"],"imports":[],"language":"Go","lines":324,"path":"detect_env.go","symbols":[{"kind":"type","name":"Level"},{"kind":"function","name":"DetectColorLevel"},{"kind":"function","name":"detectTermColorLevel"},{"kind":"function","name":"detectTerminal"},{"kind":"function","name":"detectColorLevelFromEnv"},{"kind":"function","name":"detectWSL"},{"kind":"function","name":"IsWindows"},{"kind":"function","name":"IsConsole"},{"kind":"function","name":"IsMSys"},{"kind":"function","name":"IsSupportColor"},{"kind":"function","name":"IsSupport16Color"},{"kind":"function","name":"IsSupport256Color"},{"kind":"function","name":"IsSupportRGBColor"},{"kind":"function","name":"IsSupportTrueColor"}],"todos":0},{"bytes":1028,"exports":["IsTerminal"],"imported_by":[],"imports":[],"language":"Go","lines":48,"path":"detect_nonwin.go","symbols":[{"kind":"function","name":"detectSpecialTermColor"},{"kind":"function","name":"IsTerminal"}],"todos":0},{"bytes":11651,"exports":["TestForcedColorLevelOverridesTerminal","TestDetectColorLevel","TestIsDetectColorLevel_unix","TestIsDetectColorLevel_screen","TestIsDetectColorLevel_win","TestDetectColorLevel_wsl","TestDetectWSL_notKeptAfterWSLTest","TestDetectColorLevel_concurrentWSL"],"imported_by":[],"imports":[],"language":"Go","lines":456,"path":"detect_test.go","symbols":[{"kind":"function","name":"TestForcedColorLevelOverridesTerminal"},{"kind":"function","name":"TestDetectColorLevel"},{"kind":"function","name":"TestIsDetectColorLevel_unix"},{"kind":"function","name":"TestIsDetectColorLevel_screen"},{"kind":"function","name":"TestIsDetectColorLevel_win"},{"kind":"function","name":"TestDetectColorLevel_wsl"},{"kind":"function","name":"TestDetectWSL_notKeptAfterWSLTest"},{"kind":"function","name":"TestDetectColorLevel_concurrentWSL"}],"todos":0},{"bytes":6404,"exports":["EnableVirtualTerminalProcessing","IsTty","IsTerminal"],"imported_by":[],"imports":[],"language":"Go","lines":242,"path":"detect_windows.go","symbols":[{"kind":"function","name":"init"},{"kind":"function","name":"tryEnableVTP"},{"kind":"function","name":"initKernel32Proc"},{"kind":"function","name":"tryEnableOnCONOUT"},{"kind":"function","name":"tryEnableOnStdout"},{"kind":"function","name":"detectSpecialTermColor"},{"kind":"function","name":"EnableVirtualTerminalProcessing"},{"kind":"function","name":"IsTty"},{"kind":"function","name":"IsTerminal"}],"todos":0},{"bytes":262,"exports":["TestEmptyBasicConversion"],"imported_by":[],"imports":[],"language":"Go","lines":12,"path":"empty_basic_conversion_test.go","symbols":[{"kind":"function","name":"TestEmptyBasicConversion"}],"todos":0},{"bytes":171,"imported_by":[],"imports":[],"language":"Config","lines":9,"path":"go.mod","symbols":[],"todos":0},{"bytes":796,"imported_by":[],"imports":[],"language":"HTML","lines":25,"path":"index.html","symbols":[],"todos":0},{"bytes":3286,"exports":["TestIssues_51","TestIssues_52","TestIssues_95"],"imported_by":[],"imports":["color.go","utils.go"],"language":"Go","lines":114,"path":"issues_test.go","symbols":[{"kind":"function","name":"TestIssues_51"},{"kind":"function","name":"TestIssues_52"},{"kind":"function","name":"TestIssues_95"},{"kind":"type","name":"safeBuffer"},{"kind":"function","name":"Write"}],"todos":0},{"bytes":1731,"exports":["TestRenderRestoresNestedStyle"],"imported_by":[],"imports":[],"language":"Go","lines":45,"path":"nested_style_test.go","symbols":[{"kind":"function","name":"TestRenderRestoresNestedStyle"}],"todos":0},{"bytes":321,"exports":["TestPaddedNestedReset"],"imported_by":[],"imports":[],"language":"Go","lines":13,"path":"padded_reset_test.go","symbols":[{"kind":"function","name":"TestPaddedNestedReset"}],"todos":0},{"bytes":1264,"exports":["BenchmarkRenderCode_SingleString","BenchmarkRenderCode_TwoStrings","BenchmarkRenderCode_UserPattern","BenchmarkColorRender_SingleString","BenchmarkColorRender_TwoStrings","BenchmarkColorRender_UserPattern","BenchmarkFmtSprint_SingleString","BenchmarkFmtSprint_TwoStrings","BenchmarkFmtSprint_UserPattern"],"imported_by":[],"imports":[],"language":"Go","lines":65,"path":"performance_test.go","symbols":[{"kind":"function","name":"BenchmarkRenderCode_SingleString"},{"kind":"function","name":"BenchmarkRenderCode_TwoStrings"},{"kind":"function","name":"BenchmarkRenderCode_UserPattern"},{"kind":"function","name":"BenchmarkColorRender_SingleString"},{"kind":"function","name":"BenchmarkColorRender_TwoStrings"},{"kind":"function","name":"BenchmarkColorRender_UserPattern"},{"kind":"function","name":"BenchmarkFmtSprint_SingleString"},{"kind":"function","name":"BenchmarkFmtSprint_TwoStrings"},{"kind":"function","name":"BenchmarkFmtSprint_UserPattern"}],"todos":0},{"bytes":6697,"exports":["PrinterFace","Printer","NewPrinter","SimplePrinter","Redp","Redf","Redln","Bluep","Bluef","Blueln","Cyanp","Cyanf","Cyanln","Grayp","Grayf","Grayln"],"imported_by":["_examples/color_rgb.go"],"imports":[],"language":"Go","lines":239,"path":"quickstart.go","symbols":[{"kind":"type","name":"PrinterFace"},{"kind":"type","name":"Printer"},{"kind":"function","name":"NewPrinter"},{"kind":"function","name":"String"},{"kind":"function","name":"renderString"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"SimplePrinter"},{"kind":"function","name":"Successf"},{"kind":"function","name":"Successln"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Warnf"},{"kind":"function","name":"Warnln"},{"kind":"function","name":"Errorf"},{"kind":"function","name":"Errorln"},{"kind":"function","name":"Redp"},{"kind":"function","name":"Redf"},{"kind":"function","name":"Redln"},{"kind":"function","name":"Bluep"},{"kind":"function","name":"Bluef"},{"kind":"function","name":"Blueln"},{"kind":"function","name":"Cyanp"},{"kind":"function","name":"Cyanf"},{"kind":"function","name":"Cyanln"},{"kind":"function","name":"Grayp"},{"kind":"function","name":"Grayf"},{"kind":"function","name":"Grayln"}],"todos":0},{"bytes":354,"exports":["TestRejectDoubleHexPrefix"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"reject_double_hex_prefix_test.go","symbols":[{"kind":"function","name":"TestRejectDoubleHexPrefix"}],"todos":0},{"bytes":987,"exports":["TestRenderEmptyCodeWithoutColor"],"imported_by":[],"imports":[],"language":"Go","lines":37,"path":"render_empty_code_test.go","symbols":[{"kind":"function","name":"TestRenderEmptyCodeWithoutColor"}],"todos":0},{"bytes":393,"exports":["TestIntegerRGBChannelRange"],"imported_by":[],"imports":[],"language":"Go","lines":14,"path":"rgb_int_range_test.go","symbols":[{"kind":"function","name":"TestIntegerRGBChannelRange"}],"todos":0},{"bytes":7715,"exports":["Style","New","Theme","NewTheme","Themes","AddTheme","GetTheme","Styles","AddStyle","GetStyle","Scheme","NewScheme","NewDefaultScheme"],"imported_by":["_examples/demo.go","_examples/theme_basic.go","_examples/theme_block.go","_examples/theme_prompt.go","_examples/theme_style_all.go","_examples/theme_tips.go"],"imports":[],"language":"Go","lines":300,"path":"style.go","symbols":[{"kind":"type","name":"Style"},{"kind":"function","name":"New"},{"kind":"function","name":"Save"},{"kind":"function","name":"Add"},{"kind":"function","name":"Render"},{"kind":"function","name":"Renderln"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Code"},{"kind":"function","name":"String"},{"kind":"function","name":"IsEmpty"},{"kind":"type","name":"Theme"},{"kind":"function","name":"NewTheme"},{"kind":"function","name":"Tips"},{"kind":"function","name":"Prompt"},{"kind":"function","name":"Block"},{"kind":"function","name":"AddTheme"},{"kind":"function","name":"GetTheme"},{"kind":"function","name":"AddStyle"},{"kind":"function","name":"GetStyle"},{"kind":"type","name":"Scheme"},{"kind":"function","name":"NewScheme"},{"kind":"function","name":"NewDefaultScheme"},{"kind":"function","name":"Style"},{"kind":"function","name":"Infof"},{"kind":"function","name":"Infoln"},{"kind":"function","name":"Warnf"},{"kind":"function","name":"Warnln"},{"kind":"function","name":"Errorf"}],"todos":0},{"bytes":6502,"exports":["TestNew","TestStyle","TestLightStyleLookup","TestCommentStyleLookup","TestThemes","TestTheme_TipsLiteralName","TestStyleFunc","TestSimplePrinter_Print","TestNewScheme"],"imported_by":[],"imports":[],"language":"Go","lines":283,"path":"style_test.go","symbols":[{"kind":"function","name":"TestNew"},{"kind":"function","name":"TestStyle"},{"kind":"function","name":"TestLightStyleLookup"},{"kind":"function","name":"TestCommentStyleLookup"},{"kind":"function","name":"TestThemes"},{"kind":"function","name":"TestTheme_TipsLiteralName"},{"kind":"function","name":"TestStyleFunc"},{"kind":"function","name":"TestSimplePrinter_Print"},{"kind":"function","name":"TestNewScheme"}],"todos":0},{"bytes":1466,"exports":["TestTagSpacedAttributes"],"imported_by":[],"imports":[],"language":"Go","lines":42,"path":"tag_spaced_attr_test.go","symbols":[{"kind":"function","name":"TestTagSpacedAttributes"}],"todos":0},{"bytes":4458,"exports":["SetTerminal","ResetTerminal","Print","Printf","Println","Fprint","Fprintf","Fprintln","Lprint","Render","Sprint","Sprintf","String","Text"],"imported_by":["_examples/demo.go","_examples/demo_tag.go","_examples/issue26.go","issues_test.go"],"imports":[],"language":"Go","lines":196,"path":"utils.go","symbols":[{"kind":"function","name":"SetTerminal"},{"kind":"function","name":"ResetTerminal"},{"kind":"function","name":"Print"},{"kind":"function","name":"Printf"},{"kind":"function","name":"Println"},{"kind":"function","name":"Fprint"},{"kind":"function","name":"Fprintf"},{"kind":"function","name":"Fprintln"},{"kind":"function","name":"Lprint"},{"kind":"function","name":"Render"},{"kind":"function","name":"Sprint"},{"kind":"function","name":"Sprintf"},{"kind":"function","name":"String"},{"kind":"function","name":"Text"},{"kind":"function","name":"doPrintV2"},{"kind":"function","name":"doPrintlnV2"},{"kind":"function","name":"formatLikePrintln"},{"kind":"function","name":"debugf"},{"kind":"function","name":"isValidUint8"},{"kind":"function","name":"compareVal"},{"kind":"function","name":"compareF64"},{"kind":"function","name":"saveInternalError"}],"todos":0},{"bytes":6081,"exports":["TestUtil_func","TestDebugMode","TestRgbTo256Table","TestRgbTo256GrayRamp","TestC256ToRgbV1","TestC256ToRgb","TestHexToRgb","TestRgbToHex","TestRgbToAnsi","TestEnv_COLOR_DEBUG_MODE","TestSetTerminal_emptyCode"],"imported_by":[],"imports":[],"language":"Go","lines":236,"path":"utils_test.go","symbols":[{"kind":"function","name":"TestUtil_func"},{"kind":"function","name":"TestDebugMode"},{"kind":"function","name":"TestRgbTo256Table"},{"kind":"function","name":"TestRgbTo256GrayRamp"},{"kind":"function","name":"TestC256ToRgbV1"},{"kind":"function","name":"TestC256ToRgb"},{"kind":"function","name":"TestHexToRgb"},{"kind":"function","name":"TestRgbToHex"},{"kind":"function","name":"TestRgbToAnsi"},{"kind":"function","name":"TestEnv_COLOR_DEBUG_MODE"},{"kind":"function","name":"TestSetTerminal_emptyCode"}],"todos":0}],"history":{"changed":[{"count":19,"path":"convert.go"},{"count":14,"path":"convert_test.go"},{"count":13,"path":"color.go"},{"count":13,"path":"color_tag.go"},{"count":12,"path":"color_test.go"},{"count":11,"path":"color_tag_test.go"},{"count":9,"path":"color_rgb.go"},{"count":8,"path":"color_16.go"},{"count":8,"path":"utils_test.go"},{"count":7,"path":"detect_env.go"},{"count":7,"path":"detect_test.go"},{"count":6,"path":"color_rgb_test.go"},{"count":6,"path":"style.go"},{"count":5,"path":"go.mod"},{"count":5,"path":"style_test.go"},{"count":4,"path":".github/workflows/go.yml"},{"count":4,"path":"_examples/envcheck.go"},{"count":4,"path":"_examples/go.mod"},{"count":4,"path":"color_256.go"},{"count":3,"path":".github/workflows/codeql.yml"},{"count":3,"path":".github/workflows/release.yml"},{"count":3,"path":"color_default_conv_test.go"},{"count":3,"path":"convert_boundary_test.go"},{"count":3,"path":"performance_test.go"},{"count":3,"path":"quickstart.go"},{"count":3,"path":"utils.go"},{"count":2,"path":".github/copilot-instructions.md"},{"count":2,"path":"README.md"},{"count":2,"path":"_examples/ref/cmd_color.go"},{"count":2,"path":"_examples/related/box-cli-maker.go"},{"count":2,"path":"attr_value_boundary_test.go"},{"count":2,"path":"clear_code_reset_test.go"},{"count":2,"path":"detect_nonwin.go"},{"count":2,"path":"detect_windows.go"},{"count":2,"path":"issues_test.go"},{"count":2,"path":"nested_style_test.go"},{"count":1,"path":".github/changelog.yml"},{"count":1,"path":"README.zh-CN.md"},{"count":1,"path":"_examples/color_16.go"},{"count":1,"path":"_examples/color_256.go"},{"count":1,"path":"_examples/color_rgb.go"},{"count":1,"path":"_examples/color_tag.go"},{"count":1,"path":"_examples/demo.go"},{"count":1,"path":"_examples/demo_tag.go"},{"count":1,"path":"_examples/issue26.go"},{"count":1,"path":"_examples/ref/cmd_color1.go"},{"count":1,"path":"_examples/ref/idea.go"},{"count":1,"path":"_examples/related/terminfo.go"},{"count":1,"path":"_examples/theme_basic.go"},{"count":1,"path":"_examples/theme_block.go"}],"contributors":[{"commits":30,"name":"inhere"},{"commits":14,"name":"Phan Thai Duong"},{"commits":4,"name":"Muneer Alam"},{"commits":4,"name":"Yusuf Efe"},{"commits":3,"name":"Copilot"},{"commits":3,"name":"Moksh Upadhyay"},{"commits":3,"name":"MrAdib"},{"commits":2,"name":"Karim Masmoudi"},{"commits":2,"name":"dependabot[bot]"},{"commits":2,"name":"dvsnehal"},{"commits":2,"name":"fbirds5230"},{"commits":1,"name":"Abdul Jalil Aziz"},{"commits":1,"name":"Ahmed Haidar"},{"commits":1,"name":"Amal Saidov"},{"commits":1,"name":"Ammar Elkhateeb"},{"commits":1,"name":"Andy Zhang"},{"commits":1,"name":"CoolCoder54323"},{"commits":1,"name":"Dali"},{"commits":1,"name":"Danish Dev"},{"commits":1,"name":"DualFroz"}],"deleted":[{"path":"any.go","subject":":fire: chore: remove any.go, merge printer.go to quickstart.go"},{"path":"printer.go","subject":":fire: chore: remove any.go, merge printer.go to quickstart.go"}],"last_changed":[{"path":".github/changelog.yml","subject":"chore: add RevertColorLevel for testing"},{"path":".github/copilot-instructions.md","subject":":art: doc: update readme and format the.github/copilot-instructions.md"},{"path":".github/workflows/codeql.yml","subject":"build(deps): bump actions/checkout from 5 to 6 (#115)"},{"path":".github/workflows/go.yml","subject":"ci: paths \u8fc7\u6ee4\u8986\u76d6\u5d4c\u5957\u6a21\u5757"},{"path":".github/workflows/release.yml","subject":"ci(release): remove Go version matrix and simplify build steps in release action"},{"path":"README.md","subject":"Parse and strip color tags with spaced attributes (#140)"},{"path":"README.zh-CN.md","subject":":art: doc: update readme and format the.github/copilot-instructions.md"},{"path":"_examples/go.mod","subject":"build(deps): color \u5347\u5230 v1.6.3"},{"path":"attr_value_boundary_test.go","subject":"fix: reject stray equals signs at color attribute boundaries (#182)"},{"path":"background_name_test.go","subject":"fix: resolve names for background and default colors (#172)"},{"path":"clear_code_reset_test.go","subject":"fix: strip colon-separated SGR colors (#159)"},{"path":"clear_code_test.go","subject":"perf: scan ANSI SGR sequences in ClearCode without regexp (#179)"},{"path":"color.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"color_16.go","subject":"fix: darken only bright foreground and background colors (#180)"},{"path":"color_256.go","subject":"fix: replace previous options when reusing Style256.Set (#166)"},{"path":"color_default_conv_test.go","subject":"fix: expose fastblink and strikethrough in option name lookups (#163)"},{"path":"color_rgb.go","subject":"fix: avoid converting empty RGB values to black (#175)"},{"path":"color_rgb_test.go","subject":"Reject empty fields in RGBFromString (#152)"},{"path":"color_tag.go","subject":"fix: reject stray equals signs at color attribute boundaries (#182)"},{"path":"color_tag_test.go","subject":"fix(tag): keep other text in angle brackets when color is disabled (#178)"},{"path":"color_test.go","subject":"fix(printer): \u7981\u8272\u65f6\u6e05\u9664\u9884\u683c\u5f0f\u5316\u53c2\u6570\u4e2d\u7684\u989c\u8272\u7801 (#181)"},{"path":"convert.go","subject":"fix: reject stacked hex color prefixes (#176)"},{"path":"convert_base_test.go","subject":"fix(convert): consider base colors in RgbTo256 (#157)"},{"path":"convert_boundary_test.go","subject":"fix: wrap rounded HSV sector six back to red (#167)"},{"path":"convert_test.go","subject":"fix(convert): wrap a hue that rounds to 360 in the HSL int helpers (#158)"},{"path":"convert_v1_test.go","subject":"fix: avoid overflow in legacy palette conversion (#123)"},{"path":"debug_style_test.go","subject":"fix: register the built-in debug style for GetStyle (#174)"},{"path":"detect_env.go","subject":"fix(detect): honor forced color levels on screen and JetBrains terminals (#164)"},{"path":"detect_nonwin.go","subject":":necktie: up: update detect env, use internal Level* instead of the terminfo.ColorLevel*"},{"path":"detect_test.go","subject":"fix(detect): honor forced color levels on screen and JetBrains terminals (#164)"},{"path":"detect_windows.go","subject":"fix(detect): should enable VTP on windows CMD,PWSH"},{"path":"empty_basic_conversion_test.go","subject":"fix: avoid converting empty RGB values to black (#175)"},{"path":"go.mod","subject":":arrow_up: dep: upgrade gookit/assert to v0.1.1, update some tests"},{"path":"issues_test.go","subject":"style: gofmt \u6e05\u6389\u5386\u53f2\u9057\u7559\u7684\u672a\u683c\u5f0f\u5316\u6587\u4ef6"},{"path":"nested_style_test.go","subject":"Restore the outer style after a parameterless SGR reset (#148)"},{"path":"padded_reset_test.go","subject":"fix: restore outer styles after zero-padded SGR resets (#173)"},{"path":"performance_test.go","subject":"style: gofmt \u6e05\u6389\u5386\u53f2\u9057\u7559\u7684\u672a\u683c\u5f0f\u5316\u6587\u4ef6"},{"path":"quickstart.go","subject":"fix(printer): \u7981\u8272\u65f6\u6e05\u9664\u9884\u683c\u5f0f\u5316\u53c2\u6570\u4e2d\u7684\u989c\u8272\u7801 (#181)"},{"path":"reject_double_hex_prefix_test.go","subject":"fix: reject stacked hex color prefixes (#176)"},{"path":"render_empty_code_test.go","subject":"fix: strip color codes from empty styles when color is disabled (#184)"},{"path":"rgb_int_range_test.go","subject":"fix: reject out-of-range integer RGB channels (#170)"},{"path":"style.go","subject":"fix: match light and comment styles with their built-in themes (#177)"},{"path":"style_test.go","subject":"fix: match light and comment styles with their built-in themes (#177)"},{"path":"tag_spaced_attr_test.go","subject":"test(color): cover attribute tags with spaced attributes"},{"path":"utils.go","subject":"fix: skip empty color codes in SetTerminal (#183)"},{"path":"utils_test.go","subject":"fix: skip empty color codes in SetTerminal (#183)"}]},"regions":[{"name":".","paths":["LICENSE","README.md","README.zh-CN.md","attr_value_boundary_test.go","background_name_test.go","clear_code_reset_test.go","clear_code_test.go","color.go","color_16.go","color_256.go","color_default_conv_test.go","color_rgb.go","color_rgb_test.go","color_tag.go","color_tag_test.go","color_test.go","convert.go","convert_base_test.go","convert_boundary_test.go","convert_test.go","convert_v1_test.go","debug_style_test.go","detect_env.go","detect_nonwin.go","detect_test.go","detect_windows.go","empty_basic_conversion_test.go","go.mod","index.html","issues_test.go","nested_style_test.go","padded_reset_test.go","performance_test.go","quickstart.go","reject_double_hex_prefix_test.go","render_empty_code_test.go","rgb_int_range_test.go","style.go","style_test.go","tag_spaced_attr_test.go","utils.go","utils_test.go"]},{"name":".github","paths":[".github/ISSUE_TEMPLATE/bug_report.md",".github/changelog.yml",".github/copilot-instructions.md",".github/dependabot.yml",".github/workflows/codeql.yml",".github/workflows/go.yml",".github/workflows/release.yml"]},{"name":"_examples","paths":["_examples/README.md","_examples/color_16.go","_examples/color_256.go","_examples/color_rgb.go","_examples/color_tag.go","_examples/demo.go","_examples/demo_tag.go","_examples/envcheck.go","_examples/go.mod","_examples/issue26.go","_examples/navbar.md","_examples/ref/ANSI-escape-sequence.md","_examples/ref/cmd_color.go","_examples/ref/cmd_color1.go","_examples/ref/deprecated.go.txt","_examples/ref/env-term-data.md","_examples/ref/idea.go","_examples/related/box-cli-maker.go","_examples/related/terminfo.go","_examples/scripts/24bitcolor.sh","_examples/scripts/256color.sh","_examples/scripts/termval.sh","_examples/scripts/truecolor.sh","_examples/theme_basic.go","_examples/theme_block.go","_examples/theme_prompt.go","_examples/theme_style_all.go","_examples/theme_tips.go"]},{"name":"colorp","paths":["colorp/colorp.go","colorp/colorp_test.go"]}],"repo":{"commit":"b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc","github":{"kind":"gallery","repository":"gookit/color"},"name":"Color","scanned_files":79,"total_files":79,"truncated":false},"schema_version":1,"warnings":["History names and commit subjects use best-effort redaction. Review before sharing or use --no-history."]}}</script>
 <script>/* RepoQuest | an atlas you can walk. */
 (function () {
 'use strict';
@@ -122,11 +133,11 @@ modules.shared = (() => {
 // Small geometry, palette and DOM helpers shared by the map and its controls.
 
 const THEMES = {
-  overworld: {sea:'#2d7580', wave:'#539b9a', foam:'#b6d7aa', sand:'#d6b07b', cliff:'#8d7452', path:'#d7bd82', pathLight:'#edcf8d', pathDark:'#ab9365', ink:'#263d39', leaf:'#42815b', crown:'#71a760', tip:'#a7bd6b', shade:'#345f51', grass:['#94b570','#83a56f','#bbbe94','#a3bdad','#aba58c','#a3b76c'], grassDark:['#7b9f64','#6e9566','#a9ae88','#89a99d','#97957d','#8ca25e']},
-  night: {sea:'#213958', wave:'#375575', foam:'#82a39f', sand:'#837d83', cliff:'#4d536a', path:'#93908c', pathLight:'#b3a796', pathDark:'#727582', ink:'#252c46',leaf:'#3d5b68',crown:'#517774',tip:'#7ca18a',shade:'#354556',grass:['#586e75','#506a6a','#747d82','#7c889a','#68677b','#5d7474'],grassDark:['#4d616d','#486063','#636d77','#6b798e','#5c5d70','#50686a']},
-  autumn: {sea:'#487b81',wave:'#70a1a1',foam:'#d3d4ae',sand:'#e2ae70',cliff:'#9e7656',path:'#e1be80',pathLight:'#f3d08d',pathDark:'#bb956b',ink:'#493c3f',leaf:'#a95840',crown:'#d87e46',tip:'#f1ac57',shade:'#825642',grass:['#baa35f','#b39663','#c4aa84','#b2b6a3','#b29e83','#c4a85e'],grassDark:['#a68f53','#a38658','#ad9879','#9ca48e','#a08b74','#af9656']}
+  overworld: {sea:'#2d7580', wave:'#539b9a', foam:'#b6d7aa', sand:'#d6b07b', cliff:'#8d7452', path:'#d7bd82', pathLight:'#edcf8d', pathDark:'#ab9365', ink:'#263d39', leaf:'#42815b', crown:'#71a760', tip:'#a7bd6b', shade:'#345f51', grass:['#94b570','#d3e0dc','#e1bb7c','#baa68a','#94b2a1','#a3b76c','#8c9d77'], grassDark:['#7b9f64','#a8c2c2','#c29a67','#a18f79','#789a8c','#8ca25e','#6f876f']},
+  night: {sea:'#213958', wave:'#375575', foam:'#82a39f', sand:'#837d83', cliff:'#4d536a', path:'#93908c', pathLight:'#b3a796', pathDark:'#727582', ink:'#252c46',leaf:'#3d5b68',crown:'#517774',tip:'#7ca18a',shade:'#354556',grass:['#586e75','#8b9da9','#9c8a73','#898387','#628489','#5d7474','#667a75'],grassDark:['#4d616d','#718998','#857363','#726e78','#4c7179','#50686a','#536c66']},
+  autumn: {sea:'#487b81',wave:'#70a1a1',foam:'#d3d4ae',sand:'#e2ae70',cliff:'#9e7656',path:'#e1be80',pathLight:'#f3d08d',pathDark:'#bb956b',ink:'#493c3f',leaf:'#a95840',crown:'#d87e46',tip:'#f1ac57',shade:'#825642',grass:['#baa35f','#dbdccc','#e7b174','#b7a086','#a4ab8c','#c4a85e','#93966b'],grassDark:['#a68f53','#b8c2b9','#c39664','#a18c73','#939c79','#af9656','#7c805f']}
 };
-const BIOMES = ['Market Ward','Training Grounds','Archives','Workshops','Water Gardens','Watchtowers'];
+const BIOMES = ['Woodland','Snowfields','Dune Archives','Artisan Town','Water Gardens','Watchtowers','Peat Marsh'];
 const W = 384, H = 216;
 const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
 const list = x => Array.isArray(x) ? x : [];
@@ -202,7 +213,7 @@ function costume(s){
 // Colors remain distinct in the Night palette instead of turning grey.
 const LANGUAGE_STYLES={
   Python:['#344b77','#567da6','#efc671','gable'], JavaScript:['#8a6337','#cda848','#ffe18a','shed'],
-  TypeScript:['#315d88','#4c99bf','#a5d9dd','stepped'], Go:['#27686f','#52a9a9','#b0d9c8','terrace'],
+  TypeScript:['#315e7c','#498eab','#9ed7cf','stepped'], Go:['#27686f','#52a9a9','#b0d9c8','terrace'],
   Rust:['#753f36','#b45d44','#efad76','saw'], Java:['#7d4242','#bf5d52','#eeb58d','cupola'],
   Ruby:['#884052','#c86d82','#f3b5b4','hip'], PHP:['#59517f','#897fb4','#c1b6df','arched'],
   C:['#455777','#819bb7','#bad4dd','flat'], 'C++':['#3d667c','#6a96b2','#d4dce1','cross'],
@@ -221,6 +232,25 @@ const LANGUAGE_STYLES={
   Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
   CMake:['#4b6b67','#a0836b','#d0c799','cross']
 };
+// The trees, rocks and settlement materials come from the language mix of
+// the files actually mapped. Two projects with the same mix share a landscape;
+// names and hosts aren't used as shortcuts. Biomes still follow folder roles.
+const HABITATS={
+  highland:{name:'Highland',tree:'fir',turf:'#889f83',shadow:'#658574',leaf:'#365e57',crown:'#578268',tip:'#a2b88a',rock:'#8599a0',stone:'#b2b9ac',timber:'#6c6961'},
+  orchard:{name:'Amber',tree:'fruit',turf:'#b8b066',shadow:'#929451',leaf:'#58703f',crown:'#87a554',tip:'#c1cf6c',rock:'#b5a378',stone:'#e9cb9b',timber:'#975d45'},
+  upland:{name:'Copper',tree:'juniper',turf:'#ad9e76',shadow:'#8f8967',leaf:'#3b6a65',crown:'#689486',tip:'#a6c5a4',rock:'#ad8372',stone:'#d4b194',timber:'#875b4d'},
+  marsh:{name:'River',tree:'willow',turf:'#8cae86',shadow:'#719383',leaf:'#346e63',crown:'#5c9a77',tip:'#a1c598',rock:'#88a29a',stone:'#c5c2a1',timber:'#716248'}
+};
+function habitat(files){
+  const votes={highland:0,orchard:0,upland:0,marsh:0};
+  for(const f of files){
+    if(/^(?:Python|Ruby|Lua|Elixir|Haskell)$/.test(f.language))votes.highland++;
+    if(/^(?:TypeScript|JavaScript|CSS|HTML|Vue|Svelte|Dart|PHP)$/.test(f.language))votes.orchard++;
+    if(/^(?:Rust|C|C[+][+]|C#|Zig|Swift|Scala)$/.test(f.language))votes.upland++;
+    if(/^(?:Go|Java|Kotlin|SQL|R|Julia)$/.test(f.language))votes.marsh++;
+  }
+  return HABITATS[Object.keys(votes).reduce((a,b)=>votes[a]>=votes[b]?a:b)];
+}
 const UNKNOWN_STYLE=['#665345','#a68d72','#dfc58e','gable'];
 // A prefix tells us how much code we read, not how large the file is.
 // Use the tree's measured blob size for outsized landmarks; ordinary
@@ -241,12 +271,12 @@ function structure(f){
   return 'house';
 }
 
-return { largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
+return { habitat, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
 })();
 modules.layout = (() => {
 // Pack files into districts, route their imports, and find walkable paths.
 const { clamp, hash, list, noise, owns } = modules.shared;
-const { largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } = modules.styles;
+const { habitat, largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } = modules.styles;
 
 // The district crest follows the folder's purpose. Named districts take
 // precedence over their file extensions (a test in Python is still a test).
@@ -257,10 +287,18 @@ function districtKind(key,files){
     /^(?:assets?|media|public|static|images?|icons?|fonts?|art|textures?)$/.test(k)?4:
     /^(?:[.]?configs?|[.]devcontainer|[.]vscode|[.]husky|settings|scripts?|build|cmake|tools?|infra|devops)$/.test(k)?3:
     /^(?:src|lib|packages?|app|crates|cmd|compiler|internal|include)$/.test(k)?0:-1;
-  const direct=folder(key.toLowerCase());if(direct>=0)return direct;
-  const votes=[0,0,0,0,0,0];
+  const wet=k=>/^(?:_?vendor(?:ed|s)?|third[_-]?party|legacy|obsolete|deprecated)$/.test(k);
+  const direct=wet(key.toLowerCase())?6:folder(key.toLowerCase());if(direct>=0)return direct;
+  // Explicit source subdistricts use their own purpose rather than the src/
+  // wrapper that used to give every part of a large repository one biome.
+  if(key.includes('/')){const leaf=key.toLowerCase().split('/').at(-1),nested=wet(leaf)?6:folder(leaf);
+    if(nested>=0)return nested;
+    if(/^(?:api|apis|server|platform|controllers?|scheduler|kernel|controlplane|runtime)$/.test(leaf))return 3;
+    if(/^(?:editor|workbench|client|ui|views?|templates?)$/.test(leaf))return 4;
+  }
+  const votes=[0,0,0,0,0,0,0];
   for(const f of files){const parts=f.path.toLowerCase().split('/'),base=parts.pop();
-    let kind=parts.map(folder).find(v=>v>=0);
+    let kind=parts.some(wet)?6:parts.map(folder).find(v=>v>=0);
     if(kind==null)kind=/^(?:test_|.*[.]test[.])/.test(base)?1:
       /^(?:Markdown|Text)$/.test(f.language)?2:/^(?:Config|Make|JSON|TOML|YAML|Docker|CMake)$/.test(f.language)?3:0;
     votes[kind]++;}
@@ -325,7 +363,12 @@ function guardianTier(f){
 }
 function makeAtlas(w){
   const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
-  for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
+  const declared=new Map();
+  for(const r of list(w.regions))if(r&&typeof r.name==='string')for(const path of list(r.paths))
+    if(typeof path==='string'&&(r.name==='.'?!path.includes('/'):path.startsWith(r.name+'/'))&&!declared.has(path))declared.set(path,r.name);
+  const district=path=>declared.get(path)||(path.includes('/')?path.split('/')[0]:'.');
+  for(const f of files){const key=district(f.path);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
+  const landscape=habitat(files);
   const regions=[],lookup=new Map(),objects=[];
   const keys=[...grouped.keys()].sort(), gap=22, margin=14;
   // Start in application code when a capped scan also contains examples or
@@ -341,7 +384,7 @@ function makeAtlas(w){
       (/^(?:src|source|lib|app|cmd|pkg|crates|packages|internal|include)$/.test(bits[0])?1:0);
   };
   let landing=null,best=-1;for(const f of files){const rank=priority(f);if(rank>best){landing=f;best=rank;}}
-  const entryKey=landing?(landing.path.includes('/')?landing.path.split('/')[0]:'.'):null,hist=w.history||{};
+  const entryKey=landing?district(landing.path):null,hist=w.history||{};
   const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
   const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
   const laneStep=85,laneStart=120;
@@ -349,7 +392,7 @@ function makeAtlas(w){
     const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
     const w=Math.max(146,cols*75+48+(cols>=3?58:0)),h=rows*laneStep+82+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
     regions.push({id:i,key:k,files:g,cols,rows,w,h,lanes:[],squares:[],
-      bio:districtKind(k,g),homes:[],deco:[]});}
+      bio:districtKind(k,g),landscape,homes:[],deco:[]});}
   // Pack tall districts first. Each shelf has its own width and a single
   // west spine: unlike a rectangular grid, a large district doesn't impose
   // its dimensions on every district in the same column.
@@ -436,6 +479,7 @@ function makeAtlas(w){
   if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
+  if(start)start.entry=true;
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];
   const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
   if(home){
@@ -508,8 +552,54 @@ const GUARDIANS=[
     '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
   {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
     '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
+,
+  {name:'Kiln tortoise',ink:'#3e323c',shadow:'#77504c',body:'#bb7954',light:'#f6bc75',spark:'#fff2af',sky:'#463841',rows:[
+    '...........ihhi.........','...........ibbi.........','......iii.iilli.........','....iihhhihhhhhii.......',
+    '...ihbbblbbbhbbbhi......','..ihbbblbbbhhbbbbbi.....','.ihhbhlbbblbbbhbbbbi....',
+    '.ibbilbbbbibbbbhbbbi.ii.','ihbblbbbblbbbbblbbbiihhi','illllbbbblbbbbllllbbhhei',
+    '.iblhbbblbhbbblhbbbbbbi.','..iiilllllllllliilllii..','...iblbi......iblbi.....',
+    '..ihbbhi.....ihbbhi.....']},
+  {name:'Folio owl',ink:'#302b40',shadow:'#68516a',body:'#be8b79',light:'#f4d6a2',spark:'#ffe782',sky:'#433646',rows:[
+    '...ii...........ii...','...ihi.........ihi...','...ibhii.....iihbi...','....ibhhii.iihhbi....',
+    '....ihhhhhhbhhhhi....','...ihbbeehbbheebhi...','...ihbiiihhbhiiihi...',
+    '...ibhhhhblblhhhbi...','...ibblblbblblbbbi...','..ihbbllibblillbbhi..',
+    '.ihbblibbihibbblbbhi.','ihbblibbblhlbbbilbbhi','ibblibbbblhlbbbilbbbi',
+    '.ibiiihhbblbbhhiiibi.','..ii..ibbblbbbi...i..','......iibblbbii......',
+    '.....ihhi...ihhi.....']},
+  {name:'Frost hare',ink:'#324752',shadow:'#6f92a4',body:'#bacfc9',light:'#f6f2d7',spark:'#f3bb73',sky:'#344954',rows:[
+    '.......ii......ii.....','......ihbi....ihbi....','......ihbbi..ihbi.....','......ihbli.ihbbi.....',
+    '.......ibblihbbi......','........ibhhbbi.......','......iihhhbbbii......',
+    '.....ihhhhbbbehbi.....','....ihhhhbbbbbbhhi....','..iihhhhbbblblhhhi....',
+    '.ihhhbbbbbblllbi......','ihhhhbbbbbbllllbi.....','ibbbhbblbbbllblbi.....',
+    '.illbbbiilllbbllbi....','..ibblbi....ibllbi....','..ihbbhii...ihhhhi....']},
+  {name:'Copper millipede',ink:'#463747',shadow:'#88595a',body:'#c68759',light:'#efcc8e',spark:'#b6e8ca',sky:'#463744',rows:[
+    '......h.................','.....hi....ih...........','.....bi...ihi...........',
+    '...iihhhhhibi...........','..ihhebhbehbli..........','.ihhbbbhhbbbbi..........',
+    '.ihbblllllbbbi..........','..illihhhlibbbi.........','.....ibhhblihbbi........',
+    '....iblbhlbihbbbi.......','..hhbibbhbbiihhbbi......','...ii.ilbblbibhhbbi.....',
+    '.....hilibblbiihhbbi....','......hiiibbbliibbblbi..','.........iiliiibbbbilhi.',
+    '........hi..hi.iilii.ihi','...............hi..hi...']},
+  {name:'Mossback colossus',ink:'#2d4042',shadow:'#536f69',body:'#94a18b',light:'#cbd698',spark:'#ffe6a3',sky:'#304548',rows:[
+    '.......hii..h........','......ihhiiihi.......','.....ihhhhhbbi.......','.....ibhebebbi.......',
+    '.....ibblillbi.......','...iiibbbllbbiii.....','..ihhhihhhhihhhbi....',
+    '.ihhbbibhhbibbblbi...','ihbbblibbbblbbbblbi..','ibbbliiblhblibblbbi..',
+    'illbbiibblblilliibi..','.iblbi.ibbblli.ibbbi.','..iii.iibbilii..iii..',
+    '.....ibbbi.ibbi......','.....ibbli.iblli.....','....ihbblbiibbbli....',
+    '....illllliilllli....']}
 ];
-const guardian=o=>GUARDIANS[o.s%GUARDIANS.length];
+function guardian(o){
+  const p=o.f.path.toLowerCase(),base=p.split('/').pop(),role=o.role;
+  // Use the job recorded by the path before a generic size-based castle.
+  // A large test or parser doesn't turn into the same golem as a large engine.
+  if(role==='lab'||/(?:^|[./_-])(?:tests?|specs?|__tests__|benchmarks?)(?:[./_-]|$)/.test(p))return GUARDIANS[5];
+  if(role==='library'||/^(?:Markdown|Text)$/.test(o.f.language)||/(?:^|\/)(?:docs?|documentation|guides?)(?:\/|$)/.test(p))return GUARDIANS[4];
+  if(role==='forge'||/^(?:Config|Make|Docker|JSON|YAML|TOML|CMake)$/.test(o.f.language)||/(?:^|[./_-])(?:build|config|workflow|setup)(?:[./_-]|$)/.test(p))return GUARDIANS[3];
+  if(/(?:pars(?:e|er|ing)|compil(?:e|er)|tokeni[sz]|codec|serializ|grammar|syntax|lexer|tokenizer|decode|encode)/.test(base))return GUARDIANS[6];
+  if(role==='market'||/(?:^|[./_-])(?:http|network|routes?|router|urls?|clients?|requests?|proxy|transport)(?:[./_-]|$)/.test(p))return GUARDIANS[2];
+  if(/(?:^|[./_-])(?:ui|views?|widgets?|templates?|render(?:er)?|components?|pages?)(?:[./_-]|$)/.test(p))return GUARDIANS[1];
+  if(role==='tower'||/^(?:main|cli|index|app|__main__|entry|server)\.[^.]+$/.test(base))return GUARDIANS[0];
+  return GUARDIANS[7];
+}
 function bossQuestions(a,o,latest){
   const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
   const names=x=>list(x.symbols).map(v=>v&&v.name),exportsOf=x=>list(x.exports);
@@ -642,11 +732,27 @@ const { BODIES, HEADS } = modules.styles;
 const { npcPos, roadRadius, streets } = modules.layout;
 const { guardian } = modules.guardians;
 
+// Hand-placed pixels: lit faces are always on the upper-left. The little
+// gaps at the boughs keep silhouettes legible even in the night palette.
 const PINE=[
-  '......i......','.....iti.....','....ittci....','...ittccci...','....tccsci...','..ittccssci..','.itccccsssci.','...cccsssci..',
-  '.itcccccssci.','itccccssssssi','...ccsssssi..','..itcccssssi.','itccccssssssi','..sssssssssi.','.....bbi.....','.....bbi.....'];
-const OAK=['....iiiii.....','..iittcccii...','.ittttcccsti..','ittttccctcccii','itcccttccccsci','icctccccccsssi','iccccccssscssi',
-  '.iscsscccsssi.','..isssssissi..','....ibbbii....','.....ibbi.....','.....ibbi.....'];
+  '.......i.......','......iti......','......itci.....','.....itccsi....','....ittccssi...',
+  '.....cctcsi....','...ittcccssi...','..ittcccssssi..','....ccctcssi...','..iitcccssssi..',
+  '.ittcttccssssi.','itcccccssssssi.','...ssccccsss...','.iittcccsssssi.',
+  'ittcctccsssssii','..csssssisssi..','......ibbi.....','......ibhi.....','.....ibbibi....'];
+const OAK=[
+  '.....iiii.......','...iittcciii....','..ittTtccctcii..','.itTttccctttcci.',
+  '.ittcccsctTtccci','itcccsttcccctssi','itcttcttTccsssci','isctttccccssscci',
+  '.iscccssscctcssi','..isscscccssssi.','...iiissssiii...','.....ibsbbi.....',
+  '.....ibbhbi.....','......ibbbi.....','.....ibbibbi....'];
+const WILLOW=[
+  '.....iiiii.....','...iittcccii...','..ittttccctci..','.itTttcccttcci.',
+  '.itcttcccscttci','itcsscscssctcci','icssccsscscscci','ici.scisscscsii',
+  'ici.ic.csicisci','.i..ic.bsi.c.i.','.i...i.bbi.i...','......ibbi.....',
+  '......ibhi.....','.....ibbibi....'];
+const CACTUS=[
+  '......ii......','.....itci.....','.....itci...i.','..i..itci..ici',
+  '.itciitci..ici','.itciitci..isi','.itcsscciiissi','..issiccccssi.',
+  '.....itciss...','.....itci.....','.....itci.....','....iiccsi....'];
 const HERO=['....iiii....','...irrrri...','..irrrarrri.','.irrrraarri.','....iffti...','...iffftti..','...iiifiii..','..irrrraai..','..irrrrccsi.',
   '..iskkccssi.','...ikgggki..','...ibiiibi..','...ib..ibi..','..ibb..ibbi.'];
 function person(c,x,y,dir,step,keeper=null,t=0){
@@ -682,7 +788,13 @@ function person(c,x,y,dir,step,keeper=null,t=0){
     if(prop===7){rect(c,px+3,py-10,7,5,'#915d45');rect(c,px+5,py-14,3,6,'#c68b55');rect(c,px+5,py-8,2,2,'#544949');} // lute
     return;
   }
-  rect(c,x-6,y-1,13,3,'#535c4d');sprite(c,s,x-7,y-20-(step?1:0),1.5,col,dir==='left');
+  // A quiet inhale and loose scarf, not a whole-character bounce.
+  const breath=!step&&Math.floor(t*1.5)%4===2?1:0,flip=dir==='left';
+  rect(c,x-6,y-1,13,3,'#535c4d');
+  sprite(c,s.slice(0,8),x-7,y-20-(step?1:0)-breath,1.5,col,flip);
+  sprite(c,s.slice(8),x-7,y-8-(step?1:0),1.5,col,flip);
+  if(dir!=='up'){const sign=flip?1:-1;
+    rect(c,x+sign*5-1,y-10-breath,3,2,col.a);rect(c,x+sign*7-1,y-10-breath,2,1,col.r);}
 }
 const shade=(color,amount)=>{
   const n=parseInt(color.slice(1),16),r=Math.round((n>>16)*amount),g=Math.round((n>>8&255)*amount),b=Math.round((n&255)*amount);
@@ -708,8 +820,15 @@ function roof(c,x,y,half,height,style,colors){
     if(style==='cupola'||style==='dome'||style==='arched')span=Math.max(3,Math.round((half+3)*Math.sqrt(Math.max(.04,1-(h/height)**2))));
     if(style==='shed'){span=half+3-Math.floor(h*.39);off=-Math.floor(h*.39);}
     if(style==='saw'){span=half+3-Math.floor(h*.42);off=Math.floor(h*.36);}
-    rect(c,x+off-span,y-height+j,span*2+1,1,j===0?dark:j<3?light:j%4===0?dark:mid);
-    if(j>2&&j%4===2)for(let k=-span+3+(j%8?0:3);k<span;k+=7)rect(c,x+off+k,y-height+j,2,1,light);
+    const row=y-height+j,l=x+off-span,rr=x+off+span,ridge=x+(style==='shed'?half>>2:-(half>>2));
+    rect(c,l,row,2*span+1,1,j<2?dark:mid);
+    if(j>=2){
+      rect(c,l+1,row,Math.max(1,Math.min(ridge-l-1,span)),1,j%4===0?mid:light);
+      rect(c,rr-Math.floor(span*.22),row,Math.floor(span*.22),1,dark);
+      if(j%4===0)for(let k=l+4+(j%8?0:3);k<rr-2;k+=7)rect(c,k,row,4,1,dark);
+      if(j%4===2)for(let k=ridge+2+(j%8?0:3);k<rr-2;k+=7)rect(c,k,row,2,1,light);
+    }
+    rect(c,l,row,1,1,j>2?light:dark);rect(c,rr,row,1,1,dark);
   }
   rect(c,x-half-3,y-1,half*2+7,2,dark);rect(c,x-half-3,y-2,half*2+7,1,light);
 }
@@ -723,18 +842,27 @@ function lantern(c,x,y,t,warm){
   rect(c,x-2,y-14,4,3,warm?(Math.floor(t*5)%4===0?'#ffd89b':'#ffe8b3'):'#d8ac67');
   rect(c,x-2,y-16,4,1,'#807055');
 }
-function building(c,o,t,p,night){
+function building(c,o,t,p,night,baked=false){
   const {x,y,s:seed,half,wall:height}=o,top=y-height;
   let [dark,mid,light,profile]=o.art;
   if(night){dark=shade(dark,.71);mid=shade(mid,.76);light=shade(light,.83);}
   const {role,design}=o,colors=[dark,mid,light],wall=night?'#a39b85':'#dfc69e',wallShadow=night?'#716e69':'#a78d6b',
-    edge=p.ink,pane=night?'#ffd58a':'#aac8bc';
+    edge=p.ink,pane=night?'#ffd58a':'#aac8bc',m=materials(o.r,p);
+  const alpine=o.r.landscape.tree==='fir',fired=o.r.landscape.tree==='fruit';
   rect(c,x-half-3,y+1,half*2+8,3,p.grassDark[o.r.bio]);
   // Every visual facade preserves the original solid base and door footprint.
   rect(c,x-half,top,half*2,height,edge);
   rect(c,x-half+1,top+1,half*2-2,height-2,wall);
   rect(c,x+half-4,top+1,3,height-2,wallShadow);
   rect(c,x-half+1,y-3,half*2-2,2,wallShadow);
+  // Half-timbered snow-country lodges and ochre courses in orchards carry
+  // the landscape into the architecture; roofs still identify the language.
+  if(alpine&&role!=='ruin'){
+    for(const d of [-1,1])for(let i=0;i<Math.min(8,height/2);i++)rect(c,x+d*(half-3-i),top+3+i,2,2,m.timber);
+    rect(c,x-half+1,top+Math.floor(height*.5),half*2-2,1,m.timber);
+  }else if(fired&&role!=='ruin'){
+    for(let j=top+3;j<y-3;j+=4)for(let i=x-half+2+(j%3)*2;i<x+half-4;i+=9)rect(c,i,j,4,1,wallShadow);
+  }
   if(role==='castle'){
     const tower=6+design%4,tx=x-half-2,ty=top-6-design%5;
     rect(c,x-half,top-4,half*2,5,mid);crenel(c,x-half,top-8,half*2,dark,light);
@@ -767,9 +895,9 @@ function building(c,o,t,p,night){
   }else if(role==='forge'){
     roof(c,x,top,half,8+design%4,['shed','saw','hip'][design%3],colors);
     const cx=design%2?x-half+2:x+half-6;rect(c,cx,top-14,6,15,dark);rect(c,cx+1,top-13,4,14,wallShadow);rect(c,cx-1,top-14,8,2,light);
-    smoke(c,cx+2,top-15,t,seed,2);
+
     rect(c,x-half+3,y-11,8,9,dark);rect(c,x-half+4,y-8,6,5,'#db814b');
-    rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
+
     rect(c,x+half-9,top+4,5,6,edge);rect(c,x+half-10,top+5,7,2,light);rect(c,x+half-7,top+6,1,3,mid);
   }else if(role==='lab'){
     // A glass dome and copper ribs over a solid laboratory base.
@@ -800,7 +928,25 @@ function building(c,o,t,p,night){
     // Five footprints read at walking distance: a lantern cupola, paired
     // gables, a stepped longhouse, a low workshop or a plain village roof.
     const rise=10+design%7,form=design%5;
-    if(form===0){
+    if(alpine&&form!==3){
+      // Alpine half-timber hall: a long ridge, deep eaves, and a forward
+      // gable with a carved vent. Its front wall stays the walkable width.
+      roof(c,x,top+1,half,rise-2,'hip',colors);
+      const cx=x+(form%2?-1:1)*Math.floor(half/3),wide=6+form;
+      for(let j=0;j<wide+3;j++)rect(c,cx-j,top-wide-6+j,1+j*2,1,j<2?light:m.rockLight);
+      for(const d of [-1,1])for(let j=0;j<wide+3;j++)rect(c,cx+d*j,top-wide-7+j,2,2,d<0?light:dark);
+      rect(c,cx-1,top-8,3,4,dark);rect(c,cx-5,top-3,11,2,m.timber);
+    }else if(fired&&(form===0||form===2||form===4)){
+      // Orchard lodges have a tiled terrace, a rounded stair pavilion
+      // and a shaded front arcade; there is no triangular chalet roof.
+      roof(c,x,top+1,half,5,'terrace',colors);
+      const cx=x+(form===2?-1:1)*Math.floor(half/2);
+      rect(c,cx-4,top-10,9,8,m.rockLight);rect(c,cx-2,top-9,3,4,dark);
+      roof(c,cx,top-10,5,7,'dome',colors);
+      rect(c,x-half+1,top+1,half*2-2,5,wallShadow);
+      for(let dx=3-half;dx<half-3;dx+=8){rect(c,x+dx,top+2,5,3,edge);rect(c,x+dx+1,top+1,3,1,edge);
+        rect(c,x+dx+5,top+3,2,6,wall);rect(c,x+dx+4,top+8,4,1,m.rockLight);}
+    }else if(form===0){
       roof(c,x,top,half,rise-2,'hip',colors);
       rect(c,x-5,top-rise-4,10,7,dark);windowPane(c,x-3,top-rise-3,6,5,pane,edge);
       roof(c,x,top-rise-3,5,7,'cupola',colors);
@@ -814,7 +960,7 @@ function building(c,o,t,p,night){
     }else if(form===3){
       roof(c,x,top,half,rise,'shed',colors);
       rect(c,x-half+1,top-rise-4,6,9,wallShadow);rect(c,x-half,top-rise-5,8,3,dark);
-      smoke(c,x-half+4,top-rise-6,t,seed);
+
     }else roof(c,x,top,half,rise,profile,colors);
     for(let i=-half+3;i<half-1;i+=9)rect(c,x+i,top+2,1,height-4,wallShadow);
     rect(c,x-half+1,top+1,half*2-2,2,mid);
@@ -844,12 +990,74 @@ function building(c,o,t,p,night){
       rect(c,wx-3,y-9,7,9,'#926d4c');rect(c,wx-4,y-8,9,6,'#a9835b');
       rect(c,wx-4,y-7,9,1,dark);rect(c,wx-4,y-4,9,1,dark);break;
   }
+  if(o.entry){
+    const cx=x-half+2,cy=top-12;
+    // The entry keep has a visible local skyline, not just another flag.
+    // Highland stone and an open clock lantern; in an orchard, a sun mill
+    // with ivory canvas, four lattice sails, and a copper stair pavilion.
+    if(fired){
+      rect(c,cx-5,cy-7,11,22,edge);rect(c,cx-4,cy-6,8,20,m.rockLight);
+      roof(c,cx,cy-6,6,8,'dome',colors);rect(c,cx-3,cy+4,3,6,dark);
+      for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
+        rect(c,cx+dx*i,cy+dy*i,2,2,dark);
+        if(i>=5){const side=dx*dy;rect(c,cx+dx*i+(side>0?-2:1),cy+dy*i,3,2,i%3?'#f4d7a3':m.timber);}
+      }
+      rect(c,cx-1,cy-1,4,4,dark);rect(c,cx,cy,2,2,light);
+    }else{
+      rect(c,cx-5,cy-3,12,21,edge);rect(c,cx-4,cy-4,8,20,m.rockLight);
+      for(const d of [-5,4]){rect(c,cx+d,cy-10,3,9,dark);rect(c,cx+d,cy-10,2,2,light);}
+      rect(c,cx-2,cy-8,5,7,m.timber);rect(c,cx-1,cy-7,3,4,'#f5ca79');
+      roof(c,cx+1,cy-9,7,13,'spire',colors);
+      rect(c,cx+1,cy-28,1,7,edge);rect(c,cx+2,cy-28,9,2,light);rect(c,cx+2,cy-26,6,2,mid);
+      rect(c,cx-2,cy+2,6,6,dark);rect(c,cx-1,cy+3,4,4,'#f3dfaa');rect(c,cx+1,cy+3,1,2,dark);
+    }
+
+  }
+  if(role==='castle'){const cx=x+half-7,cy=top-16;
+    rect(c,cx-1,cy,5,9,wallShadow);rect(c,cx-2,cy,7,2,dark);}
   guildSign(c,o);
   // Common passable doorway and front windows retain consistent affordances.
   rect(c,x-4,y-10,9,10,edge);rect(c,x-3,y-9,7,9,role==='ruin'?'#505951':'#805d4b');
   rect(c,x+2,y-6,1,1,'#f7ca85');rect(c,x-5,y,11,2,'#baad8d');
   if(role==='house'||role==='tower'||role==='ruin')
     windowPane(c,x+(o.propSide>0?-half+3:half-8),y-12,5,6,pane,dark);
+  if(!baked)lodgeLife(c,o,t);
+}
+function lodgeLife(c,o,t){
+  const {x,y,wall,half,role,design,s}=o,top=y-wall;
+  if(role==='forge'){
+    const cx=design%2?x-half+2:x+half-6;
+    smoke(c,cx+2,top-15,t,s,2);rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
+  }else if(role==='castle')smoke(c,x+half-6,top-17,t,s,2);
+  else if(role==='house'&&design%5===3)smoke(c,x-half+4,top-16-design%7,t,s);
+}
+// Rasterize static masonry and a keeper's few animation cels only on a miss.
+// A single bounded sheet per running world avoids hundreds of tiny canvases.
+// Headless drawing without OffscreenCanvas follows exactly the same paint code.
+const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20]};
+function tileSheet(s){
+  const cols=12,rows=12,tw=72,th=88,aw=cols*tw,ah=rows*th;
+  if(!s.c.canvas||typeof OffscreenCanvas==='undefined')return null;
+  if(!s.tiles||s.tiles.theme!==s.theme){
+    const canvas=new OffscreenCanvas(aw,ah),ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    s.tiles={theme:s.theme,canvas,ctx,keys:new Map(),slots:[],cursor:0};
+  }
+  const pool=s.tiles;
+  return (key,x,y,draw)=>{
+    let i=pool.keys.get(key);
+    if(i===undefined){
+      i=pool.cursor;pool.cursor=(i+1)%(cols*rows);
+      if(pool.slots[i]!==undefined)pool.keys.delete(pool.slots[i]);
+      pool.slots[i]=key;pool.keys.set(key,i);
+      const px=i%cols*tw,py=Math.floor(i/cols)*th;
+      pool.ctx.setTransform(1,0,0,1,px,py);pool.ctx.clearRect(0,0,tw,th);
+      draw(pool.ctx);
+    }
+    // Don't blend an entire transparent tile to move a nine-pixel portal.
+    const [l,u,w,h]=TILE_CLIP[key[0]];
+    s.c.drawImage(pool.canvas,i%cols*tw+l,Math.floor(i/cols)*th+u,w,h,x-36+l,y-74+u,w,h);
+  };
 }
 const DYES=['#975754','#5678a4','#735690','#358477','#9f6f38','#5f7963','#a35779','#5c7281'];
 function guildSign(c,o){
@@ -859,19 +1067,72 @@ function guildSign(c,o){
   for(let j=0;j<3;j++)rect(c,x+1+j*2,y+1+((n>>(3+j))&1)*2,1,2,'#f7dd9c');
   rect(c,x+1,y+6,2,1,DYES[n%8]);rect(c,x+5,y+6,2,1,DYES[n%8]);
 }
+const materialCache=new WeakMap();
+function materials(r,p){
+  let cache=materialCache.get(r);if(!cache){cache=new WeakMap();materialCache.set(r,cache);}
+  let m=cache.get(p);if(m)return m;
+  const l=r.landscape,native=p.sea==='#2d7580',land=r.bio,wood=land===0&&native;
+  m={ground:wood?l.turf:p.grass[land],low:wood?l.shadow:p.grassDark[land],
+    rim:land===1?'#edf2e6':land===2?'#f0cf94':p.sand,leaf:wood?l.leaf:p.leaf,
+    crown:wood?l.crown:p.crown,tip:wood?l.tip:p.tip,stone:native?l.rock:p.cliff,
+    rockLight:native?l.stone:p.sand,timber:native?l.timber:p.cliff,
+    path:land===0&&native&&l.tree==='fir'?'#abb1a0':p.path,
+    pathRim:land===0&&native&&l.tree==='fir'?'#83948b':p.pathDark,
+    pathSun:land===0&&native&&l.tree==='fir'?'#c9ccb3':p.pathLight};
+  cache.set(p,m);return m;
+}
 function shoreline(c,r,p,cam){
+  const m=materials(r,p);
   function plate(y,inset,col){const x=r.x+inset,w=r.w-2*inset,h=r.h-2*inset;const sy=r.y+y+inset;
     rect(c,x+10,sy,w-20,h,col);rect(c,x+5,sy+3,w-10,h-6,col);rect(c,x+2,sy+6,w-4,h-12,col);rect(c,x,sy+10,w,h-20,col);}
-  plate(6,-3,p.shade);plate(4,-2,p.cliff);plate(1,-1,p.sand);plate(0,0,p.sand);plate(-1,3,p.grass[r.bio]);
-  const lo=r.x+8+Math.max(0,Math.floor((cam.x-r.x-20)/13))*13,hi=Math.min(r.x+r.w-10,cam.x+cam.w+8);
-  for(let xx=lo;xx<hi;xx+=13){const n=noise(xx,r.id);
-    rect(c,xx,r.y+r.h+1,3+n%6,1,p.sand);if(n%3===0)rect(c,xx+3,r.y+r.h-2,2,4,p.cliff);}
+  plate(7,-3,p.shade);plate(5,-2,p.cliff);plate(2,-1,p.sand);plate(0,0,m.rim);plate(-1,3,m.ground);
+  // Buttresses come in ledges, not a dotted border. Break both faces of the
+  // stone and let the grass overhang the outer face in small shelves.
+  const y=r.y+r.h,lo=r.x+9+Math.max(0,Math.floor((cam.x-r.x-36)/19))*19;
+  for(let x=lo;x<Math.min(r.x+r.w-15,cam.x+cam.w+14);x+=19){
+    const n=noise(x,r.id),w=6+n%8;
+    rect(c,x,y-5,w,3,m.ground);rect(c,x+1,y-2,w-2,1,m.low);
+    rect(c,x-2,y,w+2,2,p.sand);rect(c,x+2,y+3,w,2,m.stone);
+    rect(c,x+6,y+4,2,3,p.shade);if(n%3===0)rect(c,x+7,y+6,5,1,p.cliff);
+  }
+}
+function boulder(c,x,y,m,snow=false){
+  rect(c,x-4,y-1,10,3,m.low);rect(c,x-3,y-5,7,6,m.stone);rect(c,x-5,y-3,11,3,m.stone);
+  rect(c,x-2,y-6,5,2,snow?'#eef1e5':m.rockLight);rect(c,x-4,y-4,4,2,snow?'#ddebe7':m.rockLight);
+  rect(c,x+2,y-2,3,2,m.low);
+}
+function drift(c,x,y,n,m,snow){
+  const h=snow?'#edf0e4':m.rim;
+  // A dry ripple and a snow cornice use two broken contours, not speckle.
+  rect(c,x-8,y+1,6,1,m.low);rect(c,x-2,y,6,1,m.low);rect(c,x+4,y-1,4,1,m.low);
+  rect(c,x-3,y-1,7,1,h);if(n%3===0)rect(c,x+4,y-2,5,1,h);
+}
+function bed(c,r,a,p,x,y,t){
+  const m=materials(r,p),bio=r.bio;
+  // One rooted group per large cell, with an uneven footprint. Shelves,
+  // ribbons and cobbles read as connected materials from walking height.
+  const n=noise(x>>4,y>>4,a.seed),v=noise(x>>5,y>>5,a.seed^72);
+  x+=2+(n&7);y+=3+(n>>>4&7);
+  if(bio===2||bio===1){if(n%3===0)drift(c,x,y,n,m,bio===1);
+    else if(n%13===0)boulder(c,x,y,m,bio===1);return;}
+  if(bio===3||bio===5){if(v%4===0){
+    rect(c,x-6,y,8,1,m.low);rect(c,x+2,y-2,1,3,m.low);rect(c,x-2,y-3,6,1,m.rockLight);
+    if(n%2===0)rect(c,x-4,y+2,5,1,m.rockLight);}return;}
+  if(bio===6||bio===4){if(v%6===0){
+    rect(c,x-7,y,14,3,m.low);rect(c,x-4,y-1,10,4,p.sea);rect(c,x-5+Math.floor(t*2+n)%4,y+1,5,1,p.wave);
+    if(n%3===0){rect(c,x+2,y-1,4,2,m.leaf);rect(c,x+2,y-2,2,1,m.tip);}return;}}
+  if(v%4!==0&&n%4!==0)return;
+  const k=Math.floor((Math.sin(t*1.8+n%11)+1)*.6);
+  for(let i=0;i<3;i++){const dx=i*3-4,dy=i===1?-2:0;
+    rect(c,x+dx,y+dy,2,1,m.low);rect(c,x+dx+k,y+dy-2,1,2,m.low);}
+  if(v%7===0){rect(c,x-3,y-3,2,1,m.tip);rect(c,x+1,y-5,2,2,n%2?'#f4d68b':'#dd9b81');}
 }
 // Dense, non-walkable wilderness extends past the last district. Its
 // features live on world coordinates (not the viewport), so they stay put
 // while the camera moves. Work is bounded by the visible area, not repo size.
 function hinterland(c,a,p,cam,t){
   const x0=cam.x-28,y0=cam.y-26,x1=cam.x+cam.w+28,y1=cam.y+cam.h+26;
+  const home=a.start?.r||a.regions[0],m=home?materials(home,p):{leaf:p.leaf,crown:p.crown,tip:p.tip};
   rect(c,cam.x,cam.y,cam.w,cam.h,p.shade);
   const visible=a.regions.filter(r=>r.x<x1&&r.x+r.w>x0&&r.y<y1&&r.y+r.h>y0);
   const covered=(x,y,w,h)=>visible.some(r=>x>=r.x+5&&y>=r.y+6&&x+w<=r.x+r.w-5&&y+h<=r.y+r.h-6);
@@ -907,28 +1168,59 @@ function hinterland(c,a,p,cam,t){
     if(n%5===0||n%7===3){rect(c,x-2,y-1,5,2,p.leaf);rect(c,x-2,y-3,2,2,p.crown);rect(c,x+2,y-2,2,2,p.tip);if(n%3===1){rect(c,x-2,y-4,2,1,p.sand);rect(c,x+3,y-3,2,1,p.sand);}continue;}
     const dx=n%4,sz=7+(n>>>7)%6;
     rect(c,x-1,y-6,3,7,p.ink);rect(c,x,y-3,2,3,p.cliff);
-    if(n&1){ // pine: three staggered tiers
+    if(home?.landscape.tree==='fir'?n%5!==0:home?.landscape.tree==='fruit'?n%5===0:n&1){ // pine: three staggered tiers
       for(let v=0;v<3;v++){const half=3+v*2+(sz>>2),top=y-19+v*5;
-        rect(c,x-half+2,top+1,half*2-3,3,p.leaf);rect(c,x-half,top+3,half*2,3,p.leaf);
-        rect(c,x-half+2,top+1,half,2,p.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
-      rect(c,x-2,y-20,4,2,p.crown);
+        rect(c,x-half+2,top+1,half*2-3,3,m.leaf);rect(c,x-half,top+3,half*2,3,m.leaf);
+        rect(c,x-half+2,top+1,half,2,m.crown);rect(c,x+1,top+4,half-1,2,p.ink);}
+      rect(c,x-2,y-20,4,2,m.crown);
     }else{ // broadleaf: a bright crown with two separated leaf clusters
-      rect(c,x-sz+2,y-17,sz*2-3,11,p.leaf);rect(c,x-sz,y-14,sz*2,6,p.leaf);
-      rect(c,x-sz+4,y-19,sz+2,8,p.crown);rect(c,x-sz+2,y-16,sz,4,p.crown);
-      rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,p.tip);
+      rect(c,x-sz+2,y-17,sz*2-3,11,m.leaf);rect(c,x-sz,y-14,sz*2,6,m.leaf);
+      rect(c,x-sz+4,y-19,sz+2,8,m.crown);rect(c,x-sz+2,y-16,sz,4,m.crown);
+      rect(c,x+2,y-13+dx,sz-4,3,p.shade);rect(c,x-sz+5,y-19,4,1,m.tip);
     }
   }
+}
+function garden(c,o,r,m,p){
+  // Thin beds nest against the back wall. The access road sets their axis;
+  // no collision objects, random trees in a road, or imaginary import paths.
+  const sign=o.s%2?1:-1,x=o.x+sign*(o.half+4),y=o.y-o.wall+4,n=o.design;
+  if(r.bio===2){drift(c,x,y-4,n,m,false);if(n%3===0)boulder(c,x+sign*2,y-3,m);return;}
+  if(r.bio===1){boulder(c,x,y-3,m,true);drift(c,x+sign*3,y+1,n,m,true);return;}
+  if(r.bio===4||r.bio===6){
+    rect(c,x-8,y-1,17,3,m.low);rect(c,x-6,y-2,13,4,p.sea);rect(c,x-3,y-1,6,1,p.wave);
+    for(let i=0;i<4;i++){const dx=sign*(i*2-5);rect(c,x+dx,y-7+i%2,1,7-i%2,m.leaf);rect(c,x+dx-1,y-10+i%2,2,4,m.timber);}return;
+  }
+  if(r.bio===3||r.bio===5){for(let i=0;i<3;i++)rect(c,x-6+i*4,y-2+i%2,3,2,m.rockLight);
+    rect(c,x-5,y-5,12,2,m.timber);for(const d of [-5,4])rect(c,x+d,y-7,2,8,m.timber);return;}
+  const fir=r.landscape.tree==='fir',wet=r.landscape.tree==='willow';
+  if(fir){
+    // A retaining wall of uneven schist, and young firs behind it.
+    const width=14+n%8;rect(c,x-width/2,y-2,width,3,m.low);
+    for(let i=0;i<3;i++){
+      const dx=i*5-7,dy=i===1?-3:-1;
+      rect(c,x+dx,y+dy-3,5+i%2,4,m.stone);rect(c,x+dx+1,y+dy-4,4,2,m.rockLight);}
+    if(n%4!==0){const dx=sign*3,scale=n%3===0?1.1:.8;
+      sprite(c,PINE,x+dx-7*scale,y-5-PINE.length*scale,scale,{i:p.shade,b:m.timber,h:m.rockLight,s:m.leaf,c:m.crown,t:m.tip});}
+  }else if(r.landscape.tree==='fruit'){
+    // An espalier in each orchard court: two posts, fruit on trained canes,
+    // a warm earth patch and a clay pot, rather than free-floating flecks.
+    rect(c,x-9,y-2,18,4,m.low);rect(c,x-8,y-2,16,2,'#bb965d');
+    for(const d of [-7,6]){rect(c,x+d,y-10,2,11,m.timber);rect(c,x+d,y-10,2,1,m.rockLight);}
+    rect(c,x-6,y-8,12,1,m.timber);rect(c,x-6,y-4,12,1,m.timber);
+    for(let i=0;i<3;i++){const dx=i*4-5,dy=(n>>(i*2))%3;
+      rect(c,x+dx,y-8+dy,5,3,m.leaf);rect(c,x+dx,y-9+dy,3,2,m.tip);rect(c,x+dx+2,y-7+dy,2,2,'#dd915f');}
+    if(n%3===0){rect(c,x+8,y-4,4,4,'#b57451');rect(c,x+7,y-5,6,2,'#d4a366');}
+  }else{boulder(c,x,y-1,m);if(wet){rect(c,x+3,y-10,2,9,m.leaf);rect(c,x+2,y-12,3,4,m.timber);}}
 }
 function terrain(c,a,r,p,cam,t){
   shoreline(c,r,p,cam);
   const gx=Math.max(r.x+8,cam.x-8),gy=Math.max(r.y+5,cam.y-8),ex=Math.min(r.x+r.w-8,cam.x+cam.w+10),ey=Math.min(r.y+r.h-7,cam.y+cam.h+10);
-  for(let yy=Math.floor(gy/8)*8;yy<ey;yy+=8)for(let xx=Math.floor(gx/8)*8;xx<ex;xx+=8){
-    const n=noise(xx>>3,yy>>3,a.seed);
-    const x=xx+(n&3),y=yy+(n>>>3&3);if(x<r.x+8||y<r.y+5)continue;
-    const g=p.grassDark[r.bio],sway=Math.floor((Math.sin(t*2+n%17)+1)*.75);
-    if(n%5===0){rect(c,x,y,2,1,g);rect(c,x+1+sway,y-2,1,3,g);rect(c,x+3,y-1,1,2,g);}
-    else if(n%7===2){rect(c,x,y,2,1,g);rect(c,x+2,y+1,2,1,g);}
-    else if(n%13===0){rect(c,x,y+1,1,3,g);rect(c,x-1+sway,y,3,1,r.bio===3?'#edf0dc':(n%2?'#eed8a1':'#dba383'));}
+  for(let yy=Math.ceil(gy/16)*16;yy<ey-8;yy+=16)
+    for(let xx=Math.ceil(gx/16)*16;xx<ex-8;xx+=16)bed(c,r,a,p,xx,yy,t);
+  const m=materials(r,p);
+  for(const o of r.homes){
+    if(o.x<cam.x-40||o.x>cam.x+cam.w+40||o.y<cam.y-14||o.y>cam.y+cam.h+70)continue;
+    garden(c,o,r,m,p);
   }
   // The landing and spine join footbridges; residential lanes turn with the plots.
   const spine=r.x+25;
@@ -936,8 +1228,8 @@ function terrain(c,a,r,p,cam,t){
   // visible at quiet crossings and lay wider courses on the through route.
   const walk=(x,y,xx,yy,load)=>{
     if(xx<cam.x-8||x>cam.x+cam.w+8||yy<cam.y-8||y>cam.y+cam.h+8)return;
-    const n=roadRadius(load);rect(c,x-n-1,y-n-1,xx-x+2*n+3,yy-y+2*n+3,p.pathDark);
-    rect(c,x-n,y-n,xx-x+2*n+1,yy-y+2*n+1,load?p.path:p.grassDark[r.bio]);
+    const n=roadRadius(load);rect(c,x-n-1,y-n-1,xx-x+2*n+3,yy-y+2*n+3,m.pathRim);
+    rect(c,x-n,y-n,xx-x+2*n+1,yy-y+2*n+1,load?m.path:m.low);
   };
   walk(r.x+4,r.gate,spine,r.gate,r.quayLeft);walk(spine,r.gate,r.x+r.w-5,r.gate,r.quayRight);
   let previous=r.gate;
@@ -950,22 +1242,33 @@ function terrain(c,a,r,p,cam,t){
     if(lane[0][1]<cam.y-40||lane[0][1]>cam.y+cam.h+40)continue;
     // Border first, then fill: bends have one continuous worn edge, not seams.
     for(const rim of [1,0])for(let i=1;i<lane.length;i++){
-      const load=lane.loads[i-1],radius=roadRadius(load)+rim,color=rim?p.pathDark:load?p.path:p.grassDark[r.bio];
+      const load=lane.loads[i-1],radius=roadRadius(load)+rim,color=rim?m.pathRim:load?m.path:m.low;
       const [x,y]=lane[i-1],[xx,yy]=lane[i];
       if(xx<cam.x-8||x>cam.x+cam.w+8)continue;
       rect(c,x-radius,Math.min(y,yy)-radius,xx-x+2*radius+1,Math.abs(yy-y)+2*radius+1,color);
     }
   }
+  for(const lane of r.lanes){
+    if(lane[0][1]<cam.y-38||lane[0][1]>cam.y+cam.h+32)continue;
+    for(let j=1;j<lane.length;j++){
+      const [l,y]=lane[j-1],[h,yy]=lane[j];if(y!==yy||h-l<7)continue;
+      const rad=roadRadius(lane.loads[j-1]);
+      for(let x=Math.ceil(Math.max(l+2,cam.x-6)/12)*12;x<Math.min(h-2,cam.x+cam.w+6);x+=12){
+        const n=noise(x,y,a.seed);rect(c,x,y-rad-2,3+n%3,1,m.low);
+        if(rad>1){rect(c,x-1,y-rad,4,1,m.pathSun);if(n%2===0)rect(c,x+2,y+rad-1,3,1,m.pathRim);}
+      }
+    }
+  }
   for(const o of r.homes){if(o.x<cam.x-28||o.x>cam.x+cam.w+28||o.y<cam.y-28||o.y>cam.y+cam.h+4)continue;
-    const ly=o.lane[o.join][1],rad=roadRadius(o.traffic);rect(c,o.x-rad,o.y,rad*2+1,ly-o.y,o.traffic?p.path:p.grassDark[r.bio]);
-    const n=o.s;for(let i=0;i<4;i++)rect(c,o.x-9+i*6,ly-3+noise(i,n)%6,2+(n%2),1,p.pathDark);
+    const ly=o.lane[o.join][1],rad=roadRadius(o.traffic);rect(c,o.x-rad,o.y,rad*2+1,ly-o.y,o.traffic?m.path:p.grassDark[r.bio]);
+    const n=o.s;for(let i=0;i<4;i++)rect(c,o.x-9+i*6,ly-3+noise(i,n)%6,2+(n%2),1,m.pathRim);
   }
   for(const q of r.squares){if(q.x<cam.x-24||q.x>cam.x+cam.w+24||q.y<cam.y-32||q.y>cam.y+cam.h+30)continue;
     const {x,y,n}=q,wide=17+n%5;
     // Low clipped corners and broken courses of cobbles mark a little public square.
-    rect(c,x-wide+4,y-17,wide*2-7,29,p.pathDark);rect(c,x-wide,y-13,wide*2+1,21,p.pathDark);
-    rect(c,x-wide+5,y-16,wide*2-9,27,p.path);rect(c,x-wide+1,y-12,wide*2-1,19,p.path);
-    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const v=noise(i,j,n);if(v%3!==1)rect(c,x-14+i*6+j%2*2,y-11+j*4,3+v%3,1,v%2?p.pathDark:p.pathLight);}
+    rect(c,x-wide+4,y-17,wide*2-7,29,m.pathRim);rect(c,x-wide,y-13,wide*2+1,21,m.pathRim);
+    rect(c,x-wide+5,y-16,wide*2-9,27,m.path);rect(c,x-wide+1,y-12,wide*2-1,19,m.path);
+    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const v=noise(i,j,n);if(v%3!==1)rect(c,x-14+i*6+j%2*2,y-11+j*4,3+v%3,1,v%2?m.pathRim:m.pathSun);}
   }
 }
 function squareFurnishing(c,q,p,t,night){
@@ -1004,10 +1307,34 @@ function tree(c,d,r,p,t){
       rect(c,x,y-13,2,14,'#996d46');rect(c,x-6,y-12,14,2,'#916946');
       rect(c,x-3,y-13,7,8,'#caa668');rect(c,x-2,y-18,5,5,'#e1bf81');rect(c,x-3,y-11,7,1,'#99694d');return;}
   }
-  const spruce=r.bio===1||r.bio===3||n%3===0,rows=spruce?PINE:OAK,sz=n%4===0?1:2, off=Math.floor((Math.sin(t*2+n%13)+1)*.55);
-  rect(c,x-6*sz,y-1,13*sz,2*sz,p.grassDark[r.bio]);
-  const colors={i:p.shade,b:'#835f43',s:p.leaf,c:p.crown,t:r.bio===3?'#d4e1cf':p.tip};
-  sprite(c,rows,x-7*sz+off,y-rows.length*sz,sz,colors);
+  const m=materials(r,p),hab=r.landscape.tree;
+  if(r.bio===2&&k!==1){
+    if(n%4===0){boulder(c,x-3,y,m);boulder(c,x+4,y+1,m);return;}
+    const size=n%2?1:1.5;rect(c,x-5,y,11,2,m.low);
+    sprite(c,CACTUS,x-7*size,y-CACTUS.length*size,size,{i:'#526b59',c:'#81a07a',s:'#627f66',t:'#b0ba83'});
+    if(n%3===0)rect(c,x,y-CACTUS.length*size,3,2,'#de9b88');return;
+  }
+  if((r.bio===3||r.bio===5)&&k===2){
+    // Paired fence posts and lap joints frame a street lamp, facing the road.
+    for(const off of [-8,0,8]){rect(c,x+off,y-7,3,8,m.timber);rect(c,x+off,y-8,2,2,m.rockLight);}
+    rect(c,x-7,y-5,16,2,m.timber);rect(c,x-7,y-3,16,1,m.rockLight);lantern(c,x+8,y,t,true);return;
+  }
+  if(r.bio===6&&n%3===1){for(let i=0;i<6;i++){
+    const k=i*3-8,dy=(i*7+n)%6;rect(c,x+k,y-12+dy,1,12-dy,m.leaf);rect(c,x+k-1,y-16+dy,3,5,'#8d7954');}
+    return;}
+  const fir=r.bio===1||r.bio===3||hab==='fir'&&n%4!==0||hab==='juniper'&&n%2===0;
+  const rows=r.bio===6||hab==='willow'&&n%4!==0?WILLOW:fir?PINE:OAK;
+  const sz=n%4===0?1:1.5,off=Math.round(Math.sin(t*1.6+n%13));
+  rect(c,x-6*sz,y-1,13*sz,2*sz,m.low);
+  const snow=r.bio===1;
+  const colors={i:p.shade,b:m.timber,h:m.rockLight,s:m.leaf,c:snow?'#8daba1':m.crown,
+    t:snow?'#e7eee4':m.tip,T:snow?'#f7f5e5':m.rockLight};
+  // Sway just the crown, not the point at which the tree meets the ground.
+  const top=rows.length-4,left=x-7*sz,root=y-rows.length*sz;
+  sprite(c,rows.slice(0,top),left+off,root,sz,colors);sprite(c,rows.slice(top),left,root+top*sz,sz,colors);
+  if(rows===OAK&&hab==='fruit'&&r.bio===0)for(const [dx,dy] of [[-3,4],[2,6],[-1,9],[4,3]]){
+    rect(c,x+dx*sz+off,root+dy*sz,2,2,'#bb7051');rect(c,x+dx*sz+off,root+dy*sz,1,1,'#f2ae6d');}
+
 }
 // A district's public landmark is visible from the ferry landing. Repeat
 // its materials at the squares so large districts retain their identity.
@@ -1036,6 +1363,11 @@ function civic(c,x,y,kind,p,t){
     for(const dx of [-12,10])rect(c,x+dx,y-18,3,16,wood);rect(c,x-15,y-21,31,4,wood);
     for(let i=0;i<8;i++){const xx=x-13+i*4,yy=y-21+(i%3);rect(c,xx,yy,4,5,p.leaf);rect(c,xx,yy+3,2,2+i%4,p.crown);
       if(i%2)rect(c,xx,yy+3,2,2,'#db9cb2');}
+  }else if(kind===6){ // A reed-thatched stilt shelter over the peat.
+    rect(c,x-12,y-8,24,4,'#785f4e');for(const dx of [-10,-3,7])rect(c,x+dx,y-10,2,12,wood);
+    rect(c,x-9,y-17,19,10,'#ad976c');rect(c,x-2,y-15,5,7,ink);
+    roof(c,x,y-15,12,8,'hip',[ink,'#8c9471','#c3bb86']);
+    rect(c,x-13,y+2,7,1,p.wave);rect(c,x+2,y+3,8,1,p.wave);
   }else{ // Raised signal watchtower with a view over both approaches.
     for(const dx of [-7,6])rect(c,x+dx,y-19,3,19,wood);
     for(let i=0;i<10;i++){rect(c,x-6+i,y-12+i,2,2,'#a1815e');rect(c,x+6-i,y-12+i,2,2,'#a1815e');}
@@ -1043,7 +1375,11 @@ function civic(c,x,y,kind,p,t){
     roof(c,x,y-25,10,8,'gable',[ink,tile,'#a8bed0']);pole(10,34,'#c48359');
   }
 }
-function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,p.grassDark[r.bio]);civic(c,x,y,r.bio,p,t);}
+function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);civic(c,x,y,r.bio,p,t);
+  // A direction board at the quay, never on a traversable lane.
+  rect(c,r.x+33,r.gate-14,2,11,p.cliff);rect(c,r.x+29,r.gate-15,10,4,p.ink);
+  rect(c,r.x+30,r.gate-14,8,2,p.sand);rect(c,r.x+38,r.gate-14,2,1,p.sand);
+}
 // Non-interactive wildlife uses absolute seeded loops, so playback can be
 // sought in any order and the animals never become phantom collision objects.
 function critter(c,x,y,t,seed){
@@ -1115,7 +1451,7 @@ function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,
   if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
   else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
 function creature(c,o,x,y,k,t,cleared=false){
-  const g=guardian(o),kind=o.s%3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
+  const g=guardian(o),kind=g.name==='Cinderwing'?0:g.name==='Prism moth'?1:g.name==='Tide basilisk'?2:3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
     lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
   const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
   rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
@@ -1132,12 +1468,14 @@ function creature(c,o,x,y,k,t,cleared=false){
         bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
       }
     }
-  }else{
+  }else if(kind===2){
     const sway=Math.round(Math.sin(phase)*2);
     block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
     block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
     for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
   }
+  if(g.name==='Kiln tortoise'&&!cleared){const w=Math.floor((t*2)%3);
+    block(0,-15-w,2,2,g.light);block(1,-18-w,1,1,g.spark);}
   sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
     {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
 }
@@ -1156,7 +1494,16 @@ function battle(c,b,t,still){
   const hit=b.phase==='hit'||b.phase==='victory';
   const recoil=!still&&b.attempts&&age<.36?Math.round(Math.sin(age*32)*(1-age/.36)*(hit?5:2)):0;
   creature(c,b.o,75+recoil,119,3,still?0:t,won);
-  if(!still&&b.attempts&&age<.9){
+  if(b.phase==='victory'){
+    // The four-piece compass stamp snaps shut around the opened seal.
+    // Reduced motion goes straight to the same steady final emblem.
+    const v=still?1:Math.min(1,age/.52),sx=346,sy=142,pad=Math.round((1-v)*7);
+    for(const [dx,dy] of [[-1,0],[0,-1],[1,0],[0,1]]){
+      const px=sx+dx*(7+pad),py=sy+dy*(5+pad);
+      rect(c,px-1,py-1,3,3,g.light);rect(c,px,py-1,1,1,g.spark);}
+    rect(c,sx-3,sy-1,7,3,g.light);rect(c,sx-1,sy-3,3,7,g.light);rect(c,sx,sy,1,1,g.sky);
+  }
+  if(!still&&b.attempts&&age<(b.phase==='victory'?.55:.65)){
     for(let i=0;i<9;i++){const u=i*2.399,d=12+age*32;
       rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,hit?g.spark:g.light);}
   }
@@ -1234,40 +1581,68 @@ function render(s,t){
   if(s.still)t=0;
   const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
   s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
-  const visible=a.regions.filter(r=>r.x<=cam.x+w+24&&r.x+r.w>=cam.x-24&&r.y<=cam.y+h+32&&r.y+r.h>=cam.y-24);
-  const beat=Math.floor(t*10);
-  function ground(g){
-    const time=beat/10;hinterland(g,a,p,cam,time);
-    for(const b of a.bridges)ferryWater(g,b,p,cam,time);
-    for(const r of visible)terrain(g,a,r,p,cam,time);
-    for(const b of a.bridges)if(b.x<cam.x+w&&b.x+b.w>cam.x&&b.y<cam.y+h&&b.y+b.h>cam.y)bridge(g,b,p,cam);
+  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
+  const visible=visibleAt(cam);
+  function ground(g,v,regions){
+    hinterland(g,a,p,v,0);
+    for(const b of a.bridges)ferryWater(g,b,p,v,0);
+    for(const r of regions)terrain(g,a,r,p,v,0);
+    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
   }
-  // Only the grass tips and glints move in this layer. Reuse one native
-  // pixel buffer between those steps, but repaint on every camera change.
-  // Actors, walking and input still receive every animation frame.
+  // A small world-aligned overscan lets the camera move pixel by pixel
+  // without repainting every lawn. Live bridge glints never invalidate it.
+  const rim=32;
   if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
     let bg=s.ground;
-    if(!bg||bg.canvas.width!==w||bg.canvas.height!==h){
-      const buffer=new OffscreenCanvas(w,h);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
+    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
+      const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
     }
-    if(bg.x!==cam.x||bg.y!==cam.y||bg.theme!==s.theme||bg.beat!==beat){
-      Object.assign(bg,{x:cam.x,y:cam.y,theme:s.theme,beat});bg.ctx.setTransform(1,0,0,1,-cam.x,-cam.y);ground(bg.ctx);
+    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
+      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
+      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
     }
-    c.drawImage(bg.canvas,cam.x,cam.y);
-  }else ground(c);
-  const actors=[];
+    c.drawImage(bg.canvas,bg.x,bg.y);
+  }else ground(c,cam,visible);
+  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
+    // Reflection pairs deliberately avoid the bridge deck in either direction.
+    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
+      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
+      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
+  }
+  const actors=[],tile=tileSheet(s);
   for(const r of visible){
     if(near(r.x+110,r.y+29))actors.push({y:r.y+29,draw:()=>vista(c,r,p,t)});
     for(const q of r.squares)if(near(q.x,q.y))actors.push({y:q.y-7,draw:()=>q.n%3!==2?civic(c,q.x,q.y-10,r.bio,p,t):squareFurnishing(c,q,p,t,s.theme==='night')});
     ambient(c,a,r,t,near,actors,s.theme==='night',p);
-    for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>tree(c,d,r,p,t)});
-    for(const o of r.homes){if(!near(o.x,o.y,50))continue;
-      actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
+    for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>{
+      if(!tile){tree(c,d,r,p,t);return;}
+      const sway=Math.round(Math.sin(t*1.6+d.n%13)),flicker=r.bio===5?Math.floor(t*3+d.n)%2:0;
+      const flame=r.bio===3||r.bio===5?Number(Math.floor(t*5)%4===0):0;
+      tile('t'+[r.id,d.x,d.y,sway,flicker,flame].join(':'),d.x,d.y,g=>tree(g,{...d,x:36,y:74},r,p,t));
+    }});
+    for(const o of r.homes){if(!near(o.x,o.y,74))continue;
+      actors.push({y:o.y,draw:()=>{if(!tile){building(c,o,t,p,s.theme==='night');return;}
+        tile('b:'+o.f.path,o.x,o.y,g=>building(g,{...o,x:36,y:74},0,p,s.theme==='night',true));lodgeLife(c,o,t);}});
       const path=o.f.path, n=npcPos(o);
-      actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper,s.still?0:t)});
-      if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
+      actors.push({y:n.y,draw:()=>{
+        const k=o.keeper,phase=(t/(2.2+k.idle*.54)+k.phase)%1,active=phase>.52&&phase<.76;
+        if(!tile){person(c,n.x,n.y,'down',0,k,t);return;}
+        const cel=(active?2:0)+(k.prop===2&&Math.floor(t*5)%4===0?1:0);
+        tile('k'+cel+':'+path,n.x,n.y,g=>person(g,36,74,'down',0,k,t));}});
+      if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>{
+        const cleared=s.beaten.has(path);
+        if(!tile){boss(c,o,t,cleared);return;}
+        // Eight hand-stepped poses per gait; the player and camera remain independent.
+        const cel=Math.floor(t*2.5*8/(2*Math.PI))%8,pose=cel*(2*Math.PI)/(2.5*8);
+        tile('g'+cel+Number(cleared)+':'+path,o.x-o.half-9,o.y+4,g=>creature(g,o,36,74,1.35,pose,cleared));
+      }});
       if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
-      if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
+      if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>{
+        const x=o.x-o.half+1,y=o.y+9;
+        if(!tile){portal(c,x,y,t);return;}
+        const cel=Math.floor(t*3*6/(2*Math.PI))%6;
+        tile('v'+cel,x,y,g=>portal(g,36,74,cel*(2*Math.PI)/18));
+      }});
     }
     for(const o of a.relics)if(o.r===r&&near(o.x,o.y))actors.push({y:o.y,draw:()=>relic(c,o)});
   }
@@ -1279,11 +1654,17 @@ function render(s,t){
     for(const trail of s.trails){c.lineWidth=trail.width;c.beginPath();trail.points.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.stroke();}c.restore();}
   if(!s.still&&s.theme!=='night'){const dusk=(1-Math.cos(t*Math.PI/70))*.065;
     c.save();c.globalAlpha=dusk;rect(c,cam.x,cam.y,cam.w,cam.h,'#aa663d');c.restore();}
-  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2)});
+  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2,null,t)});
   actors.sort((x,y)=>x.y-y.y);for(const item of actors)item.draw();
+  if(s.guideBattle&&s.encounter?.phase==='victory'){
+    const b=s.encounter,o=b.o,age=Math.max(0,t-b.effectAt);
+    if(s.still||age<.55){const radius=s.still?5:3+age*16,g=guardian(o);
+      for(let i=0;i<6;i++){const angle=i*Math.PI/3;
+        rect(c,o.x-o.half-9+Math.cos(angle)*radius,o.y-14+Math.sin(angle)*radius,2,2,g.spark);}}
+  }
   mapCaption(c,s,cam);
   c.restore();
-  if(s.encounter&&!s.tourMessage){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
+  if(s.encounter&&!s.tourMessage&&!s.guideBattle){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
   if(s.tourMessage)tourCaption(c,s.tourMessage,w,h);
 }
 function tourCaption(c,message,w,h){
@@ -1313,12 +1694,12 @@ function tourCaption(c,message,w,h){
 function mapPaint(c,a,x,y,w,h,p,player){
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
   for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
-  for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),p.grass[r.bio]);
+  for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),materials(r,p).ground);
     if(w>200){const spacing=Math.max(1,Math.ceil(r.homes.length/100));for(let i=0;i<r.homes.length;i+=spacing){const o=r.homes[i];rect(c,ox+o.x*scale,oy+o.y*scale,Math.max(1,12*scale),Math.max(1,7*scale),p.shade);}}}
   if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
 }
 
-return { building, civic, mapPaint, render, tourCaption };
+return { building, civic, creature, mapPaint, person, render, tourCaption };
 })();
 modules.expedition = (() => {
 // Keep public source links, local discoveries and opt-in sound separate from terrain.
@@ -1432,10 +1813,26 @@ const { observedLines, HISTORY_REDACTION, keeperNotes } = modules.dialogue;
 const { mapPaint, render } = modules.render;
 const { journal, publicSource, soundscape } = modules.expedition;
 
-function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}={}){
-  if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
-  const source=publicSource(world.repo);
-  const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+// Shared by the hosted atlas and downloaded worlds. Store only a dismissal flag,
+// never a repository name; a blocked store must not prevent offline play.
+const welcomeKey='repoquest:walking-tips:1';
+let welcomeSeen=false;
+function readWelcome(){
+  if(welcomeSeen)return true;
+  for(const store of ['localStorage','sessionStorage']){
+    try{if(window[store].getItem(welcomeKey)==='1')return true;}catch{}
+  }
+  return false;
+}
+function saveWelcome(){
+  welcomeSeen=true;
+  for(const store of ['localStorage','sessionStorage']){
+    try{window[store].setItem(welcomeKey,'1');return;}catch{}
+  }
+}
+
+function biomeName(r){return r.bio===0&&r.landscape?.name?r.landscape.name+' '+BIOMES[r.bio]:BIOMES[r.bio];}
+function tourChallenges(a,world){
   const latestSubject=new Map();
   for(const v of list(world.history&&world.history.last_changed)){
     if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
@@ -1447,17 +1844,92 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     const rows=bossQuestions(a,o,latestSubject);
     if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
   }
+  return {latestSubject,challenges};
+}
+// One set of camera poses drives the live game, exports and the worker postcard.
+function tourPose(s,seconds){
+  const {a,player}=s;
+  const t=((Number(seconds)||0)%12+12)%12,entry=a.start,giant=a.giant,route=list(entry.f.imports).map(p=>a.lookup.get(p)).find(Boolean)||a.objects.find(o=>o.r!==entry.r)||a.hub;
+  const finale=a.guardians.has(giant)?giant:[...a.guardians][0]||giant;
+  const phase=t<3?0:t<5?1:t<7.5?2:t<10?3:4;
+  const o=phase<3?entry:phase===3?route:finale;s.speaking=phase===2?o:null;const n=npcPos(o);s.tourMessage=null;player.walk=false;s.routeOrigin=null;
+  if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
+  if(phase===1){Object.assign(player,{x:o.x,y:o.y+14,dir:'up',walk:false});s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+observedLines(o.f)+'  /  '+list(o.f.imports).length+' resolved imports'};}
+  if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
+    const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).tourQuote};}
+  if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
+  if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
+    const count=o.f.lines+' '+(o.f.lines===1?'line':'lines');
+    s.tourMessage={head:'05  /  '+(a.guardians.has(o)?guardian(o).name.toUpperCase():'FILE LODGE')+' · '+leaf(o.f.path),
+      body:o.f.scanned_bytes!=null?'Partial scan: '+count+' in the recorded prefix.':(o===giant&&!largeLodge(o.f)?'Largest lodge by recorded lines: ':'Recorded size: ')+count+'.'};}
+  return {t,o};
+}
+function tourRenderer({world,theme='overworld',canvas}){
+  const a=makeAtlas(world);tourChallenges(a,world);
+  const start=a.start||{x:0,y:0},player={x:start.x,y:start.y+16,dir:'down',walk:false};
+  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
+    hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:false,tourMessage:null};
+  if(!s.c)throw Error('Canvas unavailable');
+  return (seconds,still=false,palette=theme)=>{
+    if(s.theme!==palette&&owns(THEMES,palette)){s.theme=palette;s.p=pal(palette);}
+    s.still=still;
+    const pose=a.start?tourPose(s,seconds):{o:null,t:0};
+    s.hintObj=pose.o;render(s,pose.t);return canvas;
+  };
+}
+function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,deferInitialPaint=false}={}){
+  if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
+  const source=publicSource(world.repo);
+  const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+  const {latestSubject,challenges}=tourChallenges(a,world);
   const shell=el('section','rq');shell.dataset.theme=theme;shell.setAttribute('aria-label','RepoQuest playable atlas');replace(root,shell);
   const top=el('header','rq-top'),brand=el('div','rq-brand'),mark=el('span','rq-seal','✦'),nameplate=el('div'),eyebrow=el('div','rq-kicker','REPOQUEST  /  FIELD ATLAS'),name=el('h2','rq-name',world.repo.name||'Untitled repository');
   nameplate.append(eyebrow,name);brand.append(mark,nameplate);const score=el('div','rq-score');top.append(brand,score);shell.append(top);
+  const listeners=[];
+  function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
   const grid=el('div','rq-grid'),left=el('div','rq-main'),stage=el('div','rq-stage'),canvas=el('canvas','rq-scene');
-  canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Playable map. Use arrow keys or WASD to move, E to inspect. All files and actions also appear in the field guide.');
+  canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Playable map. Use arrow keys, WASD, or tap the ground to move. E to inspect, slash to search. Meet keepers and defeat guardians in the field guide.');
   const regionLabel=el('div','rq-region'),regionEye=el('small',null,'CURRENT DISTRICT'),regionText=el('span');regionLabel.append(regionEye,regionText);
-  const mini=el('canvas','rq-mini');mini.width=72;mini.height=48;mini.setAttribute('aria-label','Overview map and current position');mini.setAttribute('role','img');
+  const mini=el('canvas','rq-mini');mini.width=72;mini.height=48;
   const mapButton=btn('',e=>chooseDistrict(e),'rq-map-button');mapButton.setAttribute('aria-label','District map: choose a destination');
   mini.setAttribute('aria-hidden','true');mapButton.append(mini);
-  const hint=el('div','rq-start-hint','Walk: arrows, stick or click · Inspect: E');
-  stage.append(canvas,regionLabel,mapButton,hint);left.append(stage);
+  // Put the HUD outside the drawing surface: even at a map edge the player's
+  // sprite, paths, and tap destinations stay unobstructed.
+  const mapbar=el('div','rq-mapbar');mapbar.append(regionLabel,mapButton);stage.append(canvas);left.append(mapbar,stage);
+  const tip='Use arrow keys or tap the ground to move. Talk to keepers and defeat guardians.';
+  const hint=el('div','rq-start-hint'),tipBody=el('div'),dismiss=btn('Got it',()=>closeWelcome(true),'rq-dismiss');
+  tipBody.append(el('strong','','First steps'),el('span','',tip));dismiss.setAttribute('aria-label','Dismiss first steps');
+  hint.hidden=true;hint.append(tipBody,dismiss);top.append(hint);
+  let tipDone=!a.start||readWelcome(),tipVisible=false,tipLast=null,remaining=5000,tipObserver=null;
+  // The homepage mounts a world for its decorative tour. Don't use up a
+  // first visit during that tour, in a hidden tab, or below the viewport.
+  if(!tipDone&&window.IntersectionObserver){
+    tipObserver=new window.IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.target===top){tipVisible=entry.isIntersecting;if(!tipVisible)tipLast=null;}
+    });tipObserver.observe(top);
+  }
+  if(!tipDone&&document.addEventListener)on(document,'visibilitychange',()=>{tipLast=null;});
+  function closeWelcome(restoreFocus=false){
+    tipDone=true;hint.hidden=true;saveWelcome();tipObserver?.disconnect();
+    if(restoreFocus)canvas.focus({preventScroll:true});
+  }
+  function headerOnScreen(){
+    if(tipObserver)return tipVisible;
+    if(!top.getBoundingClientRect)return true;
+    const b=top.getBoundingClientRect();
+    return b.width>0&&b.height>0&&b.bottom>0&&b.top<window.innerHeight;
+  }
+  function welcomeFrame(ts){
+    if(tipDone)return;
+    if(document.hidden||touring||!headerOnScreen()){tipLast=null;return;}
+    if(hint.hidden){
+      if(readWelcome()){tipDone=true;tipObserver?.disconnect();return;}
+      hint.hidden=false;say(tip);
+    }
+    if(tipLast!==null&&document.activeElement!==dismiss)remaining-=ts-tipLast;
+    tipLast=ts;
+    if(remaining<=0&&document.activeElement!==dismiss)closeWelcome();
+  }
   const controls=el('div','rq-controls'),keyhint=el('span','rq-keys','WASD / ↑↓←→  Walk'), inspect=btn('Inspect  [E]',interact,'rq-action'),maphint=el('span','rq-where','');
   const audio=soundscape(),speaker=btn('Sound off',async()=>{
     speaker.disabled=true;const enabled=await audio.toggle();speaker.disabled=false;
@@ -1465,13 +1937,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   },'rq-action');speaker.setAttribute('aria-label','Game sound');speaker.setAttribute('aria-pressed','false');
   controls.append(keyhint,inspect,speaker,maphint);left.append(controls);
   const pad=el('div','rq-pad');pad.setAttribute('aria-label','Walking controls');
-  const keys=new Set(),listeners=[];
-  function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
+  const keys=new Set();
   for(const [key,letter,ar] of [['up','↑','north'],['left','←','west'],['down','↓','south'],['right','→','east']]){
     const b=btn(letter,()=>{},'rq-pad-'+key);b.setAttribute('aria-label','Walk '+ar);pad.append(b);
-    on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
+    on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();walkQueue=[];move(key,3);refreshPosition();paint();keys.add(key);b.setPointerCapture(e.pointerId);});
     const release=()=>keys.delete(key);on(b,'pointerup',release);on(b,'lostpointercapture',release);on(b,'pointercancel',release);
-    on(b,'click',e=>{if(e.detail===0&&a.start){move(key,9);refreshPosition();paint();}});
+    on(b,'click',e=>{if(e.detail===0&&a.start&&!s.encounter){endTour();walkQueue=[];move(key,9);refreshPosition();paint();}});
   }
   const stick=el('div','rq-stick'),nub=el('span','rq-stick-nub');
   stick.setAttribute('aria-hidden','true');stick.append(nub);pad.append(stick);
@@ -1512,8 +1983,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   if(source)addCopy(foot,'Copy link',source.share);
   foot.append(shareBtn);shell.append(foot);
   const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches),tourMessage:null};
-  let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
+  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const compact=window.matchMedia?.('(pointer: coarse), (max-width: 760px)');
+  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
+  let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0,restoreGuideFocus=false;
+  if(motion?.addEventListener)on(motion,'change',e=>{s.still=e.matches;paint();});
+  if(compact?.addEventListener)on(compact,'change',e=>{s.guideBattle=e.matches;paint();});
   let completed=false,query='';const visited=new Set(),talked=new Set(),read=new Set(),routes=new Set(),extraQuest=new Set();
   const districts=new Set();let walkQueue=[];
   const save=journal(world,a,{visited,talked,read,routes,districts,beaten:s.beaten,chests:s.chests,extra:extraQuest});
@@ -1538,7 +2013,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   function syncScore(keepView=false){save();const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;if(!keepView)view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
   function setTabs(){for(const [k,b] of tabBtns)b.setAttribute('aria-pressed',String(k===tab));}
   function switchTab(t){if(touring)endTour();if(s.encounter){s.encounter=null;view='file';paint();}tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
-  function heading(k,h,text){if(k)content.append(el('div','rq-kicker',k));content.append(el('h3','',h));if(text)content.append(el('p','rq-copy',text));}
+  function heading(k,h,text){
+    if(k)content.append(el('div','rq-kicker',k));
+    const heading=el('h3','',h);heading.tabIndex=-1;content.append(heading);
+    if(text)content.append(el('p','rq-copy',text));
+    if(restoreGuideFocus)heading.focus({preventScroll:true});
+  }
   function action(label,callback,secondary=false){const b=btn(label,callback,secondary?'rq-rowbtn':'rq-primary');content.append(b);return b;}
   function facts(pairs){const dl=el('dl','rq-facts');for(const [k,v] of pairs){dl.append(el('dt','',k),el('dd','',v));}content.append(dl);}
   function inspectFile(o,mode='file'){if(!o)return;s.encounter=null;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
@@ -1584,7 +2064,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   }
   function panel(){
     s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;
-    panelVersion++;replace(content);
+    panelVersion++;restoreGuideFocus=!!document.activeElement&&content.contains(document.activeElement);replace(content);content.scrollTop=0;
     if(tab==='Search'){searchPanel();return;}
     if(tab==='Quests'){heading('EXPEDITION NOTES','Quest log',qs.length?'Each completed objective earns 25 XP. Select a route to travel.':'No file-based quests in an empty scan.');
       facts([['Districts visited',districts.size+' / '+a.regions.length],['Keepers met',talked.size+' / '+a.objects.length],['Guardians beaten',s.beaten.size+' / '+a.guardians.size]]);
@@ -1629,7 +2109,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         }
         if(completed)action('Save completion card ↓',downloadCard,true);
         const next=action(completed?'View completed atlas':'Back to file',()=>{if(s.encounter!==b)return;s.encounter=null;view=completed?'complete':'file';panel();paint();canvas.focus();});
-        next.dataset.rqAction='boss-continue';next.focus({preventScroll:true});return;
+        next.dataset.rqAction='boss-continue';next.focus({preventScroll:!s.guideBattle});return;
       }
       const q=b.question,born=panelVersion;
       content.append(el('div','rq-kicker','RUNE '+(b.round+1)+' OF '+b.questions.length),el('p','rq-dialogue',q.prompt));
@@ -1642,10 +2122,10 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;group.append(button);return button;});
       let target=buttons[Math.max(0,q.options.indexOf(b.selected))];
       action('Read file facts',()=>{if(panelVersion===born)leaveBoss(b);},true);
-      target.focus({preventScroll:true});return;
+      target.focus({preventScroll:!s.guideBattle});return;
     }
     if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([[f.scanned_bytes!=null?'TODO / FIXME markers in prefix':'TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers. Their comment text is not copied into the chest.'));action('Back to file',back,true);return;}
-    heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
+    heading('FILE LODGE  /  '+biomeName(o.r).toUpperCase(),leaf(path),path);
     facts([['Language',f.language||'Text'],[f.scanned_bytes!=null?'Lines in prefix':'Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],[f.scanned_bytes!=null?'TODO markers in prefix':'TODO markers',String(f.todos||0)]]);
     const fileUrl=source&&source.file(path);
     if(fileUrl){
@@ -1701,7 +2181,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     if(r){for(const o of r.homes){const distance=Math.hypot(player.x-o.x,player.y-o.y-6);if(distance<min){nearObj=o;min=distance;}}}
     let relDist=14;for(const o of a.relics){const distance=Math.hypot(player.x-o.x,player.y-o.y);if(distance<relDist){nearRelic=o;relDist=distance;}}
     s.hintObj=nearRelic?null:nearObj;
-    const loc=r?title(r.key)+' / '+BIOMES[r.bio]:a.start?'Bridge crossing':'Uncharted waters';
+    const loc=r?title(r.key)+' / '+biomeName(r):a.start?'Bridge crossing':'Uncharted waters';
     if(lastPlace!==loc){regionText.textContent=loc;lastPlace=loc;}
     inspect.disabled=!nearObj&&!nearRelic;
     inspect.textContent=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
@@ -1729,7 +2209,9 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     if(kind==='portal'){extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));return;}
     if(kind==='boss'){openBoss(o);return;}inspectFile(o,kind);}}
   const dirs={ArrowUp:'up',w:'up',ArrowLeft:'left',a:'left',ArrowDown:'down',s:'down',ArrowRight:'right',d:'right'};
-  on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Escape'&&!s.encounter&&side.contains(e.target)){e.preventDefault();canvas.focus();return;}
+    if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
     if(s.encounter){if(k==='Escape'){e.preventDefault();leaveBoss(s.encounter);}
       else if(/^[1-4]$/.test(k)){e.preventDefault();if(!e.repeat)answerBoss(s.encounter,s.encounter.question.options[Number(k)-1]);}
       else if(owns(dirs,k)||k==='e')e.preventDefault();return;}
@@ -1739,6 +2221,9 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   on(window,'blur',()=>{keys.clear();walkQueue=[];if(stickPointer!==null)releaseStick();});on(shell,'focusout',e=>{if(!shell.contains(e.relatedTarget))keys.clear();});
   on(canvas,'pointerdown',e=>{canvas.focus({preventScroll:true});const b=canvas.getBoundingClientRect();if(!b.width)return;
     let sx=(e.clientX-b.left)*canvas.width/b.width,sy=(e.clientY-b.top)*canvas.height/b.height;
+    // Compact encounters use the large field-guide controls; tapping the
+    // world must never select an invisible or undersized answer.
+    if(s.encounter&&s.guideBattle)return;
     if(s.encounter){sx-=Math.floor((canvas.width-W)/2);sy-=Math.floor((canvas.height-H)/2);}
     if(s.encounter){const index=Math.floor((sy-97)/19);
       if(sx>=147&&sx<360&&index>=0&&index<4&&sy-(97+19*index)<18)answerBoss(s.encounter,s.encounter.question.options[index]);return;}
@@ -1753,8 +2238,16 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   });
   function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
   on(swatch,'change',()=>setTheme(swatch.value));
-  function paint(){render(s,clock);mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);}
-  function tick(ts){if(dead)return;const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
+  let minimapX=null,minimapY=null,minimapTheme=null;
+  function paint(){render(s,clock);
+    // The chart has no ambient animation. Redraw only when its mark or
+    // palette changes, rather than repainting every district on every idle frame.
+    if(player.x!==minimapX||player.y!==minimapY||s.theme!==minimapTheme){
+      mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);
+      minimapX=player.x;minimapY=player.y;minimapTheme=s.theme;
+    }
+  }
+  function tick(ts){if(dead)return;welcomeFrame(ts);const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
     if(keys.size&&a.start){walkQueue=[];const d=[...keys].pop();move(d,dt*70);refreshPosition();}
     else if(walkQueue.length&&!s.encounter){let distance=dt*72;while(distance>0&&walkQueue.length){
       const dest=walkQueue[0],dx=dest.x-player.x,dy=dest.y-player.y;
@@ -1766,28 +2259,16 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
       distance-=amount;
     }refreshPosition();}
     audio.tick(player.walk);
-    if(!document.hidden)paint();}raf=requestAnimationFrame(tick);}
+    if(!document.hidden&&(!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
   function endTour(){if(!touring)return;touring=false;Object.assign(player,savedTour.player);s.routeOrigin=savedTour.route;clock=savedTour.clock;s.tourMessage=null;s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;refreshPosition();paint();}
   function seekTour(seconds){if(!a.start){paint();return canvas;}if(!touring){walkQueue=[];savedTour={player:{...player},route:s.routeOrigin,clock};keys.clear();touring=true;}
-    const t=((Number(seconds)||0)%12+12)%12,entry=a.start,giant=a.giant,route=list(entry.f.imports).map(p=>a.lookup.get(p)).find(Boolean)||a.objects.find(o=>o.r!==entry.r)||a.hub;
-    const finale=a.guardians.has(giant)?giant:[...a.guardians][0]||giant;
-    const phase=t<3?0:t<5?1:t<7.5?2:t<10?3:4;
-    const o=phase<3?entry:phase===3?route:finale;s.speaking=phase===2?o:null;const n=npcPos(o);s.tourMessage=null;player.walk=false;s.routeOrigin=null;
-    if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
-    if(phase===1){stand(o,14);s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+observedLines(o.f)+'  /  '+list(o.f.imports).length+' resolved imports'};}
-    if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
-      const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).tourQuote};}
-    if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
-    if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
-      const count=o.f.lines+' '+(o.f.lines===1?'line':'lines');
-      s.tourMessage={head:'05  /  '+(a.guardians.has(o)?guardian(o).name.toUpperCase():'FILE LODGE')+' · '+leaf(o.f.path),
-        body:o.f.scanned_bytes!=null?'Partial scan: '+count+' in the recorded prefix.':(o===giant&&!largeLodge(o.f)?'Largest lodge by recorded lines: ':'Recorded size: ')+count+'.'};}
-    clock=t;refreshPosition();s.hintObj=o;paint();return canvas;
+    const pose=tourPose(s,seconds);
+    clock=pose.t;refreshPosition();s.hintObj=pose.o;paint();return canvas;
   }
   function captureFrameAt(elapsed=0){
     const out=el('canvas');out.width=W;out.height=H;
     const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
-    render({...s,c:out.getContext('2d')},t);return out;
+    render({...s,c:out.getContext('2d'),guideBattle:false},t);return out;
   }
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -1799,7 +2280,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
     render(scene,0.8);c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
-    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
+    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+biomeName(region):'COASTAL CROSSING',56).toUpperCase(),63,429,518);
     rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
     const numbers=[[talked.size+' / '+a.objects.length,'KEEPERS MET'],[districts.size+' / '+a.regions.length,'DISTRICTS VISITED'],[s.beaten.size+' / '+a.guardians.size,'GUARDIANS BEATEN'],[qs.filter(q=>q.done()).length+' / '+qs.length,'QUESTS']];
     numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';canvasText(c,v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';canvasText(c,k,xx,y+18);});
@@ -1812,14 +2293,17 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   // Reframe rather than crop a fixed 16:9 image. Keep pixel dimensions
   // bounded, while battle art and exported postcards retain their native grid.
   let observer=null;
-  if(root.id==='game'&&typeof ResizeObserver!=='undefined'){
+  if(typeof ResizeObserver!=='undefined'){
     observer=new ResizeObserver(entries=>{
       const {width,height}=entries[0].contentRect;if(!width||!height)return;
-      const unit=Math.min(width/W,height/H),cw=Math.round(width/unit),ch=Math.round(height/unit);
+      // A portrait screen shows a closer view of the same world, not tiny
+      // scaled-down actors. Point and touch share the resulting camera.
+      const targetWidth=s.guideBattle&&width<=600&&width<height*1.4?272:W;
+      const unit=Math.min(width/targetWidth,height/H),cw=Math.round(width/unit),ch=Math.round(height/unit);
       if(cw!==canvas.width||ch!==canvas.height){canvas.width=cw;canvas.height=ch;paint();}
     });observer.observe(stage);
   }
-  function destroy(){if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
+  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
   const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
     getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
       boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,
@@ -1827,13 +2311,13 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         questionType:s.encounter.question.type,inputMode:'choice',
         hit:s.encounter.phase==='victory'||s.encounter.phase==='hit',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
       districtsVisited:districts.size,keepersMet:talked.size,guardiansBeaten:s.beaten.size,guardiansTotal:a.guardians.size,allSeals:allSeals(),filesVisited:visited.size,quests:qs.length,questsDone:qs.filter(q=>q.done()).length,xp:qs.filter(q=>q.done()).length*25,completed})};
-  syncScore();refreshPosition();panel();paint();raf=requestAnimationFrame(tick);return api;
+  syncScore();refreshPosition();panel();if(!deferInitialPaint)paint();raf=requestAnimationFrame(tick);return api;
 }
 
-return { mount };
+return { mount, tourRenderer };
 })();
-const {mount}=modules.game;
-window.RepoQuest=Object.freeze({mount});
+const host=typeof window==='undefined'?globalThis:window;
+host.RepoQuest=Object.freeze(modules.game);
 })();
 </script>
 <script>

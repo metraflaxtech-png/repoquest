@@ -154,7 +154,9 @@ PROBE = r"""
   if(kind==='boss'){
     const b=root.querySelector('[data-rq-action="boss-challenge"]');assert(b,'Guardian control missing');b.click();
     const state=game.getState();assert(state.boss.phase==='question'&&state.boss.path===o.f.path,'Encounter not real');
-    return take(crop(75,91,108,76),o.f.path,{kind:state.boss.kind,phase:state.boss.phase});
+    const expected=window.__rqLegendInternals.guardian(o).name;
+    assert(state.boss.kind===expected,'Encounter guardian differs from the mapped file role');
+    return take(crop(75,91,108,76),o.f.path,{kind:state.boss.kind,phase:state.boss.phase,role:o.role});
   }
   if(kind==='cycle')return take(crop(x-o.half+1,y+4,12,17),o.f.path,{target:a.cycles.get(o.f.path)});
   if(kind==='todo')return take(crop(x+o.half-2,y+3,12,17),o.f.path,{markers:o.f.todos});
@@ -181,9 +183,9 @@ def native_capture(job):
         if not ok:raise ValueError("Native page evaluation timed out")
         return str(res)
     root=Path(job["engine"]);engine=root.read_text("utf-8")
-    marker="window.RepoQuest=Object.freeze({mount});"
+    marker="host.RepoQuest=Object.freeze(modules.game);"
     if engine.count(marker)!=1:raise ValueError("Unexpected runtime export; inspect current engine")
-    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas};")
+    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian};")
     for name,(slug,path) in PREF.items():
         src=job["sources"][slug]
         source=Path(src["html"]);title="Legend "+name
@@ -210,9 +212,9 @@ def chromium_capture(job, executable):
     """Use the same geometry query, public controls and crop checks as Qt."""
     from playwright.sync_api import sync_playwright
     runtime=Path(job["engine"]).read_text("utf-8")
-    marker="window.RepoQuest=Object.freeze({mount});"
+    marker="host.RepoQuest=Object.freeze(modules.game);"
     if runtime.count(marker)!=1:raise ValueError("Unknown runtime export")
-    geometry=runtime.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas};")
+    geometry=runtime.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian};")
     with sync_playwright() as playwright:
         browser=playwright.chromium.launch(headless=True,executable_path=executable)
         try:

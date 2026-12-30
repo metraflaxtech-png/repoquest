@@ -44,7 +44,7 @@ function rig(files, options={}) {
     find(fn){if(fn(this))return this;for(const k of this.kids){const r=k.find(fn);if(r)return r;}}
     querySelector(tag){return this.find(e=>e.tagName===tag.toUpperCase());}
     getContext(){return this.ctx||(this.ctx=new CanvasRecorder());}
-    focus(){} setPointerCapture(){}
+    focus(){doc.activeElement=this;} setPointerCapture(){}
   }
   const doc={createElement:k=>new E(k),body:new E('body'),getElementById:()=>root};
   const win=new Bus(), root=new E('main');doc.body.append(root);
@@ -54,7 +54,7 @@ function rig(files, options={}) {
   runInContext(code,context);
   const paths=files.map(f=>({language:'Python',lines:10,todos:0,imports:[],imported_by:[],symbols:[],...f}));
   const world={repo:{name:'Fixture atlas',scanned_files:paths.length,truncated:false},files:paths,regions:[],cycles:[],history:null,...options.world};
-  const game=win.RepoQuest.mount({world,root,lore:options.lore||null,scanNotesInHeader:options.scanNotesInHeader});
+  const game=win.RepoQuest.mount({world,root,lore:options.lore||null,scanNotesInHeader:options.scanNotesInHeader,deferInitialPaint:options.deferInitialPaint});
   const button=s=>{const b=root.find(x=>x.tagName==='BUTTON'&&x.textContent===s);assert.ok(b,'button '+s);return b;};
   return {game,root,doc,win,button,click:s=>button(s).send('click',{detail:0}),step:t=>frame(t)};
 }
@@ -87,6 +87,15 @@ test('all recorded quest facts and actions lead to completion, not just travelli
   game.fastTravel('src/app.py');click('Visit archive garden →');click('old.py');assert.match(root.textContent,/Remove old entry/);
 });
 
+test('idle animation does not repaint an unchanged minimap, but movement and theme do',()=>{
+  const r=rig([{path:'src/main.py'},{path:'docs/guide.md'}]);
+  const chart=r.root.find(e=>e.className==='rq-mini');assert.ok(chart);
+  const ctx=chart.getContext('2d'),initial=ctx.rects.length;
+  r.step(1000);r.step(1017);r.step(1034);assert.equal(ctx.rects.length,initial);
+  r.game.fastTravel('docs/guide.md');const travelled=ctx.rects.length;assert.ok(travelled>initial);
+  r.game.setTheme('night');assert.ok(ctx.rects.length>travelled);
+});
+
 test('walk with keyboard and touch; buildings stop the player; destroy detaches',()=>{
   const {game,win,doc,step,click,button,root}=rig([{path:'app.py'}]);
   game.fastTravel('app.py');let pos=game.getState().position;
@@ -94,6 +103,38 @@ test('walk with keyboard and touch; buildings stop the player; destroy detaches'
   game.fastTravel('app.py');for(let k=0;k<6;k++)click('↑');let blocked=game.getState().position.y;click('↑');assert.equal(game.getState().position.y,blocked);
   const b=button('↓');b.send('pointerdown',{pointerId:1});step(1100);step(1170);b.send('pointerup');assert.ok(game.getState().position.y>blocked);
   game.destroy();assert.equal(root.kids.length,0);assert.equal(win.events.get('keydown').length,0);
+});
+
+test('first steps use five seconds of visible play, not the homepage tour, and stay dismissed',()=>{
+  const data=new Map(),store={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const r=rig([{path:'main.py'}],{store}), hint=r.root.find(e=>e.className==='rq-start-hint');
+  assert.equal(hint.hidden,true);
+  r.game.seekTour(2);r.step(1);r.step(6001);assert.equal(hint.hidden,true);
+  r.game.endTour();r.step(6010);assert.equal(hint.hidden,false);
+  assert.match(hint.textContent,/arrow keys or tap.*keepers.*guardians/);
+  r.doc.hidden=true;r.step(7010);r.doc.hidden=false;r.step(30000);
+  r.step(34999);assert.equal(hint.hidden,false);
+  r.step(35000);assert.equal(hint.hidden,true);
+  const other=rig([{path:'elsewhere.py'}],{store});other.step(10);
+  assert.equal(other.root.find(e=>e.className==='rq-start-hint').hidden,true);
+});
+
+test('first steps pause at keyboard focus and explicit dismissal restores the map with storage denied',()=>{
+  const denied={getItem(){throw Error('private');},setItem(){throw Error('private');}};
+  const r=rig([{path:'app.py'}],{store:denied}),hint=r.root.find(e=>e.className==='rq-start-hint');
+  r.step(0);r.button('Got it').focus();r.step(6000);assert.equal(hint.hidden,false);
+  r.click('Got it');assert.equal(hint.hidden,true);assert.equal(r.doc.activeElement,r.game.canvas);
+  r.game.destroy();
+  const next=r.win.RepoQuest.mount({world:{repo:{name:'other'},files:[{path:'other.py'}]},root:r.root});
+  r.step(6100);assert.equal(r.root.find(e=>e.className==='rq-start-hint').hidden,true);
+  next.destroy();
+});
+
+test('a homepage tour can paint the first frame once without changing normal mounts',()=>{
+  const r=rig([{path:'main.js'}],{deferInitialPaint:true});
+  assert.equal(r.game.canvas.getContext('2d').rects.length,0);
+  r.game.seekTour(0);assert.ok(r.game.canvas.getContext('2d').rects.length>0);
+  const ordinary=rig([{path:'main.js'}]);assert.ok(ordinary.game.canvas.getContext('2d').rects.length>0);
 });
 
 test('actual tour frames repeat, concern distinct scenes, and preserve play state',()=>{

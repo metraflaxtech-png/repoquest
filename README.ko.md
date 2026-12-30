@@ -1,12 +1,12 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center">RepoQuest</h1>
+<h1 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="768" alt="RepoQuest: Click 지도를 걷고 수호자에게 도전하는 모습"></a></h1>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="RepoQuest에서 실제 저장소를 탐험하는 모습"></a></p>
+<p align="center"><strong>코드 저장소를 픽셀 아트 세계로 탐험해 보세요. 파일은 건물이 되고 import는 건물을 잇는 길이 됩니다.</strong></p>
 
-<p align="center"><strong>코드 저장소를 브라우저에서 직접 탐험하는 픽셀 아트 지도로 바꿉니다.</strong></p>
+<h2 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">브라우저에서 플레이하기</a></h2>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">데모 플레이</a> · <a href="#quickstart">빠른 시작</a> · <a href="#gallery">갤러리</a> · <a href="CHANGELOG.md">변경 기록</a></p>
+<p align="center"><a href="#quickstart">빠른 시작</a> · <a href="#gallery">갤러리</a> · <a href="CHANGELOG.md">변경 기록</a></p>
 
 ### 내 저장소로 해 보기
 
@@ -61,7 +61,7 @@
 
 <p align="center"><strong>Click의 실제 수호자 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 서로 다른 세 문제를 맞히면 승리"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">v1.3 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">v1.3.2 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
 
 <a id="quickstart"></a>
 
@@ -112,7 +112,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 동작 방식
 
 1. **스캔:** 공개 GitHub 저장소나 로컬 체크아웃의 파일을 데이터로 읽으며 코드는 실행하지 않습니다.
-2. **우선순위:** 진입점과 핵심 소스 패키지부터 담고 테스트, 문서 등의 파일을 추가합니다. 큰 파일은 제한된 앞부분을 이용해 지도에 담습니다.
+2. **우선순위:** 진입점과 구현 파일을 우선합니다. 브라우저에서 큰 저장소를 읽을 때는 주요 소스 영역에 표본을 분산하고 확인된 import 관계를 따라 파일을 선택합니다. 큰 파일은 제한된 앞부분을 이용해 지도에 담을 수 있습니다.
 3. **배치:** 폴더는 구역, 파일은 건물, 해석한 임포트는 길이 됩니다.
 4. **렌더링:** 지도를 걷고 관리인과 대화하고 수호자에게 도전합니다. 지도는 단일 HTML 파일로 저장할 수 있습니다.
 

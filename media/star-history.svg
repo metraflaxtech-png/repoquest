@@ -1,15 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" role="img" aria-labelledby="title desc">
 <title id="title">GitHub stars: observed counts</title>
-<desc id="desc">1 verified snapshot(s). Latest count: 0, observed 29 Dec 2026 · 18:49 UTC. Points are observations only.</desc>
+<desc id="desc">2 verified snapshot(s). Latest count: 3, observed 30 Dec 2026 · 10:59 UTC. Points are observations only.</desc>
 <rect x="1" y="1" width="718" height="230" rx="15" fill="#f6f1e6" stroke="#b7b9a8" stroke-width="2"/>
 <g font-family="system-ui, sans-serif" fill="#263d39">
 <text x="24" y="29" font-size="12" font-weight="700" letter-spacing="1.5">REPOQUEST · FIELD RECORD</text>
 <text x="24" y="50" font-size="17" font-weight="600">GitHub stars</text>
-<text x="696" y="45" text-anchor="end" font-size="15" font-weight="700">0 observed</text>
+<text x="696" y="45" text-anchor="end" font-size="15" font-weight="700">3 observed</text>
 <g stroke="#b4c0b6" stroke-width="1"><path d="M74 72H658 M74 158H658 M74 72V158" fill="none"/></g>
-<text x="64" y="76" font-size="11" text-anchor="end">1</text>
+<text x="64" y="76" font-size="11" text-anchor="end">3</text>
 <text x="64" y="162" font-size="11" text-anchor="end">0</text>
-<circle cx="366.00" cy="158.00" r="5.5" fill="#337c78" stroke="#f6f1e6" stroke-width="1.5" data-stars="0" data-observed-at="2026-12-29T18:49Z"><title>0 stars · 29 Dec 2026 · 18:49 UTC</title></circle>
-<text x="366" y="183" font-size="11" font-weight="600" text-anchor="middle">29 Dec 2026 · 18:49 UTC</text>
-<text x="360" y="205" font-size="11" text-anchor="middle" fill="#647569">Launch baseline · one observation</text>
+<circle cx="74.00" cy="158.00" r="4" fill="#337c78" stroke="#f6f1e6" stroke-width="1.5" data-stars="0" data-observed-at="2026-12-29T18:49Z"><title>0 stars · 29 Dec 2026 · 18:49 UTC</title></circle>
+<circle cx="658.00" cy="72.00" r="5.5" fill="#337c78" stroke="#f6f1e6" stroke-width="1.5" data-stars="3" data-observed-at="2026-12-30T10:59Z"><title>3 stars · 30 Dec 2026 · 10:59 UTC</title></circle>
+<text x="74" y="183" font-size="11">29 Dec 2026 · 18:49 UTC</text>
+<text x="658" y="183" font-size="11" text-anchor="end">30 Dec 2026 · 10:59 UTC</text>
+<text x="360" y="205" font-size="11" text-anchor="middle" fill="#647569">2 recorded observations · no interpolation</text>
 </g></svg>

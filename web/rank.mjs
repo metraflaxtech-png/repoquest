@@ -3,14 +3,13 @@ import { wordset, directory, resolvedImports, lex, eligible, compare } from './s
 
 const sourceRoots=wordset('src source lib app cmd pkg crates packages compiler library internal include');
 const sampleFolders=wordset('doc docs documentation example examples sample samples demo demos tutorial tutorials');
-const testFolders=wordset('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches');
+const testFolders=wordset('test tests spec specs __tests__ fixtures __fixtures__ testdata benchmarks benches');
 const projectFiles=wordset('Markdown Text YAML JSON TOML XML Config Make Docker CMake');
 export const canSamplePrefix = path => {const lang=eligible(path);return Boolean(lang&&!projectFiles.has(lang))};
 const auxiliaryFolders=wordset('typings vscode-dts generated __generated__ codegen');
 const districts=new Set(['base','platform','editor','workbench']);
 const entryStems=wordset('main __main__ index __init__ lib mod cli app');
-function priority(path, name){
-  const parts=path.toLowerCase().split('/'), file=parts.pop(), lang=eligible(path);
+function priority(parts,file,name,lang){
   const root=parts[0]||'.', stem=file.replace(/\.[^.]+$/,'');
   const district=parts[0]==='src'&&parts[1]==='vs'&&districts.has(parts[2]);
   const group=district?parts.slice(0,3).join('/'):['crates','packages'].includes(root)&&parts.length>1?root+'/'+parts[1]:root;
@@ -36,7 +35,8 @@ export function readPlan(paths,name,sampling){
   if(sampling){
     const groups=Array.from({length:6},()=>new Map());
     for(const p of lexical){
-      const a=priority(p,key), g=groups[a.tier];
+      const parts=p.toLowerCase().split('/'),file=parts.pop();
+      const a=priority(parts,file,key,eligible(p)), g=groups[a.tier];
       if(a.tier<=1)eligibleTargets.add(p);
       if(!g.has(a.group))g.set(a.group,[]);
       g.get(a.group).push({path:p,...a});
@@ -100,5 +100,163 @@ export function readPlan(paths,name,sampling){
       }
     },
     observeText(p,txt){if(sampling&&live.size){const lang=eligible(p);this.observe(p,lang,lex(txt,lang))}}
+  };
+}
+
+// GitHub has a strict request budget. Unlike a checkout, the only import counts
+// available while choosing the next file are those in files already read.
+const ancillary=wordset('tools scripts tooling extensions examples docs test tests benchmarks e2e contrib hack build packaging');
+const wrappers=wordset('src source lib app cmd pkg packages crates');
+const systems=wordset('init kernel mm fs net arch drivers block security include compiler library staging');
+function areaOf(parts,name,kernel){
+  if(!parts.length)return '.';
+  let depth=1;
+  if(kernel)depth=1;
+  else if(parts[0]==='staging'&&parts[1]==='src'&&parts.length>=4)depth=4;
+  else if(parts[0]==='src'&&parts[1]==='vs')depth=3;
+  else if(['packages','crates'].includes(parts[0])){
+    depth=2;
+    if(parts[1]===name&&['src','source'].includes(parts[2]))depth=4;
+  }else if(parts[0]===name||wrappers.has(parts[0]))depth=2;
+  return parts.slice(0,depth).join('/');
+}
+// Turn the sampled implementation areas into named districts. Prefer a
+// recognizable source directory, not eighty independent file islands. Small
+// outliers retain their actual top-level folder, never a fabricated path.
+export function browserDistricts(files,repo){
+  const name=repo.toLowerCase().replace(/\.(?:js|ts|rs|py|go)$/,'');
+  const roots=new Set(files.map(f=>f.path.split('/')[0])),kernel=roots.has('kernel')&&roots.has('mm');
+  const groups=new Map(),sizes=new Map();
+  for(const {path} of files){
+    const parts=path.split('/'),area=areaOf(parts.slice(0,-1).map(s=>s.toLowerCase()),name,kernel);
+    const depth=!kernel&&parts.length>2&&['compiler','library'].includes(parts[0].toLowerCase())?2:area.split('/').length;
+    const key=area==='.'?'.':parts.slice(0,depth).join('/');
+    groups.set(path,key);sizes.set(key,(sizes.get(key)||0)+1);
+  }
+  const keep=new Set([...sizes].filter(([k,n])=>k==='.'||!k.includes('/')||n>=3)
+    .sort(([a,x],[b,y])=>directoryRole(a.toLowerCase(),name)-directoryRole(b.toLowerCase(),name)||y-x||compare(a,b)).slice(0,16).map(([k])=>k));
+  const regions=new Map();
+  for(const {path} of files){
+    const area=groups.get(path),key=keep.has(area)?area:path.includes('/')?path.split('/')[0]:'.';
+    if(!regions.has(key))regions.set(key,[]);regions.get(key).push(path);
+  }
+  return [...regions].sort(([a],[b])=>compare(a,b)).map(([name,paths])=>({name,paths:paths.sort(compare)}));
+}
+function seedRank(parts,file,area,name){
+  const stem=file.replace(/\.[^.]+$/,'');
+  const local=area==='.'?'':area.split('/').at(-1), rel=parts.length-(area==='.'?0:area.split('/').length);
+  const entry=file==='go.mod'?12:['main','lib','__main__'].includes(stem)?9:entryStems.has(stem)?7:
+    /(?:^|[.-])(?:main|all)$/.test(stem)?8:stem===local||stem===name?7:0;
+  // A deep plug-in's index isn't an entry point for an entire subsystem.
+  return entry-Math.max(0,rel)*3+(parts.at(-1)==='common'?1:0);
+}
+function directoryRole(area,name){
+  const a=area.split('/'),root=a[0],last=a.at(-1);
+  if(['packages','crates'].includes(root)){
+    if(a.some(part=>/(?:^|[-_])(?:devtools|compiled|benchmark|testdata)(?:$|[-_])/.test(part)))return 3;
+    if((a[1]===name&&a.length<=3)||['shared','scheduler','core'].includes(a[1])||
+       (a[1]?.startsWith(name+'-')&&/[-_](?:dom|reconciler|client|server|core)$/.test(a[1])))return 0;
+  }
+  if(root==='cmd'&&/(?:^|[-_])(?:apiserver|scheduler|kubelet|proxy|controller-manager)$/.test(last))return 0;
+  if(root==='src'&&a[1]==='vs'&&districts.has(last))return 0;
+  if(area==='.'||sourceRoots.has(root)||root===name||systems.has(root))return 1;
+  return ancillary.has(root)?3:2;
+}
+export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
+  const name=repo.toLowerCase().replace(/\.(?:js|ts|rs|py|go)$/,'');
+  const tree=new Set(paths),rows=[],areas=new Map(),counts=new Map(),dirs=new Map(),modules=new Map(),hints=new Map(),byPath=new Map();
+  function inc(map,key,delta){map.set(key,(map.get(key)||0)+delta)}
+  function append(map,key,path){if(!map.has(key))map.set(key,[]);map.get(key).push(path)}
+  const roots=new Set([...tree].map(p=>p.split('/',1)[0])),kernel=roots.has('kernel')&&roots.has('mm');
+  const roles=new Map();
+  for(const path of tree){
+    const parts=path.toLowerCase().split('/'),file=parts.pop(),lang=eligible(path);
+    const a=priority(parts,file,name,lang),area=areaOf(parts,name,kernel);
+    if(!roles.has(area))roles.set(area,directoryRole(area,name));
+    const role=roles.get(area);
+    const folders=[area],first=area==='.'?0:area.split('/').length;
+    for(let i=first+1;i<=parts.length;i++)folders.push(parts.slice(0,i).join('/'));
+    // Strong source roots and ordinary top-level subsystem directories compete
+    // in one pool; tests, declarations and documentation are fallback only.
+    const tooling=/(?:^|\/)(?:(?:gulp|grunt)file\.[cm]?js|[^/]+\.config(?:[.][^/]*)?)$/i.test(path);
+    const tier=a.tier<=1?(role===3||tooling?1:0):a.tier;
+    const r={path,lang,tier,area,role,folders,seed:seedRank(parts,file,area,name),depth:parts.length,votes:0,chosen:false};
+    if(tier===0)inc(areas,area,1);
+    rows.push(r);byPath.set(path,r);
+    if(lang==='Go')append(dirs,directory(path),path);
+    const java=/(?:^|\/)src\/main\/java\/(.+)\.java$/.exec(path);
+    if(java)append(hints,'Java:'+java[1].replace(/\//g,'.'),path);
+  }
+  const majors=[...areas].sort(([a,x],[b,y])=>directoryRole(a,name)-directoryRole(b,name)||
+    Math.min(y,100)-Math.min(x,100)||compare(a,b)).slice(0,Math.max(4,Math.min(16,Math.floor(capacity/4)))).map(([k])=>k);
+  const major=new Set(majors);let picked=0;
+  // Some monorepos have parallel implementation families (for example
+  // programs, libraries and staged modules), each with dozens of children.
+  // Cap the family as well when at least three substantial families compete.
+  const familySizes=new Map(),families=new Set(),familyCounts=new Map();
+  for(const [area,size] of areas){const family=area.split('/')[0];if(family!=='.')inc(familySizes,family,size)}
+  for(const [family,n] of familySizes)if(n>=8)families.add(family);
+  const useFamilies=families.size>=3;
+  // Index each static queue once; observed incoming references are the only
+  // dynamic priority inside it. Equal candidates keep their lexical order.
+  rows.sort((a,b)=>a.tier-b.tier||b.seed-a.seed||a.depth-b.depth||compare(a.path,b.path));
+  const buckets=new Map();
+  for(const row of rows){
+    if(!buckets.has(row.area))buckets.set(row.area,{rows:[],nominated:new Set(),cursor:0});
+    const bucket=buckets.get(row.area);row.index=bucket.rows.length;bucket.rows.push(row);
+  }
+  function better(a,b){if(!b)return true;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false}
+  function choose(){
+    let winner=null,wRank=null;
+    const quota=Math.max(2,Math.ceil((picked+1)/4));
+    for(const [area,bucket] of buckets){
+      const n=counts.get(area)||0,m=major.has(area),family=area.split('/')[0];
+      const familyPressure=useFamilies&&families.has(family)?Math.max(0,(familyCounts.get(family)||0)-quota+1):0;
+      function consider(r){
+        if(r.chosen||wRank&&r.tier>wRank[0])return null;
+        if(!fits(r.path)){r.chosen=true;return null;}
+        let nested=0;
+        for(let i=1;i<r.folders.length;i++)nested+=Math.max(0,(counts.get(r.folders[i])||0)-quota+1);
+        const rank=[r.tier,r.path==='go.mod'?0:1,familyPressure,Math.max(0,n-quota+1),nested,m&&n===0?0:1,m&&n<3?0:1,
+          -Math.min(r.votes,128),m?0:1,n,r.role,-r.seed,r.depth,r.index];
+        if(better(rank,wRank)){winner=r;wRank=rank}
+        return nested;
+      }
+      // All voted candidates can outrank their static neighbours. Among
+      // unvoted candidates, however, the first one in an unsaturated
+      // subfolder is already the best in that tier. Avoid rescanning a
+      // 10,000-file source tree eighty times just to rediscover that fact.
+      for(const r of bucket.nominated){
+        if(r.chosen)bucket.nominated.delete(r);else consider(r);
+      }
+      while(bucket.rows[bucket.cursor]?.chosen)bucket.cursor++;
+      for(let i=bucket.cursor;i<bucket.rows.length;i++){
+        const r=bucket.rows[i];if(wRank&&r.tier>wRank[0])break;
+        if(r.chosen||r.votes)continue;
+        if(consider(r)===0)break;
+      }
+    }
+    return winner?select(winner):null;
+  }
+  function select(row){
+    picked++;inc(familyCounts,row.area.split('/')[0],1);row.chosen=true;for(const f of row.folders)inc(counts,f,1);
+    return row.path;
+  }
+  if(seed!==null)select(byPath.get(seed));
+  return {
+    planBatch(n){const out=[];while(out.length<n){const p=choose();if(p===null)break;out.push(p)}return out},
+    finishBatch(){},
+    reject(path){picked--;const r=byPath.get(path);inc(familyCounts,r.area.split('/')[0],-1);for(const f of r.folders)inc(counts,f,-1)},
+    observeText(path,txt){
+      const r=byPath.get(path),facts=lex(txt,r.lang);
+      if(path.split('/').at(-1)==='go.mod')for(const line of facts.clean){
+        const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(directory(path),m[1]);break}
+      }
+      for(const p of resolvedImports(path,r.lang,facts,tree,dirs,hints,modules)){
+        const candidate=byPath.get(p);if(candidate&&candidate!==r&&!candidate.chosen){candidate.votes++;buckets.get(candidate.area).nominated.add(candidate);}
+      }
+      return facts;
+    },
+    *[Symbol.iterator](){for(let p;(p=choose())!==null;)yield p}
   };
 }
