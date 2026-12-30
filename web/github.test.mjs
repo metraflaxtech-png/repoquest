@@ -246,3 +246,48 @@ test('a single large workspace package cannot crowd out other source districts',
   assert.deepEqual(world.files.map(f=>f.path),['packages/alpha/src/index.ts','packages/alpha/src/z.ts','packages/beta/src/index.ts']);
   assert.deepEqual(world.files[0].imports,['packages/alpha/src/z.ts']);
 });
+
+test('every viable source district gets another chance after an unreadable seed',async()=>{
+  const source={'lib/fallback.js':'export const a=1','src/main.js':"import './a.js';\nimport './b.js';\nimport './c.js';",
+    'src/a.js':'export const a=1','src/b.js':'export const b=2','src/c.js':'export const c=3','docs/guide.md':'guide'};
+  const seedCases=[
+    {name:'per-file limit',seed:new Uint8Array(LIMITS.perFile+1),bytes:LIMITS.bytes,read:false},
+    {name:'aggregate budget',seed:raw('x'.repeat(201)),bytes:200,read:false},
+    {name:'binary',seed:new Uint8Array([0]),bytes:LIMITS.bytes,read:true},
+    {name:'invalid UTF-8',seed:new Uint8Array([255]),bytes:LIMITS.bytes,read:true}
+  ];
+  const script=fileURLToPath(new URL('../skills/repoquest/scripts/scan.py',import.meta.url));
+  const py='import base64,json,runpy,sys; d=json.load(sys.stdin); scan=runpy.run_path(sys.argv[1])["scan_files"]; print(json.dumps(scan({p:base64.b64decode(v) for p,v in d.items()}, name="map", commit=sys.argv[2], max_files=3, max_bytes=int(sys.argv[3]))))';
+  for(const item of seedCases){
+    clearWorldCache();
+    const files={'lib/index.js':item.seed,...source};
+    const {fetcher,calls}=network({files});
+    const limits={files:3,bytes:item.bytes};
+    const world=await scanGitHub('org/map',{core,fetcher,limits});
+    const paths=['lib/fallback.js','src/a.js','src/main.js'];
+    assert.deepEqual(world.files.map(r=>r.path),paths,item.name);
+    assert.deepEqual(world.files[2].imports,['src/a.js'],item.name);
+    assert.equal(world.repo.truncated,true);
+    assert.deepEqual(calls.slice(3).map(url=>url.slice(url.lastIndexOf('/'+SHA+'/')+SHA.length+2)),
+      [...(item.read?['lib/index.js']:[]),'src/main.js','lib/fallback.js','src/a.js'],item.name);
+    const records=new Map(Object.entries(files).map(([p,v])=>[p,typeof v==='string'?raw(v):v]));
+    assert.deepEqual(world,core.scan(records,{name:'map',commit:SHA,maxFiles:3,maxBytes:item.bytes}),item.name);
+    const payload=JSON.stringify(Object.fromEntries([...records].map(([p,v])=>[p,Buffer.from(v).toString('base64')])));
+    const run=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-c',py,script,SHA,String(item.bytes)],{input:payload,encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    assert.deepEqual(world,JSON.parse(run.stdout),item.name);
+  }
+});
+
+test('failed seed retries are balanced across districts within the request cap',async()=>{
+  clearWorldCache();
+  const files={'lib/index.js':new Uint8Array([0]),'lib/a.js':new Uint8Array([255]),'lib/b.js':'export const b=2',
+    'src/main.js':"import './a.js'",'src/a.js':'export const a=1'};
+  const {fetcher,calls}=network({files});
+  const world=await scanGitHub('org/map',{core,fetcher,limits:{files:3,fetches:3}});
+  assert.deepEqual(world.files.map(r=>r.path),['src/main.js']);
+  assert.equal(calls.length,6);
+  assert.deepEqual(calls.slice(3).map(url=>url.slice(url.lastIndexOf('/'+SHA+'/')+SHA.length+2)),
+    ['lib/index.js','src/main.js','lib/a.js']);
+  assert.ok(world.warnings.some(w=>w.includes('request budget')));
+});

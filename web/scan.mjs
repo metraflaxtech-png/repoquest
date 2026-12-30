@@ -311,7 +311,7 @@ export function readPlan(paths,name,sampling){
       const buckets=[...g.keys()].sort(compare).map(k=>g.get(k));
       for(const b of buckets){
         b.sort((a,z)=>Number(z.entry)-Number(a.entry)||a.depth-z.depth||compare(a.path,z.path));
-        if(tier===0)seeds.push(b[0].path);
+        if(tier===0)seeds.push([b,0]);
       }
       // Removing exhausted buckets avoids a buckets x largest-bucket scan.
       let active=buckets;
@@ -322,19 +322,27 @@ export function readPlan(paths,name,sampling){
       }
     }
   }
-  let si=0, ti=0, oi=0;
+  let si=0, ti=0, oi=0, seedCandidate=null, seedAccepted=false;
   const regular=sampling?ordered:lexical;
   return {
     *[Symbol.iterator](){
       while(live.size){
-        let p;
-        if(si<seeds.length)p=seeds[si++];
-        else if(ti<nextTargets.length)p=nextTargets[ti++];
-        else p=regular[oi++];
+        if(si<seeds.length){
+          const [bucket,index]=seeds[si++], p=bucket[index].path;
+          seedCandidate=p;seedAccepted=false;
+          if(live.delete(p))yield p;
+          // An unreadable seed must not eliminate its district. Cycle through
+          // other unresolved districts before retrying this one's next path.
+          if(!seedAccepted&&index+1<bucket.length)seeds.push([bucket,index+1]);
+          seedCandidate=null;
+          continue;
+        }
+        const p=ti<nextTargets.length?nextTargets[ti++]:regular[oi++];
         if(live.delete(p))yield p;
       }
     },
     observe(p,lang,facts){
+      if(p===seedCandidate)seedAccepted=true;
       if(!sampling||!live.size)return;
       if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
         for(const line of facts.clean){const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(directory(p),m[1]);break}}

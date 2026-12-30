@@ -424,6 +424,7 @@ class _ReadPlan:
     def __init__(self, entries, name, sampling):
         self.tree={p for p,_,_ in entries}; self.left=set(self.tree); self.seeds=deque(); self.promoted=set()
         self.targets=deque(); self.ordered=deque(); self.sampling=sampling
+        self.seed_candidate=None; self.seed_accepted=False
         self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}
         if not sampling:
             self.ordered.extend(sorted(self.left)); return
@@ -436,7 +437,7 @@ class _ReadPlan:
             if p.endswith('.go'): self.dirs[posixpath.dirname(p)].append(p)
         for tier,g in enumerate(groups):
             buckets=[deque(p for _,_,p in sorted(g[k])) for k in sorted(g)]
-            if tier==0: self.seeds.extend(b[0] for b in buckets)
+            if tier==0: self.seeds.extend(deque(b) for b in buckets)
             active=buckets
             while active:
                 more=[]
@@ -447,11 +448,22 @@ class _ReadPlan:
 
     def __iter__(self):
         while self.left:
-            p=(self.seeds or self.targets or self.ordered).popleft()
+            if self.seeds:
+                bucket=self.seeds.popleft(); p=bucket.popleft()
+                self.seed_candidate=p; self.seed_accepted=False
+                if p in self.left:
+                    self.left.remove(p); yield p
+                # A rejected seed (size, access or non-text) leaves its district
+                # unresolved. Retry round-robin before following import trails.
+                if not self.seed_accepted and bucket: self.seeds.append(bucket)
+                self.seed_candidate=None
+                continue
+            p=(self.targets or self.ordered).popleft()
             if p in self.left:
                 self.left.remove(p); yield p
 
     def observe(self,p,lang,lines,masks):
+        if p==self.seed_candidate: self.seed_accepted=True
         if not self.sampling or not self.left: return
         if p.rpartition('/')[2]=='go.mod':
             for line in lines:
