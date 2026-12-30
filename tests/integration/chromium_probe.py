@@ -33,13 +33,14 @@ PROBE = """<!doctype html><html lang="en"><meta charset="utf-8">
     const win=frame.contentWindow,doc=win.document;
     doc.open();doc.write(source);doc.close();
     const game=win.repoquestGame;
-    must(game&&game.getState().quests===5,'expected five one-file quests');
+    must(game&&game.getState().guardiansTotal===1,'expected a real four-choice guardian');
     const root=doc.querySelector('.rq'),canvas=root.querySelector('.rq-scene');
     const pick=(label)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent.trim()===label);
     const press=(label)=>{const b=pick(label);must(b,'missing button '+label);b.click()};
     const key=(k)=>canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
-    const answer=JSON.parse(doc.getElementById('repoquest-data').textContent).world.files[0];
-    canvas.focus();key('e');must(game.getState().path===answer.path,'keyboard inspect');
+    const files=JSON.parse(doc.getElementById('repoquest-data').textContent).world.files;
+    const answer=files.find(f=>f.path==='main.py');
+    canvas.focus();key('e');must(game.getState().path,'keyboard inspect');
     key('/');const box=root.querySelector('input[type="search"]');must(box,'keyboard search');
     box.value=answer.path;box.dispatchEvent(new win.Event('input',{bubbles:true}));press(answer.path);
     const before=game.getState().position;const pad=root.querySelector('[aria-label="Walk east"]');
@@ -48,31 +49,33 @@ PROBE = """<!doctype html><html lang="en"><meta charset="utf-8">
     press('Talk to keeper');must(root.querySelector('.rq-dialogue'),'keeper dialogue');
     press('Back to file');press('Read dependency ledger →');press('Back to file');
     press('Challenge the warden');
-    must(doc.activeElement.dataset.rqAction==='boss-input','one-file short-answer focus');
     const shot=()=>game.captureFrameAt(.25).toDataURL('image/png');
-    const question=shot(),preBoss=game.getState().xp,types=new Set();
-    const enter=value=>{const input=doc.activeElement;must(input.dataset.rqAction==='boss-input','short answer focused');
-      input.value=value;input.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));};
-    enter('not a rune');const missed=shot();
-    must(game.getState().boss.phase==='wrong'&&game.getState().xp===preBoss&&question!==missed,'blocked attack');
-    const answers={symbol:answer.symbols[0].name,export:(answer.exports||[])[0],folder:'.',todos:String(answer.todos)};
-    for(let i=1;i<=3;i++){
+    const preBoss=game.getState().xp,types=new Set(),count=game.getState().boss.totalRounds;
+    must(count===3,'three distinct recorded challenges');
+    const facts={symbol:answer.symbols.map(s=>s.name),export:answer.exports||[],lines:[String(answer.lines)],todos:[String(answer.todos)]};
+    for(let i=1;i<=count;i++){
       const b=game.getState().boss;
-      must(b.round===i&&b.totalRounds===3&&b.answered===i-1&&game.getState().xp===preBoss,'ordered rounds');
-      must(!types.has(b.questionType)&&typeof answers[b.questionType]==='string','different recorded facts');
-      types.add(b.questionType);enter(answers[b.questionType]);
-      if(i<3)must(game.getState().boss.phase==='hit'&&game.getState().xp===preBoss,'rune hit without early XP');
+      must(b.round===i&&b.answered===i-1&&game.getState().xp===preBoss,'ordered rounds');
+      const buttons=[...root.querySelectorAll('[data-rq-action="boss-answer"]')];
+      const correct=buttons.filter(btn=>facts[b.questionType]?.includes(btn.textContent));
+      must(buttons.length===4&&correct.length===1&&buttons.includes(doc.activeElement),'four real choices with focus');
+      must(!types.has(b.questionType)&&!root.querySelector('.rq-dialogue').textContent.toLowerCase().includes(correct[0].textContent.toLowerCase()),'answer is not disclosed');
+      types.add(b.questionType);
+      if(i===1){const question=shot();buttons.find(btn=>btn!==correct[0]).click();
+        must(game.getState().boss.phase==='wrong'&&game.getState().xp===preBoss&&question!==shot(),'blocked attack');}
+      press(correct[0].textContent);
     }
     const state=game.getState();
-    must(state.boss.phase==='victory'&&state.boss.xpAwarded===25&&shot()!==missed,'guardian victory');
+    must(state.boss.phase==='victory'&&state.boss.xpAwarded===25&&state.allSeals,'guardian victory');
     must(doc.activeElement.dataset.rqAction==='boss-continue','victory focus');
-    must(state.completed&&state.questsDone===5&&state.xp===125,'quest completion');
-    must(pick('Save completion card ↓'),'completion card button');
+    must(state.keepersMet===1&&state.guardiansBeaten===1&&pick('Save victory card ↓'),'expedition summary');
     const card=game.exportCard();
     must(card.width>0 && card.height>0 && card.toDataURL('image/png').startsWith('data:image/png;base64,iVBOR'),'PNG card');
     must(win.innerWidth===width && doc.documentElement.scrollWidth<=width,'horizontal overflow');
     must(!win.performance.getEntriesByType('resource').some(r=>/^https?:/.test(r.name)),'external resource');
-    game.destroy();frame.remove();
+    game.destroy();
+    try{for(const k of Object.keys(win.localStorage))if(k.startsWith('repoquest:journal:1:'))win.localStorage.removeItem(k);}catch(_){}
+    frame.remove();
     return {width,height,quests:state.questsDone,xp:state.xp,png:[card.width,card.height]};
   }
   try {
@@ -111,7 +114,10 @@ def main():
         base = Path(tmp)
         src = base / "Lantern"
         src.mkdir()
-        (src / "lantern.py").write_text("def light():\n    return 7\n", encoding="utf-8")
+        for i, name in enumerate(("main", "flint", "wick", "tallow", "ember")):
+            rows = [f"def {name}_light():", f"    return {i}"] + ["# TODO: adjust"] * i
+            rows.extend(["# steady flame"] * (30 if i == 0 else i))
+            (src / (name + ".py")).write_text("\n".join(rows) + "\n", encoding="utf-8")
         world = base / "map.html"
         subprocess.run([sys.executable, str(ROOT / "cli/repoquest"), str(src), "--no-history",
                         "-o", str(world)], check=True, capture_output=True, timeout=60)

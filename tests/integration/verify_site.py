@@ -21,7 +21,7 @@ def check_assets(root):
                 "runtime/engine.js", "runtime/engine.css"}
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
-    assets = required | {"github.mjs", "scan.mjs", "export.mjs", "preview.mjs", "runtime/pack.mjs", "runtime/hero.mjs"}
+    assets = required | {"github.mjs", "scan.mjs", "scan-facts.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/pack.mjs", "runtime/hero.mjs"}
     digest = hashlib.sha256()
     for asset in sorted(assets):
         src = folder / asset

@@ -107,6 +107,8 @@ def main():
                 raise ValueError("Scanner returned an unexpected commit.")
             if not world["files"]:
                 raise ValueError("Empty scan for " + slug)
+            world["repo"]["github"] = {"repository": entry["repo"], "kind": "gallery"}
+            data.write_text(json.dumps(world), encoding="utf-8")
             subprocess.run([sys.executable, "-I", str(SCRIPTS / "build.py"), str(data),
                             "-o", str(dest / "index.html"), "--theme", entry["theme"]], check=True)
             if args.cards:

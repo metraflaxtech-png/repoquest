@@ -29,7 +29,14 @@ CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline
 # Resample only for animation. Town labels, speech and art all come from the game.
 FRAME_JS = """([kind,t,width]) => {
   const game = window.repoquestGame;
-  const src = kind === "card" || kind === "slate" ? game.exportCard() : game.seekTour(t);
+  // The gallery camera follows the viewport. Re-render its chosen tour scene
+  // at the native export aspect instead of stretching or cropping the live map.
+  let src;
+  if (kind === "card" || kind === "slate") src = game.exportCard();
+  else {
+    src = game.seekTour(t);
+    if (typeof game.captureFrameAt === "function") src = game.captureFrameAt(t);
+  }
   if (!(src instanceof HTMLCanvasElement) || !src.width || !src.height)
     throw new Error("RepoQuest did not return a canvas for "+kind);
   if (kind === "card") return src.toDataURL("image/png");

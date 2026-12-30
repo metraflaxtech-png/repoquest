@@ -6,16 +6,19 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {parseRepo,scanGitHub,clearWorldCache,coverageNote,LIMITS} from './github.mjs';
+import {parseRepo,sharedTarget,scanGitHub,clearWorldCache,coverageNote,LIMITS} from './github.mjs';
 import * as core from './scan.mjs';
 const SHA='a'.repeat(40),TREE='b'.repeat(40),blob=n=>String(n).padStart(40,'0');
 const raw=s=>new TextEncoder().encode(s), P='https://api.github.com/repos/org/map';
 const gitID=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
-function network({files={'a.py':'import b\n','b.py':'# FIXME\n'},meta,listing,intercept}={}){
+function network({files={'a.py':'import b\n','b.py':'# FIXME\n'},meta,listing,intercept,token=''}={}){
   const calls=[],records=Object.entries(files),index=new Map(records.map(([p,data])=>[p,typeof data==='string'?raw(data):data]));
   const list=listing||{truncated:false,tree:records.map(([path],i)=>({path,sha:gitID(index.get(path)),size:index.get(path).length,type:'blob',mode:'100644'}))};
   const fetcher=async(url,opts)=>{
-    calls.push(url);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'no-referrer');assert.deepEqual(Object.keys(opts.headers),['Accept']);
+    calls.push(url);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'no-referrer');
+    if(token&&url.startsWith('https://api.github.com/'))assert.equal(opts.headers.Authorization,'Bearer '+token);
+    else assert.equal(opts.headers.Authorization,undefined);
+    for(const key of Object.keys(opts.headers))assert.ok(['Accept','Authorization','Range'].includes(key));
     if(intercept){const response=intercept(url,opts);if(response)return response}
     if(url===P)return Response.json(meta||{name:'map',private:false,default_branch:'trunk/v1'});
     if(url===P+'/commits?sha=trunk%2Fv1&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
@@ -40,7 +43,7 @@ test('uses three metadata requests and pinned raw content; 2nd build reuses deri
 });
 test('does not fetch symlinks, submodules, dependencies, or files above bounds',async()=>{
   clearWorldCache();const regular=(path,size=4)=>({path,size,sha:gitID(raw('pass')),type:'blob',mode:'100644'});
-  const listing={tree:[regular('a.py'),regular('vendor/x.py'),{...regular('link.py'),mode:'120000'},{...regular('sub.py'),type:'commit',mode:'160000'},regular('x.py',LIMITS.perFile+1)]};
+  const listing={tree:[regular('a.py'),regular('vendor/x.py'),{...regular('link.py'),mode:'120000'},{...regular('sub.py'),type:'commit',mode:'160000'},regular('x.md',LIMITS.perFile+1)]};
   const {fetcher,calls}=network({files:{'a.py':'pass'},listing});const got=await scanGitHub('org/map',{core,fetcher});
   assert.equal(got.repo.total_files,2);assert.equal(got.repo.truncated,true);assert.deepEqual(got.files.map(r=>r.path),['a.py']);assert.equal(calls.length,4);
 });
@@ -48,8 +51,17 @@ test('stops at hard file count, reports omissions, never substitutes a guessed w
   clearWorldCache();const {fetcher,calls}=network({files:{'a.py':'pass','b.py':'pass','c.py':'pass'}});
   const got=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:2}});assert.equal(calls.length,5);assert.equal(got.repo.scanned_files,2);assert.equal(got.repo.total_files,3);assert(got.repo.truncated);
 });
-test('truncated public trees fail rather than silently dropping paths',async()=>{
-  clearWorldCache();const {fetcher,calls}=network({listing:{tree:[],truncated:true}});await assert.rejects(scanGitHub('org/map',{core,fetcher}),/truncated/);assert.equal(calls.length,3);
+test('a truncated recursive tree uses its shallow source tree, never claims complete coverage',async()=>{
+  clearWorldCache();
+  const code='pass',sub='c'.repeat(40);
+  const {fetcher,calls}=network({files:{'src/app.py':code},listing:{tree:[],truncated:true},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'src',sha:sub,type:'tree',mode:'040000'}],truncated:false});
+    if(url===P+'/git/trees/'+sub+'?recursive=1')return Response.json({sha:sub,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}],truncated:false});
+  }});
+  const got=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(got.repo.tree_sampled,true);assert.equal(got.repo.truncated,true);assert.equal(got.repo.total_files,1);
+  assert.deepEqual(got.files.map(r=>r.path),['src/app.py']);assert.match(coverageNote(got.repo),/discovered.*sampled tree/);
+  assert.equal(calls.length,6);
 });
 test('404, 403/429 quota, malformed metadata, size and integrity errors are actionable',async()=>{
   for(const [res,pattern] of [[new Response(null,{status:404}),/not found/],[new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}}),/limited anonymous/],[new Response(null,{status:429,headers:{'retry-after':'120'}}),/2 min/],[new Response(null,{status:403}),/refused/],[new Response('garbage'),/unreadable/],[Response.json({private:true}),/only reads public/],[new Response('x'.repeat(LIMITS.metaBytes+1),{headers:{'content-length':'1'}}),/size limit/]]){
@@ -164,7 +176,7 @@ test('generated worlds consume neither eligibility nor a raw read in a RepoQuest
 
 test('default raw attempt and accepted limits handle 80 text files, including when input is binary',async()=>{
   assert.equal(LIMITS.files,80);assert.equal(LIMITS.fetches,80);
-  assert.equal(LIMITS.bytes,2*1024*1024);assert.equal(LIMITS.perFile,128*1024);assert.equal(LIMITS.timeout,90000);
+  assert.equal(LIMITS.bytes,2*1024*1024);assert.equal(LIMITS.perFile,128*1024);assert.equal(LIMITS.timeout,15000);
   const files=Object.fromEntries(Array.from({length:81},(_,i)=>['f'+String(i).padStart(2,'0')+'.txt','row']));
   for(const first of ['text',new Uint8Array([0])]){
     clearWorldCache();files['f00.txt']=first;
@@ -211,7 +223,7 @@ test('a capped map opens source districts, follows real imports, and leaves docu
     'examples/demo/index.js':"import './../../src/routes.js'"
   });
   const {fetcher,calls}=network({files});
-  const world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:4}});
+  const world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:4,concurrency:1}});
   const paths=['cmd/main.py','src/index.js','src/routes.js','util/token.py'];
   assert.deepEqual(world.files.map(r=>r.path),paths);
   assert.deepEqual(world.files[0].imports,['util/token.py']);
@@ -242,7 +254,7 @@ test('a single large workspace package cannot crowd out other source districts',
   const files={'packages/alpha/src/index.ts':"import './z.ts'",'packages/alpha/src/z.ts':'export const z=1',
     'packages/beta/src/index.ts':'export const b=2','packages/alpha/examples/index.ts':'export const demo=3'};
   for(let i=0;i<20;i++)files['packages/alpha/src/a'+i+'.ts']='// support';
-  const {fetcher}=network({files}), world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:3}});
+  const {fetcher}=network({files}), world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:3,concurrency:1}});
   assert.deepEqual(world.files.map(f=>f.path),['packages/alpha/src/index.ts','packages/alpha/src/z.ts','packages/beta/src/index.ts']);
   assert.deepEqual(world.files[0].imports,['packages/alpha/src/z.ts']);
 });
@@ -251,7 +263,7 @@ test('every viable source district gets another chance after an unreadable seed'
   const source={'lib/fallback.js':'export const a=1','src/main.js':"import './a.js';\nimport './b.js';\nimport './c.js';",
     'src/a.js':'export const a=1','src/b.js':'export const b=2','src/c.js':'export const c=3','docs/guide.md':'guide'};
   const seedCases=[
-    {name:'per-file limit',seed:new Uint8Array(LIMITS.perFile+1),bytes:LIMITS.bytes,read:false},
+    {name:'oversize binary prefix',seed:new Uint8Array(LIMITS.perFile+1),bytes:LIMITS.bytes,read:true},
     {name:'aggregate budget',seed:raw('x'.repeat(201)),bytes:200,read:false},
     {name:'binary',seed:new Uint8Array([0]),bytes:LIMITS.bytes,read:true},
     {name:'invalid UTF-8',seed:new Uint8Array([255]),bytes:LIMITS.bytes,read:true}
@@ -262,7 +274,7 @@ test('every viable source district gets another chance after an unreadable seed'
     clearWorldCache();
     const files={'lib/index.js':item.seed,...source};
     const {fetcher,calls}=network({files});
-    const limits={files:3,bytes:item.bytes};
+    const limits={files:3,bytes:item.bytes,concurrency:1};
     const world=await scanGitHub('org/map',{core,fetcher,limits});
     const paths=['lib/fallback.js','src/a.js','src/main.js'];
     assert.deepEqual(world.files.map(r=>r.path),paths,item.name);
@@ -284,7 +296,7 @@ test('failed seed retries are balanced across districts within the request cap',
   const files={'lib/index.js':new Uint8Array([0]),'lib/a.js':new Uint8Array([255]),'lib/b.js':'export const b=2',
     'src/main.js':"import './a.js'",'src/a.js':'export const a=1'};
   const {fetcher,calls}=network({files});
-  const world=await scanGitHub('org/map',{core,fetcher,limits:{files:3,fetches:3}});
+  const world=await scanGitHub('org/map',{core,fetcher,limits:{files:3,fetches:3,concurrency:1}});
   assert.deepEqual(world.files.map(r=>r.path),['src/main.js']);
   assert.equal(calls.length,6);
   assert.deepEqual(calls.slice(3).map(url=>url.slice(url.lastIndexOf('/'+SHA+'/')+SHA.length+2)),
@@ -311,4 +323,124 @@ test('cancelling during the final blob digest neither returns nor caches a world
   const again=network({files:{'main.py':'print(1)'}});
   assert.equal((await scanGitHub('org/map',{core,fetcher:again.fetcher})).files.length,1);
   assert.equal(again.calls.length,4,'the cancelled scan must not populate the derived world cache');
+});
+
+test('shared links accept only public identifiers with optional pinned revision and a relative file',()=>{
+  assert.equal(sharedTarget('?ref=landing'),null);
+  assert.deepEqual(sharedTarget('?repo=Pallets/click&rev='+SHA+'&file=src%2FC%23%20%26%25.py'),{repository:'Pallets/click',revision:SHA,file:'src/C# &%.py',fresh:false});
+  for(const query of ['?repo=','?repo=host/..','?repo=a%0A/b','?repo=foo/bar&repo=x/y','?repo=http://attacker.invalid','?repo=usr:pass@git/repo','?repo=/evil.com/a','?repo=a/b&rev=main','?repo=a/b&file=../x','?repo=a/b&file=x%5Cevil','?repo=a/b&file=x&file=y','?repo=a/b&scan=all']){
+    assert.throws(()=>sharedTarget(query),/Invalid world link/);
+  }
+});
+test('a pinned share rejects a mismatching returned commit before reading any tree',async()=>{
+  const wrong='d'.repeat(40),n=network({intercept:url=>url.includes('sha='+wrong)?Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]):null});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher:n.fetcher,revision:wrong}),/revision in the world link/);
+  assert.equal(n.calls.length,2);
+});
+
+test('tree URLs resolve the longest real head or tag and only scan the pinned folder',async()=>{
+  clearWorldCache();
+  const sub='c'.repeat(40),code='pass',path='src/with space/app.py',fsha=gitID(raw(code));
+  const {fetcher,calls}=network({files:{[path]:code},intercept:url=>{
+    if(url===P+'/git/matching-refs/heads/feature')return Response.json([{ref:'refs/heads/feature/x',object:{sha:SHA,type:'commit'}}]);
+    if(url===P+'/git/matching-refs/tags/feature')return Response.json([{ref:'refs/tags/feature',object:{sha:'d'.repeat(40),type:'commit'}}]);
+    if(url===P+'/commits?sha='+SHA+'&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'src',sha:sub,type:'tree',mode:'040000'}]});
+    if(url===P+'/git/trees/'+sub+'?recursive=1')return Response.json({sha:sub,tree:[{path:'with space/app.py',sha:fsha,size:4,type:'blob',mode:'100644'}]});
+  }});
+  let source;
+  const w=await scanGitHub('https://github.com/org/map/tree/feature/x/src',{core,fetcher,resolved:v=>{source=v}});
+  assert.deepEqual(source,{repository:'org/map',ref:'feature/x',path:'src'});
+  assert.deepEqual(w.files.map(v=>v.path),[path]);assert.ok(calls.at(-1).endsWith('/src/with%20space/app.py'));
+  assert.equal(w.repo.commit,SHA);assert.equal(w.repo.total_files,1);
+});
+test('annotated GitHub tag resolves to a pinned commit',async()=>{
+  clearWorldCache();const tag='d'.repeat(40);
+  const {fetcher}=network({intercept:url=>{
+    if(url===P+'/git/matching-refs/heads/v1')return Response.json([]);
+    if(url===P+'/git/matching-refs/tags/v1')return Response.json([{ref:'refs/tags/v1',object:{sha:tag,type:'tag'}}]);
+    if(url===P+'/git/tags/'+tag)return Response.json({sha:tag,object:{type:'commit',sha:SHA}});
+    if(url===P+'/commits?sha='+SHA+'&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+  }});
+  assert.equal((await scanGitHub('https://github.com/org/map/tree/v1',{core,fetcher})).repo.commit,SHA);
+});
+test('false scope folders and ambiguous invalid URLs never fetch arbitrary hosts',async()=>{
+  for(const input of ['https://github.com/org/map/tree/main/%2e%2e/a','https://github.com/org/map/tree/main/%252e%252e','https://github.com/org/map/tree/main/a?token=x','https://github.com/org/map/tree/main//x','https://github.com/org/map/tree/main/%2F'])assert.throws(()=>parseRepo(input));
+  for(const q of ['?repo=org/map&path=../a','?repo=org/map&ref=evil%00','?repo=org/map&path=src&file=outside.js','?repo=org/map&path=src&path=a'])assert.throws(()=>sharedTarget(q));
+  clearWorldCache();const {fetcher,calls}=network({intercept:url=>url===P+'/git/trees/'+TREE?Response.json({sha:TREE,tree:[{path:'a.py',sha:'d'.repeat(40),type:'blob',mode:'100644'}]}):null});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher,path:'a.py'}),/folder.*not found/);
+  assert.equal(calls.length,3);
+});
+test('personal token only reaches exact API origin and private repositories are refused before tree reads',async()=>{
+  const token='fake-public-token';
+  clearWorldCache();let networked=network({token});
+  await scanGitHub('org/map',{core,fetcher:networked.fetcher,token});
+  assert.equal(networked.calls.length,5);
+  clearWorldCache();networked=network({token,meta:{private:true,default_branch:'main',name:'map'}});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher:networked.fetcher,token}),/only reads public/);
+  assert.equal(networked.calls.length,1);
+});
+test('successful last quota unit and 429 never start another request or another origin',async()=>{
+  clearWorldCache();
+  const {fetcher,calls}=network({intercept:url=>url===P?Response.json({name:'map',private:false,default_branch:'main'},{headers:{'x-ratelimit-remaining':'0','retry-after':'60'}}):null});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher}),error=>{
+    assert.equal(error.name,'RateLimitError');assert.ok(error.retryAt>Date.now());return true;
+  });
+  assert.deepEqual(calls,[P]);
+});
+test('large metadata uses shallow root, prioritizes source subtrees and omits tests before bulk requests',async()=>{
+  clearWorldCache();const src='c'.repeat(40),tests='d'.repeat(40),code='pass';
+  const {fetcher,calls}=network({files:{'src/app.py':code},meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[
+      {path:'tests',sha:tests,type:'tree',mode:'040000'},{path:'src',sha:src,type:'tree',mode:'040000'}]});
+    if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}]});
+  }});
+  const world=await scanGitHub('org/map',{core,fetcher});
+  assert.ok(world.repo.tree_sampled);assert.deepEqual(world.files.map(x=>x.path),['src/app.py']);
+  assert.ok(!calls.some(url=>url.includes(tests)||url===P+'/git/trees/'+TREE+'?recursive=1'));
+});
+test('source prefix is bounded and identifies actual local imports and original size',async()=>{
+  if(!core.canSamplePrefix){return}
+  clearWorldCache();
+  const big=raw('import helper\n'+ 'x=1\n'.repeat(40000)), helper=raw('def answer(): pass\n');
+  const {fetcher,calls}=network({files:{'core.py':big,'helper.py':helper},intercept:(url,opts)=>{
+    if(url.endsWith('/core.py')){
+      assert.equal(opts.headers.Range,'bytes=0-'+(LIMITS.perFile-1));
+      return new Response(big.subarray(0,LIMITS.perFile),{status:206,headers:{'Content-Range':'bytes 0-'+(LIMITS.perFile-1)+'/'+big.length}});
+    }
+  }});
+  const w=await scanGitHub('org/map',{core,fetcher});
+  const file=w.files.find(f=>f.path==='core.py');
+  assert.equal(file.bytes,big.length);assert.ok(file.scanned_bytes>0&&file.scanned_bytes<=LIMITS.perFile);
+  assert.deepEqual(file.imports,['helper.py']);assert.ok(calls.length<=5);
+});
+test('concurrent requests preserve deterministic results independent of completion order',async()=>{
+  if(!core.readPlan([], 'map',false).planBatch){return}
+  const files=Object.fromEntries(Array.from({length:24},(_,i)=>['f'+String(i).padStart(2,'0')+'.py','def f'+i+'(): pass']));
+  async function run(reverse){
+    clearWorldCache();let inFlight=0,peak=0;const net=network({files});
+    const fetcher=async(url,options)=>{
+      if(!url.startsWith('https://raw.githubusercontent.com/'))return net.fetcher(url,options);
+      const n=Number(/f(\d+)\.py$/.exec(url)[1]);inFlight++;peak=Math.max(peak,inFlight);
+      await new Promise(resolve=>setTimeout(resolve,reverse?(24-n)%7:n%7));inFlight--;
+      return net.fetcher(url,options);
+    };
+    const w=await scanGitHub('org/map',{core,fetcher,limits:{concurrency:4}});
+    assert.equal(peak,4);assert.equal(net.calls.length,27);return w;
+  }
+  assert.deepEqual(await run(false),await run(true));
+});
+
+test('time budget returns only completed batches, labels omissions and never caches the partial world',async()=>{
+  clearWorldCache();const files={'a.py':'pass','b.py':'pass','c.py':'pass'};
+  const {fetcher,calls}=network({files});
+  const delayed=async(url,opts)=>{
+    if(url.endsWith('/b.py'))await new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+    return fetcher(url,opts);
+  };
+  const w=await scanGitHub('org/map',{core,fetcher:delayed,limits:{timeout:100,concurrency:1}});
+  assert.deepEqual(w.files.map(f=>f.path),['a.py']);assert.ok(w.repo.truncated);
+  assert.ok(w.warnings.some(text=>text.includes('time budget')));
+  const normal=await scanGitHub('org/map',{core,fetcher,limits:{timeout:100,concurrency:1}});
+  assert.equal(normal.files.length,3);assert.ok(calls.length>=10);
 });

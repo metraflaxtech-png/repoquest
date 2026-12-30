@@ -10,6 +10,7 @@ def collect(job, media, reader, frames):
     shape = None
     fps, width = job["fps"], job["width"]
     evidence = []
+    audited = {"frames": 0, "text_lines": 0, "min_safe_margin": None}
     source = Path(job["html"][0])
     raw = source.read_bytes()
     w = json.loads(
@@ -44,7 +45,13 @@ def collect(job, media, reader, frames):
         before = action("snapshot")["state"]
         unique = set()
         for j in range(seconds * fps):
-            raw, dims = media.png_data(reader("frame", j / fps, width))
+            frame = json.loads(reader("frame", j / fps, width))
+            raw, dims = media.png_data(frame["png"])
+            audited["frames"] += 1
+            audited["text_lines"] += frame["lines"]
+            if frame["margin"] is not None:
+                prev = audited["min_safe_margin"]
+                audited["min_safe_margin"] = frame["margin"] if prev is None else min(prev, frame["margin"])
             if shape and shape != dims:
                 raise ValueError("canvas dimensions changed")
             shape = dims
@@ -61,6 +68,10 @@ def collect(job, media, reader, frames):
         evidence.append({"phase": phase, "frames": fps * seconds, "distinct_png": len(unique)})
         return unique
 
+    quest_target = action("questTarget").get("questTarget")
+    if quest_target not in {row["path"] for row in w["files"]}:
+        raise ValueError("recorded Click quest does not point to a mapped file")
+    expected_award = int(quest_target == f["path"])
     start = action("travel", f["path"])
     before = start["state"]
     if before["path"] != f["path"]:
@@ -112,7 +123,7 @@ def collect(job, media, reader, frames):
         seen.add(kind)
         actual = correct_values(kind)
         opts = q["choices"]
-        if len(opts) < 2 or len({str(o["value"]) for o in opts}) != len(opts):
+        if len(opts) != 4 or len({str(o["value"]) for o in opts}) != len(opts):
             raise ValueError("Click showcase requires distinct genuine choice alternatives")
         if q.get("prompt") != prompts.get(kind) or any(str(o["value"]) != o["text"] or str(o["value"]) not in real_choices(kind) for o in opts):
             raise ValueError("visible prompt/option not tied to an actual same-repository fact")
@@ -120,6 +131,8 @@ def collect(job, media, reader, frames):
         if len(matches) != 1:
             raise ValueError("cannot independently verify unique answer from real scan")
         good = matches[0]
+        if str(good["value"]).casefold() in q["prompt"].casefold():
+            raise ValueError("guardian prompt reveals the answer")
         wrong = next(o for o in opts if o != good)
         proof = {"round": round_no, "path": f["path"], "field": kind, "values": sorted(actual),
                  "choices": [o["value"] for o in opts], "correct_answer": good["value"], "prompt": q["prompt"], "question_state": state}
@@ -139,7 +152,10 @@ def collect(job, media, reader, frames):
             if correct["xp"] != qs["xp"] or correct["questsDone"] != qs["questsDone"]:
                 raise ValueError("intermediate hit incorrectly awarded points")
         else:
-            if correct["xp"] != qs["xp"] + 25 or correct["questsDone"] != qs["questsDone"] + 1:
+            if (correct["xp"] != qs["xp"] + 25 * expected_award or
+                correct["questsDone"] != qs["questsDone"] + expected_award or
+                correct["guardiansBeaten"] != qs["guardiansBeaten"] + 1 or
+                correct["boss"]["xpAwarded"] != 25 * expected_award):
                 raise ValueError("winner receipt/once-only quest award invalid")
         proof["correct_state"] = correct
         evidence.append({"verified_scan_fact": proof})
@@ -153,6 +169,7 @@ def collect(job, media, reader, frames):
         (replay.get("boss") or {}).get("phase") != "cleared"
         or replay["xp"] != win["xp"]
         or replay["questsDone"] != win["questsDone"]
+        or replay["guardiansBeaten"] != win["guardiansBeaten"]
     ):
         raise ValueError("reopening the defeated boss changed progress")
     Path(job["proof"]).write_text(
@@ -166,6 +183,8 @@ def collect(job, media, reader, frames):
                 "fps": fps,
                 "frames": i,
                 "events": evidence,
+                "guardian_quest_target": quest_target,
+                "text_safe_area": audited,
             },
             ensure_ascii=False,
             indent=2,

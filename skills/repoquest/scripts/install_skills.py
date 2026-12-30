@@ -25,7 +25,14 @@ references/lore-guide.md
 references/art-direction.md
 references/export.md
 assets/template.html
-assets/runtime/engine.js
+assets/runtime/shared.mjs
+assets/runtime/styles.mjs
+assets/runtime/layout.mjs
+assets/runtime/guardians.mjs
+assets/runtime/dialogue.mjs
+assets/runtime/render.mjs
+assets/runtime/expedition.mjs
+assets/runtime/game.mjs
 assets/runtime/engine.css
 """.split()))
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a deterministic, source-free map of a local checkout. No dependencies."""
 import argparse
+import codecs
 import errno
 import json
 import os
@@ -298,7 +299,7 @@ def join(*parts):
     return posixpath.normpath(posixpath.join(*parts))
 
 
-def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules):
+def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_defs=None):
     """Resolve local paths without ever reading another file."""
     d=posixpath.dirname(p)
     hits=set()
@@ -310,7 +311,7 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules):
     def py(base, module):
         stem=join(base,module.replace('.','/')) if module else (base or '.')
         return choose([stem+'.py',stem+'.pyi',join(stem,'__init__.py'),join(stem,'__init__.pyi')])
-    seen_go_dirs=set(); go_block=False
+    seen_go_dirs=set(); go_block=False; go_aliases={}
     for ln,bare in zip(lines,masks):
         def code_matches(pattern):
             return (m for m in re.finditer(pattern,ln,re.ASCII) if bare[m.start():m.start()+1].strip())
@@ -340,14 +341,22 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules):
             if re.match(r'^\s*import\s*\(',ln): go_block=True
             is_import=go_block or re.match(r'^\s*import\s',ln)
             if is_import:
-                for ref in re.findall(r'["`]([^"`]+)["`]',ln):
+                for match in re.finditer(r'["`]([^"`]+)["`]',ln):
+                    ref=match[1]
                     for md,mod in modules.items():
                         if ref==mod or ref.startswith(mod+'/'):
                             dest=join(md,ref[len(mod):].lstrip('/'))
-                            if dest in seen_go_dirs: continue
-                            seen_go_dirs.add(dest)
-                            for destp in dirs.get('' if dest=='.' else dest, ()):
-                                if destp.endswith('.go') and not destp.endswith('_test.go') and destp!=p: hits.add(destp)
+                            dest='' if dest=='.' else dest
+                            if go_defs is not None:
+                                decl=go_defs.get(dest)
+                                if not decl or len(decl[0])!=1: continue
+                                prefix=re.sub(r'^import(?:\s+|$)','',ln[:match.start()].strip()).strip()
+                                alias=prefix or next(iter(decl[0]))
+                                if alias!='_' and re.fullmatch(r'[A-Za-z_]\w*',alias,re.ASCII): go_aliases[alias]=decl[1]
+                            elif dest not in seen_go_dirs:
+                                # Nominate candidates only; final roads require a selector.
+                                seen_go_dirs.add(dest)
+                                hits.update(q for q in dirs.get(dest,()) if q.endswith('.go') and not q.endswith('_test.go') and q!=p)
             if go_block and ')' in ln: go_block=False
         elif lang=='Rust':
             m=re.search(r'\bmod\s+('+ID+r')\s*;',bare)
@@ -383,6 +392,11 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules):
         elif lang in ('C','C++'):
             m=re.match(r'^\s*#\s*include\s*"([^"]+)"',ln)
             if m: choose([join(d,m[1]),m[1],join('include',m[1])])
+    if go_aliases:
+        for bare in masks:
+            for m in re.finditer(r'\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)',bare,re.ASCII):
+                defs=go_aliases.get(m[1],{}).get(m[2],())
+                if len(defs)==1: hits.update(q for q in defs if q!=p)
     return hits
 
 
@@ -392,6 +406,7 @@ def dependency_graph(rows, lines, masks):
     declarations = {r['path']:r['symbols'] for r in rows}
     dirs = defaultdict(list)
     packages, modules = defaultdict(list), {}
+    go_defs=defaultdict(lambda:(set(),defaultdict(set)))
     for p in sorted(paths):
         d=posixpath.dirname(p); dirs[d].append(p)
         lang=langs[p]
@@ -399,6 +414,11 @@ def dependency_graph(rows, lines, masks):
             for ln in lines[p]:
                 m=re.match(r'^\s*module\s+["\']?([^\s"\']+)', ln)
                 if m: modules[d]=m[1]; break
+        if lang=='Go' and not p.endswith('_test.go'):
+            names,decl=go_defs[d]
+            for ln in masks[p]:
+                if m:=re.match(r'^package\s+(\w+)',ln,re.ASCII): names.add(m[1])
+                if m:=re.match(r'^(?:type|func|var|const)\s+([A-Z]\w*)\b',ln,re.ASCII): decl[m[1]].add(p)
         if lang in ('Java','C#','PHP'):
             marker='package' if lang=='Java' else 'namespace'
             sep='\\' if lang=='PHP' else '.'
@@ -418,7 +438,7 @@ def dependency_graph(rows, lines, masks):
     min_width=min(widths.values(),default=0)
     for row in rows:
         p,lang=row['path'],row['language']
-        hits=_resolved_imports(p,lang,lines[p],masks[p],paths,dirs,packages,modules)
+        hits=_resolved_imports(p,lang,lines[p],masks[p],paths,dirs,packages,modules,go_defs)
         edges=[]
         if widths[p]+min_width+32<=edge_budget:
             for q in sorted(hits,key=rank.__getitem__):
@@ -431,7 +451,7 @@ def dependency_graph(rows, lines, masks):
     return graph,limited
 
 
-_SOURCE_ROOTS = set('src source lib app cmd pkg crates packages internal include'.split())
+_SOURCE_ROOTS = set('src source lib app cmd pkg crates packages compiler library internal include'.split())
 _SAMPLE_FOLDERS = set('doc docs documentation example examples sample samples demo demos tutorial tutorials'.split())
 _TEST_FOLDERS = set('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches'.split())
 _PROJECT_FILES = set('Markdown Text YAML JSON TOML XML Config Make Docker CMake'.split())
@@ -443,12 +463,12 @@ def _priority(path, lang, name):
     file=parts.pop(); root=parts[0] if parts else '.'
     stem=re.sub(r'\.[^.]+$', '', file)
     group='/'.join(parts[:2]) if root in ('crates','packages') and len(parts)>1 else root
-    entry=stem in _ENTRY_STEMS or stem==name
+    entry=stem in _ENTRY_STEMS or stem==name or file=='go.mod'
     if any(p in _SAMPLE_FOLDERS for p in parts) or lang in ('Markdown','Text'): tier=4
     elif any(p in _TEST_FOLDERS for p in parts) or re.search(r'(?:^test[_-]|(?:[._-](?:spec|test))$)',stem): tier=2
     elif file=='go.mod': tier=0
     elif lang in _PROJECT_FILES: tier=3
-    elif root in _SOURCE_ROOTS or root==name or (not parts and entry): tier=0
+    elif root in _SOURCE_ROOTS or root==name or any(parts[i:i+3]==['src','main','java'] for i in range(len(parts))) or (not parts and (entry or lang=='Go')): tier=0
     else: tier=1
     return tier,group,not entry,len(parts)
 
@@ -459,7 +479,7 @@ class _ReadPlan:
         self.tree={p for p,_,_ in entries}; self.left=set(self.tree); self.seeds=deque(); self.promoted=set()
         self.targets=deque(); self.ordered=deque(); self.sampling=sampling
         self.seed_candidate=None; self.seed_accepted=False
-        self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}
+        self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}; self.hints=defaultdict(list)
         if not sampling:
             self.ordered.extend(sorted(self.left)); return
         groups=[defaultdict(list) for _ in range(5)]
@@ -468,6 +488,9 @@ class _ReadPlan:
             tier,group,not_entry,depth=_priority(p,lang,key)
             if tier<=1: self.eligible_targets.add(p)
             groups[tier][group].append((not_entry,depth,p))
+            # Maven class paths are nominations only; edges use declarations.
+            java=re.search(r'(?:^|/)src/main/java/(.+)\.java$',p)
+            if java: self.hints[('Java',java[1].replace('/','.'))].append(p)
             if p.endswith('.go'): self.dirs[posixpath.dirname(p)].append(p)
         for tier,g in enumerate(groups):
             buckets=[deque(p for _,_,p in sorted(g[k])) for k in sorted(g)]
@@ -503,7 +526,7 @@ class _ReadPlan:
             for line in lines:
                 m=re.match(r'^\s*module\s+["\']?([^\s"\']+)',line)
                 if m: self.modules[posixpath.dirname(p)]=m[1]; break
-        hits=_resolved_imports(p,lang,lines,masks,self.tree,self.dirs,{},self.modules)
+        hits=_resolved_imports(p,lang,lines,masks,self.tree,self.dirs,self.hints,self.modules)
         for target in sorted(hits):
             if target in self.left and target in self.eligible_targets and target not in self.promoted:
                 self.promoted.add(target); self.targets.append(target)
@@ -545,27 +568,33 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     if _repoquest_layout(p for p,_,_ in entries):
         entries=[e for e in entries if not _generated_output(e[0])]
     by_path={p:(size,lang) for p,size,lang in entries}
-    sampling=len(entries)>max_files or sum(size for p,size,lang in entries if size<=per_file)>max_bytes
+    sampling=len(entries)>max_files or sum(min(size,per_file) for p,size,lang in entries if size<=per_file or lang not in _PROJECT_FILES)>max_bytes
     plan=_ReadPlan(entries,name,sampling)
     rows,lines,masks=[],{},{}
     used=0; skipped=False; inaccessible=False
     for p in plan:
         size,lang=by_path[p]
-        if len(rows)>=max_files or size>per_file or size>max_bytes-used:
+        want=min(size,per_file); partial=want<size
+        if len(rows)>=max_files or (partial and (lang in _PROJECT_FILES or not want)) or want>max_bytes-used:
             skipped=True; continue
         # Reserve the physical byte size even if a read fails or cannot be decoded.
-        used+=size
-        raw=read(p,size)
+        used+=want
+        raw=read(p,size,want)
         if raw is None: inaccessible=True; continue
-        if len(raw)!=size: inaccessible=True; continue
+        if len(raw)!=want: inaccessible=True; continue
         if b'\x00' in raw: continue
-        try: source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
+        try:
+            if partial:
+                codecs.getincrementaldecoder('utf-8')(errors='strict').decode(raw,final=False)
+                raw=raw[:1+max(raw.rfind(b'\n'),raw.rfind(b'\r'))]
+            source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
         except UnicodeDecodeError: continue
         cleaned,bare,todos=lex(source,lang); lines[p]=cleaned; masks[p]=bare
         plan.observe(p,lang,cleaned,bare)
         rows.append({'path':p,'language':lang,'bytes':size,
                      'lines':source.count('\n')+int(bool(source) and not source.endswith('\n')),
                      'imports':[], 'imported_by':[], 'todos':todos,'symbols':symbols(bare,lang)})
+        if partial: rows[-1]['scanned_bytes']=len(raw)
         summary=header_summary(source,lang)
         if summary: rows[-1]['summary']=summary
         names=explicit_exports(cleaned,bare,lang)
@@ -580,6 +609,7 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     warnings=[]
     if skipped: warnings.append('Scan limits omitted eligible files.')
     if inaccessible: warnings.append('Some eligible files changed or could not be read.')
+    if any('scanned_bytes' in r for r in rows): warnings.append('Large source files show facts from a bounded prefix.')
     if edge_limit: warnings.append('Dependency link limits omitted edges; cycles may be incomplete.')
     return {'schema_version':1,'repo':{'name':safe_name(name),'commit':commit,'total_files':len(entries),
             'scanned_files':len(rows),'truncated':skipped or inaccessible},'files':rows,
@@ -590,7 +620,7 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
 def scan_files(records, name='repository', commit=None, max_files=MAX_FILES, per_file=PER_FILE, max_bytes=MAX_BYTES):
     """Scan a mapping of normalised relative paths to bytes; never perform I/O."""
     entries=[(p,len(b),lang) for p,b in records.items() if (lang:=lang_for(p))]
-    return _assemble(entries,lambda p,n:records[p],name,commit,max_files,per_file,max_bytes)
+    return _assemble(entries,lambda p,size,want:records[p][:want],name,commit,max_files,per_file,max_bytes)
 
 
 def _entries(root, exclude, allow=None):
@@ -651,7 +681,7 @@ def _entries(root, exclude, allow=None):
     return entries,inaccessible,nested
 
 
-def _read_bounded(root, path, size):
+def _read_bounded(root, path, size, want):
     # openat + O_NOFOLLOW pins each directory and the final file where available.
     fd=None; directory=None
     try:
@@ -670,7 +700,7 @@ def _read_bounded(root, path, size):
         if not stat.S_ISREG(info.st_mode) or info.st_size!=size: return None
         with os.fdopen(fd,'rb') as stream:
             fd=None
-            raw=stream.read(size)
+            raw=stream.read(want)
             after=os.fstat(stream.fileno())
             if after.st_size!=size or after.st_mtime_ns!=info.st_mtime_ns: return None
             return raw
@@ -779,7 +809,7 @@ def scan_repo(path, name=None, history=True, commit=None, max_files=MAX_FILES, p
     if git_root is not None and commit is None:
         head=_git(git_root,['rev-parse','--verify','HEAD^{commit}'],128)
         if head and re.fullmatch(rb'[0-9a-f]{40,64}\n?',head): commit=head.decode('ascii').strip()
-    world=_assemble(entries,lambda p,n:_read_bounded(root,p,n),root.name if name is None else name,commit,max_files,per_file,max_bytes)
+    world=_assemble(entries,lambda p,size,want:_read_bounded(root,p,size,want),root.name if name is None else name,commit,max_files,per_file,max_bytes)
     if unsafe:
         world['warnings'].append('Unsupported or inaccessible Git metadata; checkout files were not read. Use an ordinary local checkout.')
         world['repo']['truncated']=True

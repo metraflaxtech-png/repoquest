@@ -36,3 +36,16 @@
 .builder{margin-top:1.15rem;padding-top:.65rem}.builder .eyebrow{margin-bottom:.35rem}.builder .input-row,.builder #limits{max-width:none}
 .hero .play{padding:0 0 .5rem;border:0}.hero .play-head{align-items:center}.hero .play h2{font-size:1.65rem}.hero .play .eyebrow{font-size:.6rem}
 @media(max-width:600px){.hero-mast{display:block}.hero-mast .eyebrow{margin-bottom:.35rem}.preview-bar{padding:.35rem .5rem;font-size:.65rem}.preview-cta{top:.4rem;right:.4rem;font-size:.77rem;padding:.48rem}.builder{margin-top:.8rem}}
+
+/* These are ordinary share URLs: open, bookmark or copy an example without a form. */
+.examples{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .45rem;margin:.65rem 0 0}
+.examples span{color:var(--muted);font-size:.78rem;margin-right:.15rem}
+.examples a{display:inline-flex;align-items:center;padding:.35rem .65rem;min-height:34px;border:1px solid #93a28a;border-radius:2px;background:#eaf0dd;color:#154737;font:650 .78rem/1.15 var(--mono);text-decoration:none}
+.examples a:focus-visible,.examples a:hover{color:#fff;background:var(--green)}
+@media(pointer:coarse){.examples a{min-height:44px}}
+/* A scan exposes real steps and optional credentials without blocking the preview. */
+.scan-token{margin:.65rem 0;color:var(--muted);font-size:.84rem}.scan-token summary{cursor:pointer;color:var(--green);font-weight:650}
+.scan-token label{display:block;margin:.45rem 0 .25rem}.token-row{display:flex;gap:.35rem;max-width:38rem}
+.token-row input{min-width:0;flex:1;border:1px solid #547162;background:#fffdf5;color:var(--ink);padding:.45rem;font: .85rem var(--mono)}
+#token-policy{margin:.35rem 0 0}#scan-progress{width:100%;height:.7rem;margin-top:.5rem;accent-color:var(--green)}
+#scan-progress[hidden]{display:none!important}.feedback{flex-wrap:wrap}.feedback p{overflow-wrap:anywhere}

@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e6">
 <meta name="description" content="Walk through your codebase as a pixel-art quest. Paste a public GitHub repository or open a prebuilt world.">
 <title>RepoQuest · The codebase field atlas</title>
 <link rel="icon" href="./mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css">
-<link rel="stylesheet" href="./runtime/engine.css"><script defer src="./runtime/engine.js"></script>
+<link id="world-style" rel="stylesheet" href="./runtime/engine.css" media="print"><script defer src="./runtime/engine.js"></script>
 <script type="module" src="./app.mjs"></script>
 </head><body>
 <a class="skip" href="#repository">Skip to world builder</a>
@@ -18,23 +19,30 @@
 <section class="hero" aria-labelledby="title">
 <div class="hero-mast"><p class="eyebrow"><span class="square"></span> THE INTERACTIVE FIELD ATLAS</p>
 <h1 id="title">Walk the <em>codebase.</em></h1></div>
-<div id="showcase" class="showcase" hidden>
-<button type="button" id="enter-preview" class="preview-stage" aria-label="Play the featured repository">
+<div id="showcase" class="showcase" aria-busy="true">
+<button type="button" id="enter-preview" class="preview-stage" disabled aria-label="Play this world">
 <canvas id="preview-scene" width="384" height="216" aria-hidden="true"></canvas>
 <span class="preview-cta" aria-hidden="true">Play this world <b>↗</b></span></button>
-<div class="preview-bar"><span><b id="preview-name">Featured world</b> <span id="preview-meta"></span></span>
-<button id="preview-motion" type="button" class="motion" aria-label="Pause preview">Pause preview</button></div>
+<div class="preview-bar"><span><b id="preview-name">Opening world…</b> <span id="preview-meta"></span></span>
+<button id="preview-motion" type="button" class="motion" disabled aria-label="Pause preview">Pause preview</button></div>
 </div>
 <section id="play" class="play" hidden aria-labelledby="playing"><div class="play-head"><div><p class="eyebrow">FIELD SESSION</p><h2 id="playing" tabindex="-1">Your world</h2></div>
 <div class="play-actions"><button class="secondary" id="download" type="button" aria-label="Download offline HTML">Download<span> offline HTML</span></button> <button class="secondary" id="close" type="button" aria-label="Close world">Close<span> world</span></button></div><p id="readout" class="fine"></p></div><div id="game"></div></section>
 <div class="builder"><p class="eyebrow">BUILD YOUR OWN FIELD ATLAS</p>
 <form id="scan-form">
-<label for="repository">Public GitHub repository</label>
-<div class="input-row"><input id="repository" name="repository" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="180" placeholder="owner/repo or GitHub URL" aria-describedby="limits">
+<label for="repository">Paste any GitHub repo</label>
+<div class="input-row"><input id="repository" name="repository" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="4096" placeholder="owner/repo or GitHub URL" aria-describedby="limits">
 <button class="primary" type="submit" id="launch">Build world <span aria-hidden="true">→</span></button></div>
+<nav class="examples" aria-label="Example repositories"><span>Try a world</span>
+<a href="?repo=pallets/click">Click</a><a href="?repo=expressjs/express">Express</a><a href="?repo=BurntSushi/ripgrep">ripgrep</a><a href="?repo=psf/requests">Requests</a></nav>
 <div class="toolrow"><label class="theme-label" for="theme">Palette</label><select id="theme"><option value="overworld">Overworld</option><option value="night">Night</option><option value="autumn">Autumn</option></select><span class="divider"></span><a href="#gallery">Play a prebuilt world ↓</a></div>
-<p id="limits" class="fine">No sign-in. The browser reads up to 80 files (128 KiB each, 2 MiB total) from one GitHub revision and maps supported text. History is not fetched.</p>
-<div class="feedback"><p id="status" role="status" aria-live="polite"></p><button id="cancel" type="button" hidden>Cancel scan</button></div>
+<p id="limits" class="fine">The browser maps up to 80 files from one pinned public revision (128 KiB per file or prefix, 2 MiB total). Large repositories use a bounded tree sample. History is not fetched.</p>
+<details class="scan-token"><summary>Optional GitHub token</summary>
+<label for="scan-token">Personal access token</label><div class="token-row"><input id="scan-token" type="password" autocomplete="off" spellcheck="false" maxlength="512" aria-describedby="token-policy"><button type="button" class="secondary" id="clear-token">Clear token</button></div>
+<p id="token-policy" class="fine">Stored only in this browser session and never sent anywhere except api.github.com. Public repositories only.</p>
+</details>
+<progress id="scan-progress" aria-label="World build progress" max="4" hidden></progress>
+<div class="feedback"><p id="status" role="status" aria-live="polite"></p><button id="cancel" type="button" hidden>Cancel scan</button><button id="retry-scan" type="button" class="secondary" hidden>Retry scan</button></div>
 </form></div>
 </section>
 <section id="gallery" class="gallery" aria-labelledby="shelf"><div class="section-head"><div><p class="eyebrow">THE MAP ROOM</p><h2 id="shelf">World shelf</h2></div><p>Real repositories, ready to explore.<br>No GitHub scan needed.</p></div>

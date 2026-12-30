@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Open a shared public world with `?repo=owner/name`, copy a revision-pinned building link or open the original file on GitHub. Four example links and a README badge make it easy to share.
+- Keep large source files on the atlas using bounded prefix observations, scan scoped branches, tags and folders, and sample large trees in a worker with visible progress and rate-limit handling.
+- Give districts distinct landmarks and connected, weighted import routes, with subtle ambient movement and responsive map framing.
+- Explore by keyboard, ground click, touch joystick or district minimap. Track discoveries per repository, solve four-choice guardian challenges, and save a victory postcard. Original sound is optional and off by default.
+- Refresh the eight pinned gallery worlds, five README translations, and recorded onboarding and tour media. Add contributor guides, regression fixtures and cross-platform release checks.
+
 ## 1.2.0
 
 - Prioritize real source files and spread capped scans across important districts, resolving roads among the selected local imports.

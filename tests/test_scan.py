@@ -57,9 +57,20 @@ import (
    alias "example.test/widget/lexer"
    "fmt"
 )
-''','lexer/parse.go':'package lexer\nfunc Parse() {}','lexer/token.go':'package lexer','lexer/token_test.go':''}))
-        self.assertEqual(f['cmd/main.go']['imports'],['lexer/parse.go','lexer/token.go'])
+func main() { alias.Parse() } // alias.Fake()
+var s = "alias.NotReal()"
+''','lexer/parse.go':'package lexer\nfunc Parse() {}','lexer/token.go':'package lexer\nfunc Fake() {}\nfunc NotReal() {}','lexer/token_test.go':''}))
+        self.assertEqual(f['cmd/main.go']['imports'],['lexer/parse.go'])
         self.assertEqual(f['lexer/parse.go']['symbols'],[{'name':'Parse','kind':'function'}])
+
+    def test_maven_path_nominates_target_but_needs_matching_declaration(self):
+        root='module/src/main/java/p/'
+        for declared,want in [('p',[root+'Zulu.java']),('different',[])]:
+            f=indexed(mapped({root+'Main.java':'package p;\nimport p.Zulu;\nclass Main {}',
+                              root+'Other.java':'package p;\nclass Other {}',
+                              root+'Zulu.java':'package '+declared+';\nclass Zulu {}'},max_files=2))
+            self.assertEqual(set(f),{root+'Main.java',root+'Zulu.java'})
+            self.assertEqual(f[root+'Main.java']['imports'],want)
 
     def test_rust_mod_crate_and_nested_super(self):
         f=indexed(mapped({'app/src/main.rs':'mod parser;\nuse crate::parser::read;', 'app/src/parser.rs':'mod token;\nfn read() {}',

@@ -9,12 +9,15 @@ with the current checkout. The recorder rejects an unexpected source revision
 or an HTML world built with an older engine. It does not fetch repositories.
 
 ```sh
-python3 media/capture_gallery.py --worlds web/worlds --output ../atlas-recording
+python3 media/capture_gallery.py --worlds web/worlds \
+  --click-checkout /path/to/pallets-click --output ../atlas-recording
 ```
 
 Use a new output directory. The normal backend is Playwright with Chromium;
 pass `--browser /path/to/chrome` to select an installed executable. For an
 existing 3D Slicer installation with Qt WebEngine, pass `--slicer /path/to/Slicer`.
+The intro and caption checks use Chromium in both modes. If recording the other
+clips in Qt, use `--intro-browser` to select a separate Chromium executable.
 The recorder also needs Pillow, FFmpeg and ffprobe. None is needed to play or
 build a world. See the [single-world export guide](../skills/repoquest/references/export.md)
 for setup, headless Qt platform plugins and individual PNG or video exports.
@@ -29,9 +32,14 @@ The recording contains:
 * **A 75-second silent release film** in MP4 and WebM. Six ten-second chapters
   open with each world's field card, followed by fifteen seconds of the actual
   Click guardian challenge.
-* **A short inline GIF** cut from the same film: four repository worlds, then
-  the shield and the victory. Sampling adjusts to keep the 768px GIF under
-  3 MiB without hiding the fight.
+* **An eight-second GIF from the staged demo:** paste Click, open its world,
+  walk, talk to a keeper and defeat a guardian. The browser scanner reads real
+  pinned Git objects from the supplied Click checkout, without making network
+  requests. The edit shows the controls, not a benchmark of scan speed.
+
+The capture rejects cut-off tour captions and measures text bounds at all 900
+source frame times, including the repeated title slates and the fight.
+FFprobe counts every decoded MP4 and WebM frame; Pillow decodes every GIF frame.
 
 Open the contact sheets and play the decoded files before replacing any media.
 The [capture manifest](capture-manifest.json) records the exact input and output
@@ -48,8 +56,8 @@ Branchweft checkout at the separate archive revision recorded in
 ```sh
 python3 media/capture_legend.py --checkout . --worlds web/worlds \
   --history-checkout /path/to/clean-branchweft-at-5edb880 \
-  --slicer /path/to/Slicer --output ../legend-captures
+  --browser /path/to/chrome --output ../legend-captures
 ```
 
 The archive tiles come from that historical checkout, not invented current
-files or contributors. The legend command needs Slicer and Pillow.
+files or contributors. The legend command uses Playwright/Chromium or Slicer, and Pillow.

@@ -148,10 +148,10 @@ class MediaTests(unittest.TestCase):
         self.assertIn(b"ANIM", (self.folder/"clip.webp").read_bytes()[:64])
         for suffix in ["webm", "mp4", "gif"]:
             out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
-                                          "format=duration:stream=codec_type,width", "-of", "json",
+                                          "format=duration:stream=codec_type,width,height", "-of", "json",
                                           str(self.folder/("clip."+suffix))])
             meta = json.loads(out)
-            self.assertEqual(meta["streams"], [{"codec_type": "video", "width": 320}])
+            self.assertEqual(meta["streams"], [{"codec_type": "video", "width": 320, "height": 180}])
             self.assertAlmostEqual(float(meta["format"]["duration"]), 2, places=2)
 
 
