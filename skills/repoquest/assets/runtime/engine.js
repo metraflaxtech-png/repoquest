@@ -652,20 +652,43 @@
       {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
   }
   function boss(c,o,t,defeated){creature(c,o,o.x-o.half-9,o.y+4,1.35,t,defeated);}
-  function bossQuestion(a,o){
-    const order=(paths,salt)=>paths.slice().sort((p,q)=>noise(hash(p),salt,o.s)-noise(hash(q),salt,o.s)||(p<q?-1:p>q?1:0));
-    // Offer only one recorded edge in the specified direction. An unrecorded
-    // edge is not evidence of absence, so the prompt explicitly names the map.
-    for(const [field,prompt] of [['imports','Which file does this one import on the map?'],['imported_by','Which file imports this one on the map?']]){
-      const edges=new Set(list(o.f[field]).filter(p=>p!==o.f.path&&a.lookup.has(p)));
-      if(!edges.size)continue;
-      const other=a.objects.map(b=>b.f.path).filter(p=>p!==o.f.path&&!edges.has(p));
-      if(other.length<2)continue;
-      const correct=order([...edges],3)[0];
-      return {prompt,correct,options:order([correct,...order(other,5).slice(0,2)],9)};
+  function bossQuestions(a,o,latest){
+    const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
+    const folder=p=>p.split('/').slice(0,-1).join('/')||'.';
+    const names=x=>list(x.symbols).map(v=>v&&v.name),exportsOf=x=>list(x.exports);
+    const valid=x=>typeof x==='string'&&x.trim().length>0;
+    const ordered=(seq,salt)=>[...new Set(seq)].map(v=>[noise(hash(v),salt,o.s),v])
+      .sort(([a,x],[b,y])=>a-b||(x<y?-1:x>y?1:0)).map(pair=>pair[1]);
+    const pool=[];
+    function fact(type,prompt,answers,universe){
+      const good=new Set(answers.filter(valid));if(!good.size)return;
+      const salt=hash(type),correct=ordered(good,salt)[0];
+      // A second true import, symbol, or equivalent folder is never a decoy.
+      // Keep decoys in the same category, drawn only from this scanned map.
+      const others=ordered(universe.filter(v=>valid(v)&&!good.has(v)),salt+1).slice(0,2);
+      pool.push({type,prompt,good,options:others.length?ordered([correct,...others],salt+2):[]});
     }
-    const n=Number(o.f.lines)||0,labels=[n,n+3,n+11].map(v=>v+' lines');
-    return {prompt:'How many lines did the scan count?',correct:labels[0],options:order(labels,9)};
+    fact('imports','Which file does this one import on the map?',list(f.imports).filter(p=>p!==f.path&&a.lookup.has(p)),other);
+    fact('imported_by','Which file imports this one on the map?',list(f.imported_by).filter(p=>p!==f.path&&a.lookup.has(p)),other);
+    if(exportsOf(f).some(valid))fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf));
+    else fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
+    fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
+    fact('folder','Which folder holds this file? (root = .)',[folder(f.path)],paths.map(folder));
+    const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):null;
+    fact('todos','How many TODO / FIXME markers were recorded?',[count(f.todos)],files.map(r=>count(r.todos)));
+    // Tiny/legacy maps still get three different facts, never invented
+    // line counts or fake options. If there is no real decoy, ask for text.
+    if(pool.length<3)fact('language','What language does the atlas assign here?',[f.language],files.map(r=>r.language));
+    if(pool.length<3)fact('lines','How many lines did the scan count?',[count(f.lines)],files.map(r=>count(r.lines)));
+    if(pool.length<3)fact('name','What is this lodge’s file name?',[leaf(f.path)],paths.map(leaf));
+    if(pool.length<3)fact('depth','How many folder levels deep is it?',[String(f.path.split('/').length-1)],paths.map(p=>String(p.split('/').length-1)));
+    // Prefer questions that offer real alternatives. Lead with a dependency
+    // when possible; the file seed varies the rest of the encounter.
+    const priority=q=>q.options.length?0:1;
+    pool.sort((x,y)=>priority(x)-priority(y)||
+      Number(!['imports','imported_by'].includes(x.type))-Number(!['imports','imported_by'].includes(y.type))||
+      noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
+    return pool.slice(0,3);
   }
   // This painted encounter belongs to the same state as the accessible
   // controls. Captures see real answers and victories, never an invented win.
@@ -678,32 +701,36 @@
     for(let band=0;band<4;band++){const inset=band*5;rect(c,19+inset,125-inset,108-inset*2,3,g.shadow);}
     for(let i=0;i<26;i++){const n=noise(i,37,b.o.s),x=18+n%111,y=46+noise(n,i)%76;
       rect(c,x,y+(still?0:Math.round(Math.sin(t+i))),i%4===0?2:1,1,i%5===0?g.light:g.shadow);}
-    creature(c,b.o,75,119,3,still?0:t,won);
+    const hit=b.phase==='hit'||b.phase==='victory';
+    const recoil=!still&&b.attempts&&age<.36?Math.round(Math.sin(age*32)*(1-age/.36)*(hit?5:2)):0;
+    creature(c,b.o,75+recoil,119,3,still?0:t,won);
     if(!still&&b.attempts&&age<.9){
       for(let i=0;i<9;i++){const u=i*2.399,d=12+age*32;
-        rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,won?g.spark:g.light);}
+        rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,hit?g.spark:g.light);}
     }
     c.textAlign='left';
     const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;c.fillText(str,x,y,max);};
     line('GUARDIAN / '+String(b.o.s%3+1).padStart(2,'0'),18,42,8,g.light,112,true);
     line(g.name.toUpperCase(),18,148,10,paper,113,true);
-    line(won?'SEAL OPEN':'RUNE SHIELD',18,165,8,muted,110);
-    rect(c,18,171,107,5,g.shadow);if(!won)rect(c,19,172,105,3,g.light);
-    line(won?'VICTORY':b.phase==='wrong'?'SHIELD HELD':'RUNE CHALLENGE',148,50,13,won?g.spark:gold,214,true);
+    line(won?'SEAL OPEN':'SEALS LEFT: '+(b.questions.length-b.answered),18,165,8,muted,110);
+    rect(c,18,171,107,5,g.shadow);if(!won)rect(c,19,172,105*(b.questions.length-b.answered)/b.questions.length,3,g.light);
+    line(won?'VICTORY':b.phase==='wrong'?'SHIELD HELD':b.phase==='hit'?'RUNE BROKEN':'RUNE CHALLENGE',148,50,13,won?g.spark:gold,214,true);
     line(cut(b.o.f.path,42),148,65,8,paper,213);
     if(won){
       line(b.phase==='cleared'?'You opened this seal before.':'The guardian yields the seal.',148,88,9,paper,212);
       line(b.xp?'Quest completed  +'+b.xp+' XP':'Seal recorded in this atlas.',148,108,9,g.light,212,true);
-      line(cut(b.question.correct,39),148,136,9,paper,210);
+      line('All '+b.questions.length+' runes unlocked.',148,136,9,paper,210);
       line('Continue in the field guide.',148,178,8,muted,212);
     }else{
-      line(b.question.prompt,148,84,9,paper,213,true);
+      line('ROUND '+(b.round+1)+'/'+b.questions.length,148,77,8,g.light,213,true);
+      line(b.question.prompt,148,90,9,paper,213,true);
       b.question.options.forEach((option,i)=>{
         const chosen=b.phase==='wrong'&&b.selected===option,y=98+i*22;
         rect(c,147,y,213,18,chosen?g.shadow:'#344153');rect(c,148,y+1,19,16,chosen?g.sky:'#475569');
         line(String(i+1),155,y+12,9,g.spark,10,true);line(cut(option,36),171,y+12,8,paper,183);
       });
-      line(b.phase==='wrong'?'Not this ledger. Try another rune.':'Choose a rune below or press 1–3.',148,178,8,muted,213);
+      if(!b.question.options.length)line('Write your answer in the field guide.',148,120,9,g.light,212);
+      line(b.phase==='wrong'?'Shield held. Try again.':b.question.options.length?'Choose a rune or press 1–'+b.question.options.length+'.':'Use the file facts for a clue.',148,178,8,muted,213);
     }
   }
   function tag(c,x,y,str,accent='#f4cc83'){
@@ -935,17 +962,30 @@
         heading('GUARDIAN ENCOUNTER',won?'Victory · '+guardian(o).name:guardian(o).name,path);
         if(won){
           content.append(el('p','rq-dialogue',b.phase==='cleared'?'The guardian recognises your seal.':'The shield opens. '+(b.xp?'Quest complete: +'+b.xp+' XP.':'This seal is now recorded.')));
-          if(b.phase==='victory')facts([['Answer',b.question.correct]]);
+          if(b.phase==='victory')facts(b.answers.map((answer,i)=>['Rune '+(i+1),answer]));
           if(completed)action('Save completion card ↓',downloadCard,true);
           const next=action(completed?'View completed atlas':'Back to file',()=>{if(s.encounter!==b)return;s.encounter=null;view=completed?'complete':'file';panel();paint();canvas.focus();});
           next.dataset.rqAction='boss-continue';next.focus({preventScroll:true});return;
         }
-        content.append(el('p','rq-dialogue',b.question.prompt));
-        if(b.phase==='wrong')content.append(el('p','rq-copy','Not this ledger. The shield held. Try another rune.'));
-        const buttons=b.question.options.map(answer=>{
-          const button=action(answer,()=>answerBoss(b,answer),true);button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;return button;});
-        action('Read file facts',()=>leaveBoss(b),true);
-        buttons[Math.max(0,b.question.options.indexOf(b.selected))].focus({preventScroll:true});return;
+        const q=b.question,born=panelVersion;
+        content.append(el('div','rq-kicker','RUNE '+(b.round+1)+' OF '+b.questions.length),el('p','rq-dialogue',q.prompt));
+        if(b.phase==='wrong')content.append(el('p','rq-copy','The shield held. Check the file facts and try again.'));
+        if(b.phase==='hit')content.append(el('p','rq-copy','Rune broken: '+b.answers[b.answers.length-1]+'.'));
+        const buttons=q.options.map(answer=>{
+          const button=action(answer,()=>{if(panelVersion===born)answerBoss(b,answer,q);},true);button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;return button;});
+        let target=buttons[Math.max(0,q.options.indexOf(b.selected))];
+        if(!q.options.length){
+          const input=el('input','rq-search');input.type='text';input.dataset.rqAction='boss-input';
+          input.setAttribute('aria-label',q.prompt);input.setAttribute('placeholder','Write a recorded answer');
+          const submit=()=>{if(panelVersion===born&&input.value&&input.value.trim())answerBoss(b,input.value,q);};
+          input.addEventListener('keydown',e=>{
+            if(e.key==='Enter'){e.preventDefault();if(!e.repeat)submit();}
+            if(e.key==='Escape'){e.preventDefault();leaveBoss(b);}
+          });
+          content.append(input);action('Check answer',submit).dataset.rqAction='boss-submit';target=input;
+        }
+        action('Read file facts',()=>{if(panelVersion===born)leaveBoss(b);},true);
+        target.focus({preventScroll:true});return;
       }
       if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([['TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers; it does not put source comments into the atlas.'));action('Back to file',back,true);return;}
       heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
@@ -960,19 +1000,29 @@
     function openBoss(o){
       if(touring)endTour();keys.clear();player.walk=false;visited.add(o.f.path);
       s.routeOrigin=o;inspected=o;selection=o;view='boss';tab='Field guide';setTabs();syncScore(true);
-      s.encounter={o,question:bossQuestion(a,o),phase:s.beaten.has(o.f.path)?'cleared':'question',
-        attempts:0,selected:null,effectAt:clock,xp:0};
+      const questions=bossQuestions(a,o,latestSubject),cleared=s.beaten.has(o.f.path);
+      const round=cleared?questions.length-1:0;
+      s.encounter={o,questions,question:questions[round],round,answered:cleared?questions.length:0,answers:[],
+        phase:cleared?'cleared':'question',attempts:0,selected:null,effectAt:clock,xp:0};
       say(guardian(o).name+' guards '+o.f.path+'.');panel();paint();
     }
     function leaveBoss(b){if(s.encounter!==b)return;s.encounter=null;view='file';panel();paint();canvas.focus();}
-    function answerBoss(b,answer){
-      if(dead||s.encounter!==b||s.beaten.has(b.o.f.path)||!b.question.options.includes(answer))return;
+    function answerBoss(b,answer,q=b.question){
+      if(dead||s.encounter!==b||b.question!==q||s.beaten.has(b.o.f.path)||typeof answer!=='string'||
+          (q.options.length&&!q.options.includes(answer)))return;
       b.attempts++;b.selected=answer;b.effectAt=clock;
-      if(answer===b.question.correct){
-        const before=qs.filter(q=>q.done()).length;s.beaten.add(b.o.f.path);b.phase='victory';
-        b.xp=(qs.filter(q=>q.done()).length-before)*25;syncScore(true);
-        say('Victory. '+guardian(b.o).name+' yields the seal.'+(b.xp?' '+b.xp+' XP.':''));
-      }else{b.phase='wrong';say('The shield held. Try another rune.');}
+      const accepted=!q.options.length&&!q.good.has(answer)?answer.trim():answer;
+      if(q.good.has(accepted)){
+        b.answers.push(accepted);b.answered++;
+        if(b.answered===b.questions.length){
+          const before=qs.filter(q=>q.done()).length;s.beaten.add(b.o.f.path);b.phase='victory';
+          b.xp=(qs.filter(q=>q.done()).length-before)*25;syncScore(true);
+          say('Victory. '+guardian(b.o).name+' yields the seal.'+(b.xp?' '+b.xp+' XP.':''));
+        }else{
+          b.round++;b.question=b.questions[b.round];b.phase='hit';b.selected=null;
+          say('Rune broken. Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt);
+        }
+      }else{b.phase='wrong';say('The shield held. Try another answer.');}
       panel();paint();
     }
     function stand(o,dy=14){player.x=o.x;player.y=o.y+dy;player.dir='up';player.walk=false;}
@@ -1069,7 +1119,9 @@
     const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
       getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
         boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,
-          hit:s.encounter.phase==='victory',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
+          round:s.encounter.round+1,totalRounds:s.encounter.questions.length,answered:s.encounter.answered,
+          questionType:s.encounter.question.type,inputMode:s.encounter.question.options.length?'choice':'text',
+          hit:s.encounter.phase==='victory'||s.encounter.phase==='hit',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
         filesVisited:visited.size,quests:qs.length,questsDone:qs.filter(q=>q.done()).length,xp:qs.filter(q=>q.done()).length*25,completed})};
     syncScore();refreshPosition();panel();paint();raf=requestAnimationFrame(tick);return api;
   }

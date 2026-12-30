@@ -59,13 +59,32 @@ function rig(files, options={}) {
   return {game,root,doc,win,button,click:s=>button(s).send('click',{detail:0}),step:t=>frame(t)};
 }
 
+// The test driver derives valid answers from the scanned fixture, never a runtime key.
+function answerRound(r,file,history={}) {
+  const b=r.game.getState().boss, dir=file.path.split('/').slice(0,-1).join('/')||'.';
+  const valid={imports:file.imports,imported_by:file.imported_by,export:file.exports,symbol:file.symbols?.map(x=>x.name),
+    folder:[dir],subject:history.last_changed?.filter(x=>x.path===file.path).map(x=>x.subject),
+    todos:[String(file.todos??0)],language:[file.language||'Python'],lines:[String(file.lines??10)]}[b.questionType];
+  assert.ok(valid?.length,'recorded answers for '+b.questionType);
+  const options=r.root.find(x=>x.dataset.rqAction==='boss-answer');
+  if(options){
+    const btns=options.parent.kids.filter(x=>x.dataset.rqAction==='boss-answer');
+    assert.equal(btns.filter(x=>valid.includes(x.dataset.rqAnswer)).length,1);
+    btns.find(x=>valid.includes(x.dataset.rqAnswer)).send('click');
+  }else{
+    const box=r.root.find(x=>x.dataset.rqAction==='boss-input');assert.ok(box,'short-answer input');
+    box.value=valid[0];r.root.find(x=>x.dataset.rqAction==='boss-submit').send('click');
+  }
+}
+
 test('all recorded quest facts and actions lead to completion, not just travelling',()=>{
-  const {game,click,root}=rig([{path:'src/app.py',lines:9,todos:1,imports:['src/util.py'],imported_by:['src/util.py']},
+  const r=rig([{path:'src/app.py',lines:9,todos:1,imports:['src/util.py'],imported_by:['src/util.py']},
     {path:'src/util.py',lines:33,imports:['src/app.py'],imported_by:['src/app.py']}],{world:{cycles:[['src/app.py','src/util.py']],
       history:{contributors:[{name:'River',commits:4}],deleted:[{path:'old.py',subject:'Remove old entry'}],changed:[]}}});
-  assert.equal(game.getState().quests,8);
+  const {game,click,root}=r;assert.equal(game.getState().quests,8);
   game.fastTravel('src/app.py');click('Talk to keeper');click('Back to file');click('Read dependency ledger →');click('src/util.py');
-  click('Challenge the warden');click('36 lines');assert.match(root.textContent,/Not this ledger/);click('33 lines');
+  click('Challenge the warden');
+  for(let i=0;i<3;i++)answerRound(r,{path:'src/util.py',lines:33,imports:['src/app.py'],imported_by:['src/app.py']});
   game.fastTravel('src/app.py');click('Open TODO chest');click('Back to file');click('Enter cycle portal →');
   assert.equal(game.getState().completed,true);assert.equal(game.getState().xp,200);assert.match(root.textContent,/Atlas completed/);
   game.fastTravel('src/app.py');click('Visit archive garden →');click('old.py');assert.match(root.textContent,/Remove old entry/);
@@ -225,7 +244,7 @@ test('keeper gestures change their geometry, not just their palette, unless moti
 test('guardian offers exactly one recorded import and guards score, travel and stale controls',()=>{
   const files=[{path:'src/app.js',lines:73,imports:['src/real.js','src/also.js']},
     {path:'src/real.js'},{path:'src/also.js'},{path:'src/other.js'},{path:'<plot>/other.js'}];
-  const {game,root,click,button,win,doc,step}=rig(files);
+  const r=rig(files),{game,root,click,button,win,doc,step}=r;
   const find=(action)=>root.find(x=>x.dataset.rqAction===action);
   game.fastTravel(files[0].path);find('boss-challenge').send('click');
   assert.match(root.textContent,/Which file does this one import on the map/);
@@ -244,7 +263,13 @@ test('guardian offers exactly one recorded import and guards score, travel and s
   const blocked=frame(.3);assert.notEqual(blocked,qFrame);
   const stale=button(correct[0]);click('Read file facts');stale.send('click');assert.equal(game.getState().boss,null);assert.equal(game.getState().xp,before.xp);
   find('boss-challenge').send('click');assert.deepEqual(choices().map(b=>b.dataset.rqAnswer),options);
-  const finish=button(correct[0]);finish.send('click');const winState=game.getState();
+  const finish=button(correct[0]);finish.send('click');const midway=game.getState();
+  assert.equal(midway.boss.phase,'hit');assert.equal(midway.boss.round,2);assert.equal(midway.boss.answered,1);
+  assert.equal(midway.xp,before.xp);assert.equal(midway.boss.totalRounds,3);
+  finish.send('click');assert.deepEqual(game.getState(),midway); // stale answer from the preceding round
+  const types=[before.boss.questionType,midway.boss.questionType];answerRound(r,files[0]);
+  types.push(game.getState().boss.questionType);assert.equal(new Set(types).size,3);answerRound(r,files[0]);
+  const winState=game.getState();assert.equal(winState.boss.answered,3);
   assert.equal(winState.boss.phase,'victory');assert.equal(winState.boss.xpAwarded,25);assert.equal(winState.xp,before.xp+25);
   finish.send('click');stale.send('click');assert.deepEqual(game.getState(),winState);
   const won=frame(.3);assert.notEqual(won,blocked);assert.equal(frame(.3),won);
@@ -259,10 +284,10 @@ test('guardian offers exactly one recorded import and guards score, travel and s
 test('hub guardian asks about its actual inbound edge and does not invent bonus XP',()=>{
   const files=[{path:'app.py',lines:170,imports:['lib/hub.py']},{path:'lib/hub.py',imported_by:['app.py']},
     {path:'lib/one.py'},{path:'lib/two.py'}];
-  const {game,root,click}=rig(files);game.fastTravel('lib/hub.py');const xp=game.getState().xp;
+  const r=rig(files),{game,root,click}=r;game.fastTravel('lib/hub.py');const xp=game.getState().xp;
   click('Challenge the warden');assert.match(root.textContent,/Which file imports this one on the map/);
   assert.ok(root.find(x=>x.dataset.rqAnswer==='lib/one.py'));assert.ok(root.find(x=>x.dataset.rqAnswer==='lib/two.py'));
-  click('app.py');assert.equal(game.getState().boss.phase,'victory');assert.equal(game.getState().xp,xp);
+  click('app.py');answerRound(r,files[1]);answerRound(r,files[1]);assert.equal(game.getState().boss.phase,'victory');assert.equal(game.getState().xp,xp);
   assert.equal(game.getState().boss.xpAwarded,0);assert.doesNotMatch(root.querySelector('aside').textContent,/\+25 XP/);
 });
 
@@ -364,4 +389,53 @@ test('keepers recount scanned facts only and history privacy is opt-in disclosur
   empty.game.fastTravel('plain.txt');empty.click('Talk to keeper');
   assert.match(empty.root.textContent,/0 lines/);assert.doesNotMatch(empty.root.textContent,/undefined bytes|NaN|Latest recorded commit/);
   assert.match(empty.root.textContent,/History not included/);assert.equal(empty.root.find(e=>e.tagName==='DETAILS'),undefined);
+});
+
+test('guardian decoys are real recorded values, exclude every true answer, and never synthesize history',()=>{
+  for(const special of ['export','symbol','subject']){
+    const main={path:'source/one.py',lines:100,todos:4},two={path:'docs/two.md',todos:0},three={path:'tests/three.py',todos:1};
+    const files=[main,two,three],history={};
+    if(special==='export'){main.exports=['handle','load'];two.exports=['load','other'];three.exports=['third'];}
+    if(special==='symbol'){
+      main.symbols=[{name:'handle',kind:'function'},{name:'load',kind:'function'}];
+      two.symbols=[{name:'load',kind:'function'},{name:'other',kind:'class'}];three.symbols=[{name:'third',kind:'class'}];
+    }
+    if(special==='subject')history.last_changed=files.map((f,i)=>({path:f.path,subject:['Move <entry>','Extend docs','Read input'][i]}));
+    const r=rig(files,{world:{history}}),state=()=>r.game.getState(),seen=new Set();
+    r.game.fastTravel(main.path);r.click('Challenge the warden');
+    const initial=state().xp;
+    const pools={folder:['source','docs','tests'],todos:['4','0','1'],export:['handle','load','other','third'],
+      symbol:['handle','load','other','third'],subject:history.last_changed?.map(h=>h.subject)};
+    for(let i=0;i<3;i++){
+      const b=state().boss,type=b.questionType;assert.equal(b.round,i+1);assert.equal(b.totalRounds,3);
+      assert.ok(!seen.has(type));seen.add(type);assert.equal(b.inputMode,'choice');
+      const answers=r.root.find(x=>x.dataset.rqAction==='boss-answer').parent.kids.filter(x=>x.dataset.rqAction==='boss-answer');
+      assert.ok(answers.every(x=>pools[type].includes(x.dataset.rqAnswer)));assert.equal(answers.length,3);
+      assert.equal(answers.filter(x=>['handle','load','source','4','Move <entry>'].includes(x.dataset.rqAnswer)).length,1);
+      if(i===0){const arena=r.game.canvas;arena.getBoundingClientRect=()=>({left:0,top:0,width:384,height:216});
+        const wrong=answers.findIndex(x=>!['handle','load','source','4','Move <entry>'].includes(x.dataset.rqAnswer));
+        arena.send('pointerdown',{clientX:155,clientY:100+22*wrong});assert.equal(state().boss.phase,'wrong');
+        assert.equal(state().boss.round,1);assert.equal(state().xp,initial);
+      }
+      answerRound(r,main,history);if(i<2){assert.equal(state().boss.phase,'hit');assert.equal(state().xp,initial);}
+    }
+    assert.deepEqual(seen,new Set([special,'folder','todos']));
+    assert.equal(state().boss.phase,'victory');assert.equal(state().boss.xpAwarded,25);assert.equal(state().boss.answered,3);
+    assert.equal(r.root.find(x=>x.tagName==='ENTRY'),undefined);r.game.destroy();
+  }
+});
+
+test('single-file guardian uses short answers rather than invented distractors',()=>{
+  const f={path:'lone.py',language:'Python',lines:1,todos:0,symbols:[]},r=rig([f]);
+  r.game.fastTravel(f.path);r.click('Challenge the warden');
+  const initial=r.game.getState().xp,seen=new Set();
+  for(let i=0;i<3;i++){
+    const b=r.game.getState().boss;assert.equal(b.inputMode,'text');assert.ok(!seen.has(b.questionType));seen.add(b.questionType);
+    const box=r.root.find(e=>e.dataset.rqAction==='boss-input');assert.ok(box.attrs['aria-label']);
+    assert.equal(r.root.find(e=>e.dataset.rqAction==='boss-answer'),undefined);
+    if(!i){box.value='not in this scan';box.send('keydown',{key:'Enter'});assert.equal(r.game.getState().boss.phase,'wrong');}
+    answerRound(r,f);if(i<2)assert.equal(r.game.getState().xp,initial);
+  }
+  assert.deepEqual(seen,new Set(['folder','todos','language']));assert.equal(r.game.getState().boss.phase,'victory');
+  r.game.destroy();
 });

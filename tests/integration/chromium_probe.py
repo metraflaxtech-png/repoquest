@@ -48,12 +48,21 @@ PROBE = """<!doctype html><html lang="en"><meta charset="utf-8">
     press('Talk to keeper');must(root.querySelector('.rq-dialogue'),'keeper dialogue');
     press('Back to file');press('Read dependency ledger →');press('Back to file');
     press('Challenge the warden');
-    must(doc.activeElement.dataset.rqAction==='boss-answer','answer focus');
+    must(doc.activeElement.dataset.rqAction==='boss-input','one-file short-answer focus');
     const shot=()=>game.captureFrameAt(.25).toDataURL('image/png');
-    const question=shot(),preBoss=game.getState().xp;
-    press((answer.lines+3)+' lines');const missed=shot();
+    const question=shot(),preBoss=game.getState().xp,types=new Set();
+    const enter=value=>{const input=doc.activeElement;must(input.dataset.rqAction==='boss-input','short answer focused');
+      input.value=value;input.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));};
+    enter('not a rune');const missed=shot();
     must(game.getState().boss.phase==='wrong'&&game.getState().xp===preBoss&&question!==missed,'blocked attack');
-    press(answer.lines+' lines');
+    const answers={symbol:answer.symbols[0].name,export:(answer.exports||[])[0],folder:'.',todos:String(answer.todos)};
+    for(let i=1;i<=3;i++){
+      const b=game.getState().boss;
+      must(b.round===i&&b.totalRounds===3&&b.answered===i-1&&game.getState().xp===preBoss,'ordered rounds');
+      must(!types.has(b.questionType)&&typeof answers[b.questionType]==='string','different recorded facts');
+      types.add(b.questionType);enter(answers[b.questionType]);
+      if(i<3)must(game.getState().boss.phase==='hit'&&game.getState().xp===preBoss,'rune hit without early XP');
+    }
     const state=game.getState();
     must(state.boss.phase==='victory'&&state.boss.xpAwarded===25&&shot()!==missed,'guardian victory');
     must(doc.activeElement.dataset.rqAction==='boss-continue','victory focus');
