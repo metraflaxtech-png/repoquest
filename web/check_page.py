@@ -38,7 +38,7 @@ def verify(site, executable=None, screenshots=None):
             args['executable_path'] = executable
         browser = p.chromium.launch(**args)
         try:
-            for width, height in [(1440, 900), (1280, 800), (390, 844), (320, 640)]:
+            for width, height in [(1440, 900), (1280, 800), (600, 900), (521, 800), (390, 844), (320, 640)]:
                 ctx = browser.new_context(viewport={'width': width, 'height': height},
                                           has_touch=width < 500, service_workers='block',
                                           reduced_motion='no-preference')

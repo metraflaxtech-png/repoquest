@@ -9,9 +9,11 @@
 .play-head>div{min-width:0}.play #playing,#readout{overflow-wrap:anywhere}
 .play-actions{display:flex;align-items:center;white-space:nowrap}.play-actions button+button{margin-left:.45rem}
 #readout{grid-column:1/-1;margin:.15rem 0 0}
-@media(max-width:520px){
+@media(max-width:600px){
   .builder .input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
   .builder #repository{width:100%}
+}
+@media(max-width:520px){
   .play-actions span{display:none}.play-actions .secondary{min-height:44px}
 }
 
