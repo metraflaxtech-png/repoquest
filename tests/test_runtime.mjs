@@ -49,6 +49,7 @@ function rig(files, options={}) {
   }
   const doc={createElement:k=>new E(k),body:new E('body'),getElementById:()=>root};
   const win=new Bus(), root=new E('main');doc.body.append(root);
+  if(options.still)win.matchMedia=()=>({matches:true});
   const context=createContext({document:doc,window:win,requestAnimationFrame:f=>(frame=f,++id),cancelAnimationFrame:()=>{frame=null;}});
   runInContext(code,context);
   const paths=files.map(f=>({language:'Python',lines:10,todos:0,imports:[],imported_by:[],symbols:[],...f}));
@@ -126,15 +127,14 @@ test('non-empty and inspected field guides expose incomplete graph and scan warn
 
 // Read the actual facade and keeper draw sequences, not text labels or the
 // background fingerprint. World positions come from the public travel state.
-function visual(file,theme='overworld'){
-  const {game}=rig([file]);game.setTheme(theme);game.fastTravel(file.path);
+function visual(file,theme='overworld',at=0,still=false){
+  const {game}=rig([file],{still});game.setTheme(theme);game.fastTravel(file.path);
   const {position:{x,y:standingY}}=game.getState(),y=standingY-14;
-  const half=Math.max(12,Math.min(20,12+Math.floor(Math.log2(1+file.lines)/2)));
-  const rects=game.canvas.getContext('2d').rects;
+  const rects=game.captureFrameAt(at).getContext('2d').rects;
   const door=rects.findIndex(([,rx,ry,w,h])=>rx===x-5&&ry===y&&w===11&&h===2);
-  const start=rects.findIndex(([,rx,ry,w,h])=>rx===x-half-3&&ry===y+1&&w===half*2+8&&h===3);
+  const start=rects.findIndex(([,rx,ry,w,h])=>ry===y+1&&h===3&&w>=28&&w<=54&&rx*2+w===x*2+2);
   assert.ok(start>=0&&door>start,'drawn walkable facade '+file.path);
-  const npcX=x+half+8,npcY=y+8;
+  const npcX=x+(rects[start][3]-8)/2+8,npcY=y+8;
   const npcStart=rects.findIndex(([color,rx,ry,w,h])=>color==='#535c4d'&&rx===npcX-7&&ry===npcY-1&&w===15&&h===3);
   assert.ok(npcStart>=0,'drawn keeper '+file.path);
   const keeper=[];
@@ -177,6 +177,49 @@ test('language palette and keeper costume independently vary and repeat',()=>{
   const file={path:'src/item.go',language:'Go',lines:96},day=visual(file),night=visual(file,'night');
   assert.notDeepEqual(day.facade,night.facade);
   assert.deepEqual(night,visual(file,'night'));
+});
+
+test('arrival and the tour pick a real source lodge before a docs or examples entry',()=>{
+  const files=[{path:'docs/app.py',imports:['lib/help.py']},{path:'examples/cli.py',imports:['src/pkg/core.py']},
+    {path:'lib/help.py'},{path:'src/pkg/__init__.py',imports:['src/pkg/core.py']},{path:'src/pkg/core.py'}];
+  const {game}=rig(files);
+  const start=game.getState().position;
+  game.fastTravel('src/pkg/__init__.py');
+  const entry=game.getState().position;
+  assert.equal(start.x,entry.x);assert.equal(start.y-2,entry.y);
+  game.destroy();
+});
+
+test('one district has offset plots and different footprints even at identical file sizes',()=>{
+  const files=Array.from({length:36},(_,i)=>({path:'src/lib'+i+'.py',language:'Python',lines:90}));
+  const {game}=rig(files);
+  const xs=new Set(),ys=new Set(),widths=new Set();
+  for(const f of files){
+    game.fastTravel(f.path);const {position:{x,y}}=game.getState();xs.add(x);ys.add(y);
+    const foot=game.canvas.getContext('2d').rects.find(([,rx,ry,w,h])=>ry===y-13&&h===3&&w>=28&&w<=54&&rx*2+w===x*2+2);
+    assert.ok(foot,'foundation is aligned with passable door');widths.add(foot[3]);
+  }
+  assert.ok(xs.size>=15,'plots should not line up in the same columns');
+  assert.ok(ys.size>=16,'plots should not line up in the same rows');
+  assert.ok(widths.size>=4,'file hash must vary the footprint');
+  game.destroy();
+});
+
+test('keeper gestures change their geometry, not just their palette, unless motion is reduced',()=>{
+  const asShape=keeper=>JSON.stringify(keeper.map(([, ...bounds])=>bounds));
+  const poses=new Set(),stillFiles=[];
+  for(let i=0;i<10;i++){
+    const f={path:'lib/keeper'+i+'.py',language:'Python',lines:90};
+    const frames=[0,.6,1.2,1.8].map(t=>asShape(visual(f,'overworld',t).keeper));
+    if(new Set(frames).size>1)stillFiles.push(f);
+    poses.add(frames[0]);
+  }
+  assert.ok(poses.size>=6,'costumes have different silhouettes');
+  assert.ok(stillFiles.length>=6,'keepers turn, nod, lean or tap a foot');
+  for(const f of stillFiles.slice(0,3)){
+    const a=visual(f,'overworld',0,true).keeper,b=visual(f,'overworld',1.8,true).keeper;
+    assert.deepEqual(a,b,'reduced motion freezes keepers including carried items');
+  }
 });
 
 test('guardian offers exactly one recorded import and guards score, travel and stale controls',()=>{
@@ -245,7 +288,14 @@ test('a single lodge opens in a furnished clearing rather than open water',()=>{
 
 test('walk the actual displayed trail across unevenly packed districts',()=>{
   const paths=Array.from({length:28},(_,i)=>'a/file'+i+'.py').concat(['b/only.py','c/only.py','d/only.py','e/only.py','f/only.py']);
-  const start='b/only.py',dest='f/only.py',files=paths.map(path=>({path,imports:path===start?[dest]:[]}));
+  walkTrail(paths,'b/only.py','f/only.py');
+});
+test('follow curving roads both ways within a lane and between offset lanes',()=>{
+  const paths=Array.from({length:36},(_,i)=>'src/file'+i+'.py');
+  for(const [from,to] of [[0,6],[6,1],[29,13],[7,35]])walkTrail(paths,paths[from],paths[to]);
+});
+function walkTrail(paths,start,dest){
+  const files=paths.map(path=>({path,imports:path===start?[dest]:[]}));
   const {game,doc,win,step}=rig(files,{mapProbe:true});
   game.fastTravel(dest);
   const landing=game.getState().position;
@@ -273,7 +323,7 @@ test('walk the actual displayed trail across unevenly packed districts',()=>{
   const p=game.getState().position;
   assert.ok(Math.abs(p.x-landing.x)<.01&&Math.abs(p.y-(landing.y-9))<.01);
   game.destroy();
-});
+}
 
 test('a full archive wraps inside a one-file home and retains every record',()=>{
   const contributors=Array.from({length:5},(_,i)=>({name:'Keeper '+i,commits:i+1}));

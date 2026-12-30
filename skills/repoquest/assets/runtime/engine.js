@@ -47,34 +47,51 @@
     ['...ii..ii...','..iuuiiuui..','..iuuuuuui..','..iuffffui..'], // tied hair
     ['...iiiiii...','..irraaari..','..irrrrrri..','..iaaaaaai..']  // knit hat
   ];
+  // Seven rows below the head: a wool poncho, overalls, a field coat,
+  // a belted tunic and a short jacket. They differ even in silhouette.
+  const BODIES=[
+    ['..irrrrri...','.irrarrrri..','irrrarrssri.','irrrscccsri.','..ibbiibbi..','...ib..bi...','..ibb..bbi..'],
+    ['...irrrri...','..irararri..','..ifraacfi..','...icccci...','...iccici...','...ibiibi...','..ibbiibbi..'],
+    ['...irrrri...','..isarrrsi..','..iscrrcsi..','..irrrraai..','.irrrissssi.','...ibiibi...','..ibbiibbi..'],
+    ['...irraai...','..iraarrsi..','..iffrrfsi..','...iggggi...','..irrrssri..','...ib..bi...','..ibb..bbi..'],
+    ['..iirrrrii..','.irrrraarri.','.isrrrrrssi.','..ifggggfi..','...ib..bi...','..ibb..bbi..']
+  ];
   function costume(s){
     const n=k=>noise(k,76,s);
     return {skin:SKIN[n(1)%SKIN.length],hair:HAIR[n(2)%HAIR.length],cloth:CLOTHES[n(3)%CLOTHES.length],
-      head:n(4)%HEADS.length,trim:n(5)%3,prop:n(6)%6};
+      head:n(4)%HEADS.length,body:n(5)%BODIES.length,prop:n(6)%8,idle:n(7)%4,phase:(n(8)%100)/100,locks:n(9)%3};
   }
-  function person(c,x,y,dir,step,keeper=null){
+  function person(c,x,y,dir,step,keeper=null,t=0){
     let s=HERO.slice();
     if(dir==='up'){s[4]='....iuuui...';s[5]='...iuuuuui..';s[6]='...iuuuuui..';s[8]='..icccrrrci.';}
     if(dir==='left'||dir==='right'){s[4]='....iiffti..';s[5]='....iffffi..';s[8]='...irrrccsi.';}
     if(step){s[12]='..ibi...bi..';s[13]='..ib....ib..';}
     let col={i:'#2f3440',r:'#c75b42',a:'#f9b66d',f:'#e1a773',t:'#ffd19a',c:'#59858b',s:'#385c6a',k:'#67554e',g:'#e2bd68',b:'#59473e',u:'#805738'};
     if(keeper){
-      const {skin,hair,cloth,head,trim,prop}=keeper;
-      s.splice(0,4,...HEADS[head]);
-      s[4]='....iffti...';s[5]=head===1||head===2?'..iuffffui..':'...iffftti..';s[6]='...iiifiii..';
-      s[7]=trim===0?'..irrrraai..':trim===1?'..iaarrrai..':'..iarrrari..';
-      s[8]=trim===0?'..irrrrcci..':trim===1?'..isrrrsci..':'..iraaraci..';
-      s[9]=trim===2?'..irrraasi..':'..iscccrsi.';
-      s[10]='...ikgggki..';s[11]='...ibiiibi..';s[12]='...ib..ibi..';s[13]='..ibb..ibbi.';
+      const {skin,hair,cloth,head,body,prop,idle,phase,locks}=keeper;
+      s=[...HEADS[head],'....iffti...','...iffftti..','...iiifiii..',...BODIES[body]];
+      if(locks===1)s[5]='..iuffftui..';
+      if(locks===2){s[4]='...iuufti...';s[6]='..iuuifiii..';}
       col={...col,r:cloth[0],a:cloth[1],f:skin[0],t:skin[1],c:cloth[1],s:cloth[2],u:hair};
+      // Distinct little loops: a shoulder roll, a nod, a look behind,
+      // or a heel tap. Feet and shadow stay planted at the interaction point.
+      const beat=(t/(2.2+idle*.54)+phase)%1,active=beat>.52&&beat<.76;
+      const lean=active&&idle===0?2:0,nod=active&&idle===1?1:0,heel=active&&idle===3?1:0;
+      if(active&&idle===2){s[4]='...iuuffi...';s[5]='...iuftti...';}
+      if(heel)s[s.length-1]='..ibb...bb..';
       rect(c,x-7,y-1,15,3,'#535c4d');
-      sprite(c,s,x-8,y-22,1.5,col);
-      // One held prop; use compact silhouettes on the far side of the door.
-      if(prop===0){rect(c,x+5,y-12,7,6,'#503e36');rect(c,x+6,y-11,5,4,'#f5dfaa');rect(c,x+8,y-11,1,4,'#a57a53');} // book
-      if(prop===1){rect(c,x+6,y-16,2,17,'#654a38');rect(c,x+5,y-17,4,4,'#d6a964');} // walking staff
-      if(prop===2){rect(c,x+6,y-10,6,7,'#674e44');rect(c,x+7,y-8,4,4,'#ffe2a3');rect(c,x+8,y-11,2,2,'#794f3d');} // lantern
-      if(prop===3){rect(c,x-9,y-9,5,6,'#765141');rect(c,x-8,y-8,3,2,'#d39a62');} // satchel
-      if(prop===4){rect(c,x+6,y-13,1,10,'#3b6452');rect(c,x+5,y-13,5,3,'#9dc775');} // sprig
+      const ky=y-1-Math.floor(s.length*1.5);
+      sprite(c,s.slice(0,7),x-8+lean,ky+nod,1.5,col);
+      sprite(c,s.slice(7),x-8,ky+10,1.5,col);
+      const px=x+(active&&idle===0?1:0),py=y-(active&&idle===1?2:0);
+      if(prop===0){rect(c,px+4,py-12,8,6,'#503e36');rect(c,px+5,py-11,6,4,'#f5dfaa');rect(c,px+8,py-11,1,4,'#a57a53');} // book
+      if(prop===1){rect(c,px+6,py-16,2,17,'#654a38');rect(c,px+5,py-18,4,4,'#d6a964');} // staff
+      if(prop===2)lantern(c,px+8,py+3,t,true);
+      if(prop===3){rect(c,px-9,py-9,5,6,'#765141');rect(c,px-8,py-8,3,2,'#d39a62');} // satchel
+      if(prop===4){rect(c,px+6,py-13,1,10,'#3b6452');rect(c,px+5,py-13,5,3,'#9dc775');} // sprig
+      if(prop===5){rect(c,px+5,py-11,6,4,'#f7deab');rect(c,px+4,py-12,2,5,'#ad794b');rect(c,px+10,py-12,2,5,'#ad794b');} // scroll
+      if(prop===6){rect(c,px-8,py-15,2,12,'#825c45');rect(c,px-10,py-15,7,3,'#809492');} // hammer
+      if(prop===7){rect(c,px+3,py-10,7,5,'#915d45');rect(c,px+5,py-14,3,6,'#c68b55');rect(c,px+5,py-8,2,2,'#544949');} // lute
       return;
     }
     rect(c,x-6,y-1,13,3,'#535c4d');sprite(c,s,x-7,y-20-(step?1:0),1.5,col,dir==='left');
@@ -159,7 +176,7 @@
     const {x,y,s:seed,half,wall:height}=o,top=y-height;
     let [dark,mid,light,profile]=o.art;
     if(night){dark=shade(dark,.71);mid=shade(mid,.76);light=shade(light,.83);}
-    const role=o.role,colors=[dark,mid,light],wall=night?'#a39b85':'#dfc69e',wallShadow=night?'#716e69':'#a78d6b',
+    const {role,design}=o,colors=[dark,mid,light],wall=night?'#a39b85':'#dfc69e',wallShadow=night?'#716e69':'#a78d6b',
       edge=p.ink,pane=night?'#ffd58a':'#aac8bc';
     rect(c,x-half-3,y+1,half*2+8,3,p.grassDark[o.r.bio]);
     // Every visual facade preserves the original solid base and door footprint.
@@ -168,25 +185,28 @@
     rect(c,x+half-4,top+1,3,height-2,wallShadow);
     rect(c,x-half+1,y-3,half*2-2,2,wallShadow);
     if(role==='castle'){
-      const tower=8,tx=x-half-2,ty=top-8;
+      const tower=6+design%4,tx=x-half-2,ty=top-6-design%5;
       rect(c,x-half,top-4,half*2,5,mid);crenel(c,x-half,top-8,half*2,dark,light);
       for(const side of [tx,x+half-tower+2]){
         rect(c,side,ty,tower,height+7,dark);rect(c,side+1,ty+4,tower-2,height+1,wallShadow);
-        crenel(c,side-1,ty-5,tower+2,dark,light);
+        if(design%3===0)roof(c,side+Math.floor(tower/2),ty+3,Math.floor(tower/2),10,'spire',colors);
+        else crenel(c,side-1,ty-5,tower+2,dark,light);
         windowPane(c,side+2,ty+7,4,8,pane,edge);
       }
       for(let j=top+4;j<y-3;j+=5)for(let i=x-half+10+(j%2)*5;i<x+half-9;i+=9)rect(c,i,j,6,1,wallShadow);
       rect(c,x-4,top+2,8,10,mid);rect(c,x-3,top+3,6,5,light);rect(c,x,top+7,1,4,light);
       rect(c,x-1,top-14,1,9,edge);rect(c,x,top-14,10,5,mid);rect(c,x,top-14,9,1,light);
     }else if(role==='tower'){
-      const h=12+Math.floor(half/4),towerW=Math.max(7,half-5);
+      const h=11+design%8,towerW=Math.max(7,half-3-(design%6));
       rect(c,x-towerW,top-8,towerW*2+1,10,dark);
       rect(c,x-towerW+2,top-6,towerW*2-3,8,wall);rect(c,x-towerW+2,top-3,towerW*2-3,1,wallShadow);
-      roof(c,x,top-8,towerW,h,'spire',colors);
+      roof(c,x,top-8,towerW,h,['spire','cupola','stepped'][design%3],colors);
       windowPane(c,x-3,top-5,6,8,pane,dark);
       rect(c,x,top-8-h-5,1,7,edge);rect(c,x+1,top-8-h-5,9,4,light);rect(c,x+1,top-8-h-1,5,1,mid);
     }else if(role==='library'){
-      roof(c,x,top,half,12,'gable',colors);
+      roof(c,x,top,half,11+(design%5),['gable','arched','hip','stepped'][design%4],colors);
+      if(design%3===1)roof(c,x+3,top-2,Math.floor(half*.6),14,'gable',colors);
+      if(design%3===2){rect(c,x-4,top-17,8,7,dark);windowPane(c,x-3,top-16,6,5,pane,mid);roof(c,x,top-16,4,6,'arched',colors);}
       rect(c,x-half+1,top+1,half*2-2,2,light);
       for(const dx of [-half+4,half-6]){rect(c,x+dx,top+3,3,height-5,wallShadow);rect(c,x+dx-1,top+2,5,2,light);}
       for(const dx of [-half+8,half-12]){
@@ -194,17 +214,17 @@
       }
       rect(c,x-3,top-6,7,4,dark);rect(c,x-2,top-5,5,2,light);rect(c,x,top-5,1,2,mid);
     }else if(role==='forge'){
-      roof(c,x,top,half,9,'shed',colors);
-      const cx=x+half-6;rect(c,cx,top-14,6,15,dark);rect(c,cx+1,top-13,4,14,wallShadow);rect(c,cx-1,top-14,8,2,light);
+      roof(c,x,top,half,8+design%4,['shed','saw','hip'][design%3],colors);
+      const cx=design%2?x-half+2:x+half-6;rect(c,cx,top-14,6,15,dark);rect(c,cx+1,top-13,4,14,wallShadow);rect(c,cx-1,top-14,8,2,light);
       smoke(c,cx+2,top-15,t,seed,2);
       rect(c,x-half+3,y-11,8,9,dark);rect(c,x-half+4,y-8,6,5,'#db814b');
       rect(c,x-half+5,y-7,4,4,Math.floor(t*7)%2?'#ffc671':'#ffe19d');
       rect(c,x+half-9,top+4,5,6,edge);rect(c,x+half-10,top+5,7,2,light);rect(c,x+half-7,top+6,1,3,mid);
     }else if(role==='lab'){
       // A glass dome and copper ribs over a solid laboratory base.
-      for(let j=0;j<13;j++){const span=Math.round((half+2)*Math.sqrt(Math.max(.04,1-((12-j)/13)**2)));
-        rect(c,x-span,top-13+j,span*2+1,1,j<2?light:j%5===0?dark:j%2?mid:'#83a69e');
-        if(j>2){for(const k of [-Math.floor(span/2),0,Math.floor(span/2)])rect(c,x+k,top-13+j,1,1,light);}
+      const dome=10+design%7;for(let j=0;j<dome;j++){const span=Math.round((half+2)*Math.sqrt(Math.max(.04,1-((dome-1-j)/dome)**2)));
+        rect(c,x-span,top-dome+j,span*2+1,1,j<2?light:j%5===0?dark:j%2?mid:'#83a69e');
+        if(j>2){for(const k of [-Math.floor(span/2),0,Math.floor(span/2)])rect(c,x+k,top-dome+j,1,1,light);}
       }
       rect(c,x-half-2,top-1,half*2+5,3,dark);
       for(const dx of [-half+4,half-10]){
@@ -226,47 +246,85 @@
       for(let i=0;i<height-2;i+=3){const xx=x-half+3+Math.floor(Math.sin(i+seed)*3);rect(c,xx,top+i,4,2,i%2?p.leaf:p.tip);}
       windowPane(c,x+half-8,top+5,5,7,'#526b65',dark);
     }else{
-      // Most roofs keep their language's signature; neighboring houses vary
-      // the silhouette or trim rather than looking like identical copies.
-      const variation=noise(27,seed),shape=variation%4===0?'arched':variation%4===1?'cross':profile;
-      roof(c,x,top,half,10+Math.floor(half/5),shape,colors);
-      if(shape==='cross')roof(c,x,top-2,Math.max(4,Math.floor(half/2)),13,'gable',colors);
-      if(shape==='flat'||shape==='terrace'){
-        crenel(c,x-half-2,top-12,half*2+5,dark,light);
-        rect(c,x-7,top-13,15,4,mid);
-      }else if(shape==='cupola'||shape==='dome'){
-        rect(c,x,top-15,1,5,dark);rect(c,x-2,top-17,5,2,light);
-      }
-      for(let i=-half+4;i<half-1;i+=8)rect(c,x+i,top+2,1,height-4,wallShadow);
+      // Five footprints read at walking distance: a lantern cupola, paired
+      // gables, a stepped longhouse, a low workshop or a plain village roof.
+      const rise=10+design%7,form=design%5;
+      if(form===0){
+        roof(c,x,top,half,rise-2,'hip',colors);
+        rect(c,x-5,top-rise-4,10,7,dark);windowPane(c,x-3,top-rise-3,6,5,pane,edge);
+        roof(c,x,top-rise-3,5,7,'cupola',colors);
+      }else if(form===1){
+        const wing=Math.floor(half*.49);
+        roof(c,x-half+wing,top,wing,rise,'gable',colors);
+        roof(c,x+wing,top+1,half-wing,rise+3,'gable',colors);
+      }else if(form===2){
+        roof(c,x,top,half,rise,'stepped',colors);
+        rect(c,x-half+2,top-6,7,8,wallShadow);roof(c,x-half+5,top-5,4,6,'gable',colors);
+      }else if(form===3){
+        roof(c,x,top,half,rise,'shed',colors);
+        rect(c,x-half+1,top-rise-4,6,9,wallShadow);rect(c,x-half,top-rise-5,8,3,dark);
+        smoke(c,x-half+4,top-rise-6,t,seed);
+      }else roof(c,x,top,half,rise,profile,colors);
+      for(let i=-half+3;i<half-1;i+=9)rect(c,x+i,top+2,1,height-4,wallShadow);
       rect(c,x-half+1,top+1,half*2-2,2,mid);
-      // Facade trim is inside the same footprint and leaves the door clear.
-      if(variation%6===0){rect(c,x-half+2,top+4,half*2-5,2,dark);rect(c,x-3,top+3,7,4,mid);}
-      if(variation%6===1){for(const dx of [-half+3,half-6]){rect(c,x+dx,top+4,3,height-7,mid);rect(c,x+dx-1,top+4,5,1,light);}}
-      if(variation%6===2){rect(c,x+half-8,top+3,7,6,dark);rect(c,x+half-7,top+4,5,4,light);rect(c,x+half-5,top+5,1,2,mid);}
-      if(variation%6===3){rect(c,x-half+2,top+4,half*2-4,4,wallShadow);rect(c,x-half+3,top+5,half*2-6,1,light);}
-      if(variation%6===4){for(const dx of [-half+4,half-7]){rect(c,x+dx,y-4,5,3,'#85624c');rect(c,x+dx+1,y-6,3,3,p.leaf);rect(c,x+dx+2,y-7,1,2,light);}}
-      if(variation%6===5){rect(c,x-3,top+4,7,5,dark);rect(c,x-2,top+5,5,3,mid);rect(c,x,top+5,1,3,light);}
-      if(seed%3!==1){const cx=x+half-6;rect(c,cx,top-12,5,7,dark);rect(c,cx+1,top-12,3,5,wallShadow);rect(c,cx-1,top-13,7,2,light);smoke(c,cx+2,top-14,t,seed);}
+    }
+    // A facade attachment changes the roofline and tells neighbouring
+    // lodges apart without widening their solid bases or hiding their doors.
+    const wing=o.propSide*(half-6),wx=x+wing,ey=y-12;
+    switch(o.prop){
+      case 0: // deep bay, little tile cap
+        rect(c,wx-4,ey-2,9,9,wallShadow);windowPane(c,wx-3,ey-1,7,6,pane,dark);
+        roof(c,wx,ey-1,4,4,'hip',colors);break;
+      case 1: // trellis and climbing flowers
+        rect(c,wx-4,ey-1,1,11,dark);rect(c,wx+3,ey-2,1,12,dark);
+        for(let j=0;j<4;j++){rect(c,wx-4,ey+j*2,8,1,wallShadow);rect(c,wx-2+(j%2)*2,ey+j*2-2,3,3,p.leaf);}
+        rect(c,wx-1,ey-3,2,2,light);break;
+      case 2: // stacked firewood under a projecting awning
+        for(let j=0;j<2;j++)for(let k=0;k<3-j;k++){
+          rect(c,wx-5+k*4+j,y-5-j*3,4,3,'#885e43');rect(c,wx-5+k*4+j,y-5-j*3,2,2,'#d2a478');}
+        roof(c,wx,y-9,5,4,'shed',colors);break;
+      case 3: // hanging shop sign
+        rect(c,wx-4,ey-3,8,2,dark);rect(c,wx-3,ey-2,1,4,edge);rect(c,wx+2,ey-2,1,4,edge);
+        rect(c,wx-4,ey+1,9,6,dark);rect(c,wx-3,ey+2,7,4,light);rect(c,wx-1,ey+3,3,2,mid);break;
+      case 4: // deep slatted shutters
+        rect(c,wx-5,ey,10,7,mid);for(let j=1;j<7;j+=2)rect(c,wx-4,ey+j,8,1,light);
+        rect(c,wx-6,ey+7,12,2,dark);break;
+      case 5: // a rain barrel with two iron hoops
+        rect(c,wx-3,y-9,7,9,'#926d4c');rect(c,wx-4,y-8,9,6,'#a9835b');
+        rect(c,wx-4,y-7,9,1,dark);rect(c,wx-4,y-4,9,1,dark);break;
     }
     // Common passable doorway and front windows retain consistent affordances.
     rect(c,x-4,y-10,9,10,edge);rect(c,x-3,y-9,7,9,role==='ruin'?'#505951':'#805d4b');
     rect(c,x+2,y-6,1,1,'#f7ca85');rect(c,x-5,y,11,2,'#baad8d');
     if(role==='house'||role==='tower'||role==='ruin')
-      for(const dx of [-half+3,half-8])windowPane(c,x+dx,y-12,5,6,pane,dark);
+      windowPane(c,x+(o.propSide>0?-half+3:half-8),y-12,5,6,pane,dark);
   }
   function makeAtlas(w){
     const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
     for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
     const regions=[],lookup=new Map(),objects=[];
     const keys=[...grouped.keys()].sort(), gap=22, margin=14;
-    const isEntry=f=>/(?:^|\/)(?:main|index|app|cli|__main__)\.[^/]+$/.test(f.path);
-    const entryKey=keys.find(k=>grouped.get(k).some(isEntry))||keys[0],hist=w.history||{};
+    // Start in application code when a capped scan also contains examples or
+    // a documentation entry. Only count a route if its destination is mapped.
+    const paths=new Set(files.map(f=>f.path));
+    const priority=f=>{
+      const path=f.path.toLowerCase(),bits=path.split('/'),name=bits.pop();
+      const entry=/^(?:main|index|app|cli|__main__|__init__|lib|mod|server)\.[^.]+$/.test(name);
+      const auxiliary=bits.some(p=>/^(?:docs?|documentation|examples?|samples?|demos?|tutorials?|tests?|specs?|__tests__|__fixtures__|fixtures|benchmarks?|benches)$/.test(p))||
+        /^(?:Markdown|Text|YAML|JSON|TOML|XML|Config|Make|Docker|CMake)$/.test(f.language);
+      const links=list(f.imports).some(p=>p!==f.path&&paths.has(p));
+      return (auxiliary?0:16)+(entry&&links?12:links?8:entry?6:0)+
+        (/^(?:src|source|lib|app|cmd|pkg|crates|packages|internal|include)$/.test(bits[0])?1:0);
+    };
+    let landing=null,best=-1;for(const f of files){const rank=priority(f);if(rank>best){landing=f;best=rank;}}
+    const entryKey=landing?(landing.path.includes('/')?landing.path.split('/')[0]:'.'):null,hist=w.history||{};
     const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
     const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
+    const laneStep=85,laneStart=120;
     for(const [i,k] of keys.entries()){
       const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
-      const w=Math.max(146,cols*62+38),h=rows*56+80+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
-      regions.push({id:i,key:k,files:g,cols,rows,w,h,firstX:Math.floor((w-(cols-1)*62)/2),
+      const w=Math.max(146,cols*75+48+(cols>=3?58:0)),h=rows*laneStep+82+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
+      regions.push({id:i,key:k,files:g,cols,rows,w,h,lanes:[],squares:[],
         bio:(i+seed%6)%6,homes:[],deco:[]});}
     // Pack tall districts first. Each shelf has its own width and a single
     // west spine: unlike a rectangular grid, a large district doesn't impose
@@ -282,7 +340,7 @@
     const bridges=[];
     for(const [i,row] of shelves.entries()){
       let left=margin;
-      for(const r of row.regions){r.d=i;r.x=left;r.y=bottom;r.gate=r.y+87;
+      for(const r of row.regions){r.d=i;r.x=left;r.y=bottom;r.gate=r.y+43;
         if(r.c)bridges.push({x:left-gap-8,y:r.gate-4,w:gap+16,h:11,horiz:true});
         left+=r.w+gap;
       }
@@ -290,13 +348,53 @@
       width=Math.max(width,row.w);bottom+=row.h+gap;
     }
     for(const r of regions){
-      for(const [i,f] of r.files.entries()){const s=hash(f.path),x=r.x+r.firstX+i%r.cols*62,y=r.y+Math.floor(i/r.cols)*56+70;
-        const o={x,y,r,f,s,half:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))/2),12,20),wall:clamp(12+Math.floor(Math.log2(1+(+f.lines||0))),12,25)};if(lookup.has(f.path))continue;
-        o.role=structure(f);o.art=owns(LANGUAGE_STYLES,f.language)?LANGUAGE_STYLES[f.language]:UNKNOWN_STYLE;o.keeper=costume(s);
-        lookup.set(f.path,o);r.homes.push(o);objects.push(o);}
-      for(let i=0;i<r.w*r.h/780;i++){let v=noise(i,r.id,seed),x=r.x+12+v%(r.w-24),y=r.y+14+noise(v,i)%(r.h-28);
-        if((Math.abs(x-r.x-110)<18&&Math.abs(y-r.y-29)<18)||x<r.x+32||Math.abs((y-r.y+56-31)%56)<10||y>r.y+48&&y<r.y+56*r.rows+36)continue;
-        r.deco.push({x,y,k:v%7,n:v});}
+      const district=noise(r.id,63,seed),spine=r.x+25;
+      for(let row=0;row<r.rows;row++){
+        const v=noise(row,44,district),bendAfter=1+v%Math.max(1,r.cols-1),lane=[];
+        const count=Math.min(r.cols,r.files.length-row*r.cols),hasSquare=count>=3;
+        const first=r.cols===1?Math.floor(r.w/2):61+(r.cols>=3&&row%2?29:0);
+        let prevX=spine,prevY=0;
+        for(let col=0;col<count;col++){
+          const f=r.files[row*r.cols+col],s=hash(f.path),j=k=>noise(k,62,s);
+          if(lookup.has(f.path))continue;
+          const x=r.x+first+col*75+(hasSquare&&col>=bendAfter?28:0)+v%13-6+j(1)%15-7;
+          const middle=r.y+laneStart+row*laneStep;
+          const laneY=middle+Math.round(15*Math.sin(v%19+col*.95))+j(2)%7-3;
+          const scale=Math.floor(Math.log2(1+(+f.lines||0))),wall=clamp(13+scale+j(5)%9-4,12,26);
+          // Never place a tall lodge on the previous lane, even at opposite
+          // extremes of two bends. The north landing is likewise always clear.
+          const y=Math.max(laneY-15-j(3)%16,(row?middle-laneStep+18:r.gate)+wall+5);
+          const o={x,y,r,f,s,lane,half:clamp(12+Math.floor(scale/2)+j(4)%7-3,12,21),
+            wall,design:j(6),prop:j(7)%6,propSide:j(8)%2?1:-1};
+          if(!lane.length)lane.push([spine,laneY]);
+          else{
+            // A stepped curve, halfway between plots where even wide facades
+            // leave a clear turning lane. Art and import trails use these same corners.
+            const cx=Math.round((x+prevX)/2);
+            const span=x-prevX,steps=clamp(Math.ceil(Math.abs(laneY-prevY)/3),1,8);
+            for(let k=1;k<=steps;k++){
+              const xx=Math.round(prevX+span*(.21+.58*k/(steps+1))),yy=Math.round(prevY+(laneY-prevY)*k/steps);
+              lane.push([xx,lane[lane.length-1][1]]);
+              if(lane[lane.length-1][1]!==yy)lane.push([xx,yy]);
+            }
+            const cy=Math.round((prevY+laneY)/2),plant=j(9);
+            if(hasSquare&&col===bendAfter){r.squares.push({x:cx,y:cy,n:v});
+              r.deco.push({x:cx-5,y:cy-27,n:plant});}
+            else if(span>=73&&plant%3===0)r.deco.push({x:cx,y:cy-36,n:plant});
+          }
+          lane.push([x,laneY]);o.join=lane.length-1;prevX=x;prevY=laneY;
+          o.role=structure(f);o.art=owns(LANGUAGE_STYLES,f.language)?LANGUAGE_STYLES[f.language]:UNKNOWN_STYLE;o.keeper=costume(s);
+          lookup.set(f.path,o);r.homes.push(o);objects.push(o);
+        }
+        if(lane.length)r.lanes.push(lane);
+      }
+      // Border groves and the open, unused end of a short lane. Keep crowns
+      // clear of doors, the crossings, the archive and the district landmark.
+      for(let j=0;j<r.w/42;j++){const v=noise(j,82,district),x=r.x+44+j*41+v%12,y=r.y+18+v%13;
+        if(x<r.x+r.w-18&&Math.abs(x-r.x-110)>26&&v%3!==0)r.deco.push({x,y,n:v});}
+      const last=r.lanes[r.lanes.length-1];if(last){const [x,y]=last[last.length-1];
+        for(let j=0;x+60+j*32<r.x+r.w-14;j++){const v=noise(j,48,district);
+          r.deco.push({x:x+57+j*32+v%6,y:y-3-v%14,n:v});}}
     }
     const ranked=(fn)=>objects.reduce((best,o)=>!best||fn(o)>fn(best)?o:best,null);
     const giant=ranked(o=>o.f.lines||0), hub=ranked(o=>list(o.f.imported_by).length);
@@ -307,7 +405,7 @@
     if(giant)guardians.add(giant);
     if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
     const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
-    const start=objects.find(o=>isEntry(o.f))||objects[0];
+    const start=landing?lookup.get(landing.path):null;
     const home=start?start.r:regions[0],history=w.history||{}, relics=[];
     const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
     if(home){
@@ -394,12 +492,41 @@
       else if(n%7===2){rect(c,x,y,2,1,g);rect(c,x+2,y+1,2,1,g);}
       else if(n%13===0){rect(c,x,y+1,1,3,g);rect(c,x-1+sway,y,3,1,r.bio===3?'#edf0dc':(n%2?'#eed8a1':'#dba383'));}
     }
-    // The main street and perpendicular footpaths remain passable at every door.
-    const vx=r.x+19;path(c,vx,r.y+10,12,r.h-19,p);
-    for(let j=0;j<r.rows;j++){const y=r.gate+j*56-4;if(y>cam.y+H||y+11<cam.y)continue;
-      path(c,r.x+6,y,r.w-12,11,p);
-      for(let x=Math.max(r.x+10,Math.floor(cam.x/11)*11);x<Math.min(r.x+r.w-12,cam.x+W);x+=11){const n=noise(x,y);rect(c,x,y+3+n%5,2,1,p.pathDark);}}
-    for(const o of r.homes){if(o.x<cam.x-30||o.x>cam.x+W+30||o.y<cam.y-25||o.y>cam.y+H+40)continue;path(c,o.x-4,o.y+1,8,14,p);}
+    // The landing and spine join footbridges; residential lanes turn with the plots.
+    path(c,r.x+19,r.y+9,12,r.h-18,p);path(c,r.x+5,r.gate-4,r.w-10,10,p);
+    for(const lane of r.lanes){
+      if(lane[0][1]<cam.y-40||lane[0][1]>cam.y+H+40)continue;
+      // Border first, then fill: bends have one continuous worn edge, not seams.
+      for(const [radius,color] of [[5,p.pathDark],[4,p.path]])for(let i=1;i<lane.length;i++){
+        const [x,y]=lane[i-1],[xx,yy]=lane[i];
+        if(xx<cam.x-8||x>cam.x+W+8)continue;
+        rect(c,x-radius,Math.min(y,yy)-radius,xx-x+2*radius+1,Math.abs(yy-y)+2*radius+1,color);
+      }
+    }
+    for(const o of r.homes){if(o.x<cam.x-28||o.x>cam.x+W+28||o.y<cam.y-28||o.y>cam.y+H+4)continue;
+      const ly=o.lane[o.join][1];rect(c,o.x-4,o.y,9,ly-o.y,p.path);
+      const n=o.s;for(let i=0;i<4;i++)rect(c,o.x-9+i*6,ly-3+noise(i,n)%6,2+(n%2),1,p.pathDark);
+    }
+    for(const q of r.squares){if(q.x<cam.x-24||q.x>cam.x+W+24||q.y<cam.y-32||q.y>cam.y+H+30)continue;
+      const {x,y,n}=q,wide=17+n%5;
+      // Low clipped corners and broken courses of cobbles mark a little public square.
+      rect(c,x-wide+4,y-17,wide*2-7,29,p.pathDark);rect(c,x-wide,y-13,wide*2+1,21,p.pathDark);
+      rect(c,x-wide+5,y-16,wide*2-9,27,p.path);rect(c,x-wide+1,y-12,wide*2-1,19,p.path);
+      for(let j=0;j<5;j++)for(let i=0;i<5;i++){const v=noise(i,j,n);if(v%3!==1)rect(c,x-14+i*6+j%2*2,y-11+j*4,3+v%3,1,v%2?p.pathDark:p.pathLight);}
+    }
+  }
+  function squareFurnishing(c,q,p,t,night){
+    const {x,y,n}=q,yy=y-9;
+    if(n%3===0){ // little water trough, with a moving glint along the lip
+      rect(c,x-7,yy-4,15,7,p.ink);rect(c,x-6,yy-6,13,8,'#96a398');rect(c,x-5,yy-5,11,3,p.sea);
+      rect(c,x-4+(Math.floor(t*2)+n)%7,yy-4,3,1,p.foam);rect(c,x-6,yy,13,1,'#697c76');
+    }else if(n%3===1){ // two-tier flowering planter
+      rect(c,x-7,yy-3,15,4,'#8a6c50');rect(c,x-9,yy-4,19,2,'#cda976');
+      for(let i=0;i<5;i++){const py=yy-6-(noise(i,n)%3);rect(c,x-7+3*i,py,3,4,p.leaf);rect(c,x-7+3*i,py,2,2,i%2?'#e5aa8c':'#edcb80');}
+    }else{ // a bench with a reading light
+      rect(c,x-6,yy-4,13,3,'#bc9568');rect(c,x-5,yy-1,2,3,'#795e4d');
+      rect(c,x+4,yy-1,2,3,'#795e4d');rect(c,x-6,yy-7,13,2,'#a3815c');lantern(c,x+11,yy+1,t,night);
+    }
   }
   function tree(c,d,r,p,t){
     const {x,y,n}=d,k=n%3;
@@ -584,16 +711,21 @@
   // Traverse actual perpendicular streets. Across districts, trails use the same
   // footbridges as the player, including ragged rows at the edge of the atlas.
   function streets(a,from,to){
-    const points=[[from.x,from.y+5],[from.x,from.y+17]],r=from.r, dest=to.r;
+    const points=[[from.x,from.y+5]],r=from.r,dest=to.r;
     const add=(x,y)=>{const prev=points[points.length-1];if(x!==prev[0]||y!==prev[1])points.push([x,y]);};
-    if(r===dest&&from.y===to.y){add(to.x,to.y+17);add(to.x,to.y+5);return points;}
-    add(r.x+25,from.y+17);
-    if(r!==dest){
-      add(r.x+25,r.gate);
-      if(r.d!==dest.d){add(a.spine,r.gate);add(a.spine,dest.gate);}
-      add(dest.x+25,dest.gate);
+    if(from.lane===to.lane){
+      const step=from.join<=to.join?1:-1;
+      for(let i=from.join;;i+=step){add(...from.lane[i]);if(i===to.join)break;}
+    }else{
+      for(let i=from.join;i>=0;i--)add(...from.lane[i]);
+      if(r!==dest){
+        add(r.x+25,r.gate);
+        if(r.d!==dest.d){add(a.spine,r.gate);add(a.spine,dest.gate);}
+        add(dest.x+25,dest.gate);
+      }
+      for(let i=0;i<=to.join;i++)add(...to.lane[i]);
     }
-    add(dest.x+25,to.y+17);add(to.x,to.y+17);add(to.x,to.y+5);return points;
+    add(to.x,to.y+5);return points;
   }
   function render(s,t){
     const {c,a,player,p}=s,cam={x:Math.round(a.width<W?(a.width-W)/2:clamp(player.x-W*.5,6,a.width-W+8)),y:Math.round(a.height<H?(a.height-H)/2:clamp(player.y-H*.55,-4,a.height-H+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+W+m&&y>=cam.y-m&&y<=cam.y+H+m;
@@ -603,22 +735,13 @@
     for(const r of a.regions){if(r.x>cam.x+W+24||r.x+r.w<cam.x-24||r.y>cam.y+H+32||r.y+r.h<cam.y-24)continue;
       terrain(c,a,r,p,cam,t);
       if(near(r.x+110,r.y+29))actors.push({y:r.y+29,draw:()=>vista(c,r,p,t)});
-      // A few pickets, flower boxes and lamps make the lanes legible at walking speed.
-      for(let j=Math.max(0,Math.floor((cam.y-r.y-90)/56));j<r.rows&&r.y+88+j*56<cam.y+H+8;j++){
-        const yy=r.y+96+j*56;
-        for(let k=Math.max(0,Math.floor((cam.x-r.x-36)/62));k<r.cols&&r.x+39+k*62<cam.x+W+14;k++){
-          if((j+k+r.id)%3===0){const xx=r.x+38+k*62;rect(c,xx,yy-3,18,2,'#9c835c');
-            for(let i=0;i<4;i++){rect(c,xx+i*5,yy-5,2,7,'#b19267');rect(c,xx+i*5,yy-5,2,1,'#e1c68e');}}
-          if((j+k+r.id)%3===1){const lx=r.x+69+k*62;
-            if(lx<r.x+r.w-9)actors.push({y:yy,draw:()=>lantern(c,lx,yy,t,s.theme==='night')});}
-        }
-      }
+      for(const q of r.squares)if(near(q.x,q.y))actors.push({y:q.y-7,draw:()=>squareFurnishing(c,q,p,t,s.theme==='night')});
       ambient(c,a,r,t,near,actors,s.theme==='night');
       for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>tree(c,d,r,p,t)});
       for(const o of r.homes){if(!near(o.x,o.y,50))continue;
         actors.push({y:o.y,draw:()=>building(c,o,t,p,s.theme==='night')});
         const path=o.f.path, n=npcPos(o);
-        actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper)});
+        actors.push({y:n.y,draw:()=>person(c,n.x,n.y,'down',0,o.keeper,s.still?0:t)});
         if(a.guardians.has(o))actors.push({y:o.y+4,draw:()=>boss(c,o,s.still?0:t,s.beaten.has(path))});
         if(o.f.todos)actors.push({y:o.y+6,draw:()=>chest(c,o.x+o.half-2,o.y+6,s.chests.has(path))});
         if(a.cycles.has(path))actors.push({y:o.y+9,draw:()=>portal(c,o.x-o.half+1,o.y+9,t)});
