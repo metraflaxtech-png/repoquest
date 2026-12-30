@@ -29,6 +29,21 @@ const sources={
   'docs/usage.md':'# Read the routing table\n\nCall the parser first.\n',
   'unicode.py':'"""Pick a café table."""\n',
   'hidden-note.js':'/* Run a check. The email is person@example.com. */',
+  'normal.cjs':'exports.Visible = 1;\nmodule.exports.AlsoVisible = 2;',
+  'local-exports.js':'const exports = {};\nexports.Fiction = 1;',
+  'local-module.js':'const module = {exports:{}};\nmodule.exports.Fiction = 1;',
+  'bare-rebinding.cjs':'exports = {};\nexports.Fiction=1;\nmodule.exports.Actual=2;',
+  'module-rebinding.cjs':'module = {exports: {}};\nmodule.exports.Fiction = 1;',
+  'destructured-exports.js':'const { exports } = local();\nexports.Fiction = 1;',
+  'multiple-bindings.js':'let other = 0, exports = {};\nexports.Fiction = 1;',
+  'import-bindings.ts':"import { mock as exports } from './module.js';\nexports.Fiction=1;\nexport const Actual=1;",
+  'destructured-module.js':'const { module } = local();\nmodule.exports.Fiction=1;',
+  'replaced-metadata.cjs':'exports.Fiction=1;\nmodule.exports={ Actual: 1 };',
+  'new-object-alias.cjs':'module.exports={};\nexports.Fiction=1;\nmodule.exports.Actual=2;',
+  'alias-chain.cjs':'exports=module.exports={};\nexports.Actual=1;',
+  'client-id.py':'# Client identifier ABCD EFGH IJKL MNOP QRST UVWX.',
+  'activation.py':'# Activation code AAAA-BBBB-CCCC-DDDD.',
+  'access-code.py':'# Access code for local demo is ABCD EFGH IJKL.',
   'overlong.go':'// '+ 'a'.repeat(300)+'\npackage app\nfunc Read() {}',
 };
 const expected = new Map([
@@ -40,6 +55,11 @@ const expected = new Map([
  ['shadow.cjs',[undefined,['visible']]],['aws.py',[undefined,[]]],['passphrase.py',[undefined,[]]],
  ['spec/router.spec.js',[undefined,['run']]],['bad.py',[undefined,[]]],['late.py',[undefined,[]]],['quoted.mjs',[undefined,[]]],
  ['license.c',[undefined,[]]],['docs/usage.md',['Read the routing table',[]]],['unicode.py',['Pick a café table.',[]]],
+ ['normal.cjs',[undefined,['Visible','AlsoVisible']]],['local-exports.js',[undefined,[]]],['local-module.js',[undefined,[]]],
+ ['bare-rebinding.cjs',[undefined,['Actual']]],['module-rebinding.cjs',[undefined,[]]],['destructured-exports.js',[undefined,[]]],
+ ['multiple-bindings.js',[undefined,[]]],['import-bindings.ts',[undefined,['Actual']]],['destructured-module.js',[undefined,[]]],
+ ['replaced-metadata.cjs',[undefined,[]]],['new-object-alias.cjs',[undefined,[]]],['alias-chain.cjs',[undefined,[]]],
+ ['client-id.py',[undefined,[]]],['activation.py',[undefined,[]]],['access-code.py',[undefined,[]]],
  ['hidden-note.js',[undefined,[]]],['overlong.go',[undefined,['Read']]],
 ]);
 test('bounded keeper notes and explicit exports have the same evidence in both scanners',()=>{

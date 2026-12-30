@@ -162,7 +162,7 @@ function headerSummary(source, lang) {
   else return null;
   row=row.replace(/\x60([A-Za-z][A-Za-z0-9_-]{0,30})\x60/g,'$1').replace(/[ \t]+/g,' ').replace(/^ | $/g,'');
   if([...row].length<4||[...row].length>240||!(/^\p{L}[\p{L}\p{Nd} _.,!?()'’–—-]*$/u.test(row)))return null;
-  if(/copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12}|[a-z0-9_-]{25,}|[0-9]{4,}|\.[a-z]{2,}(?![a-z])/i.test(row))return null;
+  if(/copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|(?:access|activation|verification|recovery|security|device|unlock)[-_ ]?code|client[-_ ]?(?:id|identifier)|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12}|[a-z0-9_-]{25,}|[0-9]{4,}|\.[a-z]{2,}(?![a-z])/i.test(row))return null;
   const sentence=row.split(/(?<=[.!?]) +/,1)[0];return [...sentence].length<=144&&sentence.includes(' ')?sentence:null;
 }
 
@@ -170,6 +170,13 @@ function explicitExports(clean,masks,lang){
   const result=[];
   function add(name){if(name.length<=80&&!result.includes(name)&&result.length<16)result.push(name)}
   const allUses=lang==='Python'?masks.filter(s=>/\b__all__\b/.test(s)):[];
+  // CommonJS aliases can be shadowed, rebound or replaced. Claim names
+  // only when all references to the corresponding binding are simple
+  // property assignments. ES module declarations are independent.
+  const cjs=lang==='JavaScript'||lang==='TypeScript';
+  const refs=cjs?masks.map(line=>line.replace(/\bmodule\s*\.\s*exports\s*\.\s*[A-Za-z_]\w*\s*=(?!=|>)/g,'').replace(/\bexports\s*\.\s*[A-Za-z_]\w*\s*=(?!=|>)/g,'')):[];
+  const moduleSafe=!refs.some(line=>/\bmodule\b/.test(line));
+  const exportsSafe=moduleSafe&&!refs.some(line=>/\bexports\b/.test(line));
   const depth=[];
   for(let i=0;i<masks.length;i++){
     const bare=masks[i];
@@ -189,7 +196,7 @@ function explicitExports(clean,masks,lang){
         const names=/^[ \t]*export[ \t]*(?:type[ \t]+)?\{([^}]{1,512})\}/.exec(bare);
         if(names){for(const part of names[1].split(',')){
           m=/^[ \t]*(?:type[ \t]+)?([A-Za-z_]\w*)(?:[ \t]+as[ \t]+([A-Za-z_]\w*))?[ \t]*$/.exec(part);if(m)add(m[2]||m[1]);
-        }}else{m=/^[ \t]*(?:module\.)?exports\.([A-Za-z_]\w*)[ \t]*=(?!=|>)/.exec(bare);if(m)add(m[1])}
+        }}else{m=/^[ \t]*(module\.)?exports\.([A-Za-z_]\w*)[ \t]*=(?!=|>)/.exec(bare);if(m&&(m[1]?moduleSafe:exportsSafe))add(m[2])}
       }
     }else if(lang==='Python'&&allUses.length===1&&/^__all__[ \t]*=/.test(bare)){
       const m=/^__all__[ \t]*=[ \t]*(?:\[([^\[\]]{0,512})\]|\(([^()]{0,512})\))[ \t]*$/.exec(clean[i]);

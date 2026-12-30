@@ -232,7 +232,7 @@ def header_summary(source, lang):
     row = re.sub(r'[ \t]+', ' ', row).strip(' ')
     if (not 4 <= len(row) <= 240 or not row[0].isalpha()
             or any(not (c.isalpha() or c.isdecimal() or c in " _.,!?()'’–—-") for c in row)): return None
-    if re.search(r'(?:copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12})|[A-Za-z0-9_-]{25,}|\d{4,}|\.[A-Za-z]{2,}(?![A-Za-z])', row, re.I|re.ASCII): return None
+    if re.search(r'(?:copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|(?:access|activation|verification|recovery|security|device|unlock)[-_ ]?code|client[-_ ]?(?:id|identifier)|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12})|[A-Za-z0-9_-]{25,}|\d{4,}|\.[A-Za-z]{2,}(?![A-Za-z])', row, re.I|re.ASCII): return None
     sentence = re.split(r'(?<=[.!?]) +', row, maxsplit=1)[0]
     if len(sentence) > 144 or len(sentence.split(' ')) < 2: return None
     return sentence
@@ -244,6 +244,14 @@ def explicit_exports(clean, masks, lang):
     def add(name):
         if len(name) <= 80 and name not in found and len(found) < 16: found.append(name)
     all_uses = [line for line in masks if re.search(r'\b__all__\b', line, re.ASCII)] if lang == 'Python' else []
+    # CommonJS aliases may be shadowed, rebound or replaced. Only claim
+    # names when references to the corresponding binding are simple
+    # property assignments. ESM declarations are independent.
+    refs = [re.sub(r'\bexports\s*\.\s*'+ID+r'\s*=(?!=|>)', '',
+                   re.sub(r'\bmodule\s*\.\s*exports\s*\.\s*'+ID+r'\s*=(?!=|>)', '', line, flags=re.ASCII),
+                   flags=re.ASCII) for line in masks] if lang in ('JavaScript','TypeScript') else []
+    module_safe = not any(re.search(r'\bmodule\b', line, re.ASCII) for line in refs)
+    exports_safe = module_safe and not any(re.search(r'\bexports\b', line, re.ASCII) for line in refs)
     depth = []
     for line, bare in zip(clean, masks):
         if lang in ('JavaScript','TypeScript','Rust','Go'):
@@ -264,8 +272,8 @@ def explicit_exports(clean, masks, lang):
                         m = re.fullmatch(r'[ \t]*(?:type[ \t]+)?('+ID+r')(?:[ \t]+as[ \t]+('+ID+r'))?[ \t]*', part)
                         if m: add(m[2] or m[1])
                 else:
-                    m = re.match(r'^[ \t]*(?:module\.)?exports\.('+ID+r')[ \t]*=(?!=|>)', bare)
-                    if m: add(m[1])
+                    m = re.match(r'^[ \t]*(module\.)?exports\.('+ID+r')[ \t]*=(?!=|>)', bare)
+                    if m and (module_safe if m[1] else exports_safe): add(m[2])
         elif lang == 'Python' and len(all_uses) == 1 and re.match(r'^__all__[ \t]*=', bare):
             m = re.fullmatch(r"""__all__[ \t]*=[ \t]*(?:\[([^\[\]]{0,512})\]|\(([^()]{0,512})\))[ \t]*""", line)
             if m and (m[1] is not None or ',' in m[2]):
