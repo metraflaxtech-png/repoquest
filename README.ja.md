@@ -1,29 +1,67 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center"><img src="media/banner.svg" width="900" alt="ドット絵の村と森の上に浮かぶ RepoQuest のロゴ"></h1>
+<h1 align="center">RepoQuest</h1>
 
-<p align="center"><strong>コードベースを、ブラウザーで遊べるドット絵の冒険マップに。</strong><br>Claude Code、Codex、Gemini CLI、Grok などのコーディングエージェント向け。API キーは不要です。</p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="RepoQuest で実際のリポジトリを探索する様子"></a></p>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">デモで遊ぶ</a> · <a href="#quickstart">クイックスタート</a> · <a href="#mapping">マップの見方</a> · <a href="#prompts">頼み方の例</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
+<p align="center"><strong>コードベースを、ブラウザーで遊べるドット絵の冒険マップに。</strong></p>
 
-<table align="center">
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">デモで遊ぶ</a> · <a href="#quickstart">クイックスタート</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
+
+### 自分のリポジトリで試す
+
+[Click のマップ](https://metraflaxtech-png.github.io/repoquest/?repo=pallets/click)を開いてみましょう。別の公開リポジトリなら URL の末尾を `?repo=owner/name` に変更します。自分の README にバッジを置くには、次の `owner/name` を置き換えてください。
+
+[![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=metraflaxtech-png/repoquest)
+
+```md
+[![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=owner/name)
+```
+
+<a id="gallery"></a>
+
+## ギャラリー
+
+遊びたいマップを選んでください。この 8 枚は作成済みなので、開くだけなら GitHub API の利用枠を消費しません。
+
+<table>
 <tr>
-<td align="center"><img src="media/repoquest.webp" width="400" alt="RepoQuest のマップを歩く様子"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/click.webp" width="400" alt="Click のマップを歩く様子"><br><strong>Click</strong></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html"><img src="media/repoquest.webp" width="270" alt="RepoQuest のマップ"><br><strong>RepoQuest</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html"><img src="web/worlds/branchweft/card.png" width="270" alt="Branchweft のマップ"><br><strong>Branchweft</strong></a></td>
 </tr>
 <tr>
-<td align="center"><img src="media/lsd.webp" width="400" alt="LSD のマップを歩く様子"><br><strong>LSD</strong></td>
-<td align="center"><img src="media/color.webp" width="400" alt="Color のマップを歩く様子"><br><strong>Color</strong></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html"><img src="media/click.webp" width="270" alt="Click のマップ"><br><strong>Click</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html"><img src="web/worlds/giget/card.png" width="270" alt="Giget のマップ"><br><strong>Giget</strong></a></td>
+</tr>
+<tr>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html"><img src="media/lsd.webp" width="270" alt="LSD のマップ"><br><strong>LSD</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html"><img src="media/color.webp" width="270" alt="Color のマップ"><br><strong>Color</strong></a></td>
+</tr>
+<tr>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html"><img src="web/worlds/pipenv/card.png" width="270" alt="Pipenv のマップ"><br><strong>Pipenv</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html"><img src="web/worlds/pytest-xdist/card.png" width="270" alt="pytest-xdist のマップ"><br><strong>pytest-xdist</strong></a></td>
 </tr>
 </table>
 
-<p align="center"><strong>Click で実際の3問の番人に挑戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、異なる3問に正解して勝利"></p>
+<details>
+<summary>ファイル数とオフライン版 HTML</summary>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="実在する4つのリポジトリのマップと実際の番人への挑戦・勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">フルツアーを見る（MP4）</a></p>
+| マップ | ファイル数 | エリア数 | オフライン HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 66 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 57 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Click](https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html) | 80 | 2 | [HTML](web/worlds/click/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 972 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">インストール不要です。デモで遊んだり、公開 GitHub リポジトリの対象ファイルを最大80件までスキャンしたりできます。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
+</details>
 
-建物の姿は言語、役割、ファイルの大きさによって変わり、番人にもそれぞれ違う外見があります。依存関係の台帳を開いて、記録されたインポートをたどってみましょう。実際のスキャン結果から出題される異なる3問に答え、番人に挑戦できます。マップは HTML ファイルひとつに保存できます。
+<p align="center"><strong>Click で実際の番人に挑戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、異なる3問に正解して勝利"></p>
+
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.0/demo.mp4">v1.3 のツアーを見る（MP4）</a> · <a href="#demo">手元でデモを動かす</a></p>
 
 <a id="quickstart"></a>
 
@@ -34,9 +72,12 @@
 python3 cli/repoquest . -o ../repoquest.html
 ```
 
-ブラウザーで `../repoquest.html` を開きます。先にネットワークを切ってもかまいません。`scan.py` を検索し、そこへ移動して依存関係の台帳を開いてみてください。強調表示される経路は、解決できたインポートを表します。実行時の呼び出し履歴ではありません。地区を結ぶ橋は歩いて渡れます。
+オフラインで `../repoquest.html` を開き、`web/app.mjs` を検索してインポート先をたどってみてください。道が示すのは静的に特定できたインポートで、実行時の呼び出しではありません。
 
-マップをクリックしてから、矢印キーか WASD で移動します。**E** で調査、**/** で検索できます。スマートフォンでは方向パッドと **Inspect** を使います。**Quests** には実在するファイルを対象にした目標があり、ひとつ達成するごとに 25 XP を獲得できます。
+マップをクリックし、WASD または矢印キーで移動します。**E** で調べ、**/** で検索。地面をクリックすると歩き、ミニマップで地区を選ぶと移動できます。タッチ画面ではスティックと **Inspect** を使います。**Quests** で訪れた地区、話した住人、倒した番人を確認できます。音は最初はオフです。
+
+<details>
+<summary>その他の CLI 使用例とスキルの導入</summary>
 
 別のプロジェクトを探索するには、そのディレクトリを指定します。次の例では夜の配色を選び、Git の履歴を含めません。
 ```sh
@@ -66,9 +107,61 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 
 対象プロジェクトで新しいセッションを開き、**このリポジトリを冒険マップにして**と頼んでみてください。CLI だけで使う場合、エージェントは必要ありません。
 
+</details>
+
+## 仕組み
+
+1. **スキャン：**公開 GitHub リポジトリやローカルのチェックアウトをデータとして読み込む。コードは実行しない。
+2. **優先順位付け：**入口や主要なソースパッケージを優先し、テスト、文書などを続ける。大きなファイルは上限以内の先頭部分から地図に載せる。
+3. **配置：**フォルダーを地区に、ファイルを建物に、解決できたインポートを道路に変換する。
+4. **描画：**地図を歩き、住人と話し、番人に挑戦する。世界は単一の HTML に保存できる。
+
+ローカル CLI は `world.json` を生成し、`build.py` で HTML にまとめます。任意の住人の台詞やクエスト名は実際のスキャン結果に基づきます。[データ形式](SCHEMA.md)と[台詞のガイド](skills/repoquest/references/lore-guide.md)も参照してください。
+
+## よくある質問
+
+- **コードはどこに送られますか？** スキャンは手元のブラウザーで行い、データは GitHub から直接取得するため RepoQuest のサーバーには送られません。任意のアクセストークンは現在のブラウザーセッションにだけ保存し、送信先も `api.github.com` に限られます。ブラウザーは公開リポジトリのみ対応し、CLI はローカルで動作します。エクスポートにはパス、シンボル、短いファイル冒頭の説明、ローカル Git 履歴が含まれ得るため、共有前に確認してください。
+- **どのくらい読み込めますか？** ブラウザーでは最大 80 ファイル（または先頭部分）、1 ファイルにつき 128 KiB、デコード後の合計 2 MiB までです。巨大なツリーはサンプリングします。部分読み込みの範囲を表示しますが、依存関係が漏れる場合があります。CLI は対象ファイル 1,000 件、総計 12 MiB までです。
+- **対応言語は？** Python、JavaScript/TypeScript、Go、Rust、Java、C/C++、Ruby、シェル、Markdown、設定ファイルなど。対応する静的構文からインポートを解析するため、実行時の呼び出しはわかりません。
+- **特定のファイルを共有できますか？** **Copy link** で世界を共有し、建物から **Copy building link** または固定コミットの GitHub ソースを開けます。作成済みの地図は再スキャン不要です。ブランチ、タグ、サブフォルダーの URL で対象を絞ることもできます。
+
+[スキャンの上限とプライバシーの詳細](SCHEMA.md#scan-limits-and-privacy)。
+
+## その他の使い方
+
+<a id="mapping"></a>
+
+<details>
+<summary>マップの凡例</summary>
+
+| リポジトリにあるもの | マップ上の姿 | マップ上の例 |
+| --- | --- | --- |
+| トップレベルのフォルダー | ひとつのエリア。ルート直下のファイルにも専用エリアがあります。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
+| ファイル | 調べられる目印。パス、言語、行数、既知のつながりを表示します。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
+| 解決できたローカルインポート | ファイル同士を結ぶ道。両端でパスを確認できます。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
+| 大きなファイルや参照元の多いファイルの一部 | 実際のスキャン結果から出題。実在する選択肢が十分にあれば、4 択の問題になる。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 循環インポート | スキャンで見つかった循環を表すポータル。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
+| TODO・FIXME マーカー | そのファイルのマーカー数に対応する宝箱。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
+| ローカルの Git 履歴で削除されたファイル | 削除されたパスとコミットの件名を刻んだ墓石。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
+| ローカルの Git 履歴に登場する貢献者 | 最近のコミットを表す像。貢献度全体の評価ではありません。 | <img src="media/legend/statue.png" width="96" height="54" alt=""> |
+
+</details>
+
+<a id="prompts"></a>
+
+<details>
+<summary>依頼の例</summary>
+
+- このリポジトリを冒険マップにして、最初に見る場所を教えて。
+- 確認できたインポートをひとつたどって、両端のパスを見せて。
+- TODO の宝箱をひとつ探して、どのファイルのものか教えて。
+
+</details>
+
 <a id="demo"></a>
 
-## デモで遊ぶ
+<details>
+<summary>ブラウザー版を手元で動かす</summary>
 
 チェックアウトしたソースからブラウザー版を試すには、サイトを組み立ててからローカルサーバーを起動します。
 ```sh
@@ -78,61 +171,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 <http://127.0.0.1:8000/> を開き、`owner/repo` または公開 GitHub リポジトリの URL を入力します。マップが開いたら **Download offline HTML** を選んで保存してください。スキャン時は GitHub への接続が必要ですが、保存したファイルはオフラインで遊べます。
 
-<a id="mapping"></a>
+</details>
 
-## マップの見方
-
-| リポジトリにあるもの | マップ上の姿 | マップ上の例 |
-| --- | --- | --- |
-| トップレベルのフォルダー | ひとつのエリア。ルート直下のファイルにも専用エリアがあります。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
-| ファイル | 調べられる目印。パス、言語、行数、既知のつながりを表示します。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
-| 解決できたローカルインポート | ファイル同士を結ぶ道。両端でパスを確認できます。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 大きなファイルや参照元の多いファイルの一部 | 実際のスキャン結果から出題される異なる3問で番人に挑戦。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
-| 循環インポート | スキャンで見つかった循環を表すポータル。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
-| TODO・FIXME マーカー | そのファイルのマーカー数に対応する宝箱。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
-| ローカルの Git 履歴で削除されたファイル | 削除されたパスとコミットの件名を刻んだ墓石。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
-| ローカルの Git 履歴に登場する貢献者 | 最近のコミットを表す像。貢献度全体の評価ではありません。 | <img src="media/legend/statue.png" width="96" height="54" alt=""> |
-
-<a id="prompts"></a>
-
-## 頼み方の例
-
-- このリポジトリを冒険マップにして、最初に見る場所を教えて。
-- `src` フォルダーだけを夜のマップにして。
-- 秋の配色で、いちばん多くのファイルからインポートされている場所に案内して。
-- 確認できたインポートをひとつたどって、両端のパスを見せて。
-- TODO の宝箱をひとつ探して、どのファイルのものか教えて。
-- README 用に PNG のシェアカードと短い GIF を作って。
-- Git 履歴の名前とコミット件名を含めずに、同じマップを作って。
-
-<a id="gallery"></a>
-
-## ギャラリー
-
-特定のコミットから作ったマップは、GitHub を再スキャンせずに遊べます。オフラインで遊ぶには、右端の HTML ファイルをダウンロードしてブラウザーで開いてください。
-
-| マップ | ファイル数 | エリア数 | オフライン HTML |
-| --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 66 | 7 | [HTML](web/worlds/repoquest/index.html) |
-| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
-| [Click](https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html) | 80 | 2 | [HTML](web/worlds/click/index.html) |
-| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
-| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
-| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
-| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
-| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
-
-## 仕組み
-
-```text
-repository → scan.py → world.json → build.py → repoquest.html
-                                      ↑
-                                  lore.json
-```
-
-スキャナーはファイルをデータとして読み、対象プロジェクトのコードを実行しません。ビルダーはマップ、描画処理、スタイルを HTML にまとめます。追加のセリフやクエスト名には、実在するパスのスキャン結果に合うものだけを使えます。[データ形式](SCHEMA.md)と[セリフのガイド](skills/repoquest/references/lore-guide.md)を参照してください。
-
-## クライアント別の設置先
+<details>
+<summary>クライアント別の設置先</summary>
 
 | クライアント | --agent | プロジェクト内のスキル配置先 |
 | --- | --- | --- |
@@ -145,21 +187,25 @@ repository → scan.py → world.json → build.py → repoquest.html
 
 表はインストーラーの配置先を示したもので、クライアントの全バージョンでの動作を保証するものではありません。スキルが見つからない場合は [SKILL.md](skills/repoquest/SKILL.md) の手順か CLI を使用してください。
 
-## 必要な環境と制限
+</details>
 
-- **ブラウザー：** 対象ファイルは最大80件、1ファイル128 KiB、展開後の合計は2 MiBです。マップに対象範囲を表示します。上限内ではソースコードをテスト、ドキュメント、サンプルより先に選びます。より大きなオフラインマップには CLI を使ってください。
-- **ローカル：** 対象のソース・テキストファイルは最大1,000件、合計12 MiBです。静的なインポート、任意の短いファイル冒頭の要約、履歴の取得には範囲の制限があります。共有前にマップを確認してください。
-- 詳しくは [スキャンの制限とプライバシー](SCHEMA.md#scan-limits-and-privacy) をご覧ください。
+<details>
+<summary>画像と動画の書き出し</summary>
 
 **任意の書き出し：** ヘッドレスキャプチャーには通常、Python 版 Playwright とインストール済みの Chromium を使います。[書き出しスクリプト](skills/repoquest/scripts/export_media.py)に `--slicer` を指定して、手元の 3D Slicer の Qt WebEngine を使うこともできます。アニメーションの書き出しには FFmpeg も必要です。プレイやゲーム画面からのカード保存には不要です。出力先には新しいファイル名を指定してください。
 ```sh
 python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif ../tour.gif
 ```
 
-[書き出しガイド](skills/repoquest/references/export.md) · [コントリビューション](CONTRIBUTING.md) · [MIT ライセンス](LICENSE) · [第三者の権利表記](THIRD_PARTY_NOTICES.md)
+</details>
 
-## GitHub スターの記録
+<details>
+<summary>GitHub スターの記録</summary>
 
 ![確認した GitHub の公開スター数](media/star-history.svg)
 
 各点は確認時点の GitHub の公開スター数です。インストール数や利用者数を表すものではありません。 [GitHub のスター一覧](https://github.com/metraflaxtech-png/repoquest/stargazers).
+
+</details>
+
+[書き出しガイド](skills/repoquest/references/export.md) · [コントリビューション](CONTRIBUTING.md) · [MIT ライセンス](LICENSE) · [第三者の権利表記](THIRD_PARTY_NOTICES.md)

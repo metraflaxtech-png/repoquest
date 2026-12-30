@@ -47,16 +47,17 @@ function replay(f) {
     const entry = {path:p, type, mode, sha:oid};
     if (size !== null) entry.size = size;
     if (!original && type === 'blob' && ['100644','100755'].includes(mode)
-        && core.eligible(p) && size <= LIMITS.perFile) {
-      const data = Buffer.alloc(size, 32);
+        && core.eligible(p) && (size <= LIMITS.perFile || core.canSamplePrefix(p))) {
+      const data = Buffer.alloc(Math.min(size,LIMITS.perFile), 32);
       if (f.nontext.includes(p)) data[0] = 0;
       else {
-        const text = Buffer.from((f.modules[p] || []).join('\n'));
-        assert.ok(text.length <= size, 'projection exceeds recorded size: ' + p);
+        const lines=f.modules[p]||[];
+        const text = Buffer.from(lines.join('\n')+(size>LIMITS.perFile&&lines.length?'\n':''));
+        assert.ok(text.length <= data.length, 'projection exceeds recorded size: ' + p);
         text.copy(data);
       }
       bodies.set(p, data);
-      entry.sha = gitBlob(data);
+      if(size<=LIMITS.perFile)entry.sha = gitBlob(data);
     }
     return entry;
   });
@@ -64,17 +65,21 @@ function replay(f) {
   const raw = 'https://raw.githubusercontent.com/' + f.repo + '/' + f.commit + '/';
   const byPath = new Map(tree.map(e=>[e.path,e]));
   function json(value) { return new Response(JSON.stringify(value)); }
-  async function fetcher(url) {
+  async function fetcher(url, options) {
     if (url === prefix) return json({name:f.repo.split('/')[1], default_branch:'recorded', private:false});
     if (url === prefix + '/commits?sha=recorded&per_page=1') return json([{sha:f.commit,commit:{tree:{sha:f.tree}}}]);
     if (url === prefix + '/git/trees/' + f.tree + '?recursive=1') return json({sha:f.tree,truncated:false,tree});
     assert.ok(url.startsWith(raw), 'unexpected request');
     const p = decodeURIComponent(url.slice(raw.length)); attempted.push(p);
     const e = byPath.get(p);
-    assert.ok(e && e.type==='blob' && e.size<=LIMITS.perFile, 'unexpected raw path: ' + p);
+    assert.ok(e && e.type==='blob' && (e.size<=LIMITS.perFile || core.canSamplePrefix(p)), 'unexpected raw path: ' + p);
     const data = original ? readFileSync(path.join(original,f.repo.split('/')[1],p)) : bodies.get(p);
-    assert.equal(data?.length, e.size);
-    assert.equal(gitBlob(data), e.sha);
+    if(original||e.size<=LIMITS.perFile){assert.equal(data?.length,e.size);assert.equal(gitBlob(data),e.sha)}
+    if(e.size>LIMITS.perFile){
+      const range=new Headers(options.headers).get('Range');
+      assert.equal(range,'bytes=0-'+(LIMITS.perFile-1));
+      return new Response(data.subarray(0,LIMITS.perFile),{status:206,headers:{'Content-Range':'bytes 0-'+(LIMITS.perFile-1)+'/'+e.size}});
+    }
     return new Response(data);
   }
   return {fetcher, attempted};
@@ -98,7 +103,10 @@ for (const [name, corePrefix] of samples) {
     assert.ok(sources.length > 0, 'missing real code under ' + corePrefix);
     if (name === 'click') {
       assert.ok(sources.length >= 10, 'expected core package coverage, not one token source file');
-      assert.ok(!files.has('src/click/core.py'), 'oversized source file must still be excluded');
+      const row=world.files.find(r=>r.path==='src/click/core.py');
+      assert.equal(row?.bytes,173671);
+      assert.ok(row.scanned_bytes>0 && row.scanned_bytes<=LIMITS.perFile);
+      assert.ok(row.imports.includes('src/click/decorators.py'), 'bounded core.py import is missing');
     }
     if (name === 'ripgrep') {
       assert.ok(new Set(sources.map(p=>p.split('/')[1])).size >= 4, 'one crate swallowed the whole budget');

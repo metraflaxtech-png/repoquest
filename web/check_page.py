@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 
 def verify(site, executable=None, screenshots=None):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error, sync_playwright
     fixture = b'import helper\n# TODO: add a field\n'
     helper = b'def answer():\n    return 42\n'
     sha, tree = ('a' * 40, 'b' * 40)
@@ -42,9 +42,18 @@ def verify(site, executable=None, screenshots=None):
                 ctx = browser.new_context(viewport={'width': width, 'height': height},
                                           has_touch=width < 500, service_workers='block',
                                           reduced_motion='no-preference')
-                errors, upstream, unexpected = [], [], []
+                errors, upstream, unexpected, blocked = [], [], [], []
+                held, hold_first, local_assets = [], True, set()
                 def route(r):
                     url = r.request.url
+                    if url.startswith(base):
+                        local_assets.add(urlsplit(url).path.rsplit('/', 1)[-1])
+                        if hold_first and url.endswith('/app.mjs'):
+                            held.append(r)
+                            return
+                    if url == pre.replace('fixture', 'slow'):
+                        blocked.append(r)
+                        return  # Hold a real worker request until the player cancels.
                     if url in records:
                         upstream.append(url)
                         body = records[url]
@@ -70,19 +79,25 @@ def verify(site, executable=None, screenshots=None):
                 ctx.route('**/*', route)
                 page = ctx.new_page()
                 page.on('pageerror', lambda exc: errors.append(str(exc)))
-                # Hold exactly one explicit fixture until Cancel aborts it. All
-                # normal requests still use the existing intercepted transport.
-                page.add_init_script("""(() => {
-                  const original=window.fetch;
-                  window.fetch=(url,options)=>{
-                    if(String(url)==='https://api.github.com/repos/atlas/slow')
-                      return new Promise((resolve,reject)=>options.signal.addEventListener('abort',
-                        ()=>reject(new DOMException('Aborted','AbortError')), {once:true}));
-                    return original(url,options);
-                  }
-                })()""")
-                page.goto(base)
+                workers = []
+                page.on('worker', lambda worker: workers.append(worker.url))
+                # Let the shell paint while the application module is still
+                # downloading. Mounting the preview must not move the form.
+                page.goto(base, wait_until='commit')
+                page.locator('#showcase[aria-busy="true"] canvas').wait_for()
+                assert page.locator('#enter-preview').is_disabled()
+                assert page.locator('#preview-motion').is_disabled()
+                initial_top = page.locator('.builder').bounding_box()['y']
+                assert len(held) == 1
+                hold_first = False
+                held[0].fulfill(body=(site / 'app.mjs').read_bytes(),
+                                content_type='text/javascript')
                 if manifest:
+                    page.locator('#enter-preview:enabled').wait_for()
+                    assert not local_assets.intersection({'scan.mjs', 'rank.mjs', 'scan-facts.mjs', 'github.mjs'})
+                    assert abs(page.locator('.builder').bounding_box()['y'] - initial_top) <= 1
+                    assert page.get_by_role('button', name='Play this world:', exact=False).is_visible()
+
                     page.locator('.card').first.wait_for()
                     assert page.locator('.card').count() == len(manifest)
                 else:
@@ -122,8 +137,15 @@ def verify(site, executable=None, screenshots=None):
                     previous = page.locator('#playing').inner_text()
                     page.locator('#repository').fill('atlas/slow')
                     page.locator('#launch').click()
+                    page.locator('#scan-progress').wait_for()
                     page.locator('#cancel').click()
                     page.get_by_text('Scan cancelled.', exact=True).wait_for()
+                    for pending_route in blocked:
+                        try:
+                            pending_route.abort()
+                        except Error:
+                            pass  # Worker termination already cancelled the route.
+                    blocked.clear()
                     assert page.locator('#play').is_visible() and page.locator('#playing').inner_text() == previous
                     page.locator('#repository').fill('atlas/absent')
                     page.locator('#launch').click()
@@ -144,6 +166,28 @@ def verify(site, executable=None, screenshots=None):
                 assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
                 assert 'No history' in page.locator('#readout').inner_text()
                 assert not page.locator('#game .rq-scan').count()
+                # Drive the actual built game after pasting a fixture repository.
+                # The minimap contains a player mark but no animated scenery, so
+                # a changed bitmap is evidence of movement, not of ambient art.
+                canvas = page.locator('#game .rq-scene')
+                mini = page.locator('#game .rq-mini')
+                before = mini.evaluate('c=>c.toDataURL()')
+                canvas.focus()
+                page.keyboard.down('ArrowDown')
+                try:
+                    page.wait_for_function("""s=>document.querySelector('#game .rq-mini').toDataURL()!==s""",
+                                           arg=before, timeout=3000)
+                finally:
+                    page.keyboard.up('ArrowDown')
+                page.keyboard.press('e')
+                # The keeper may be reached directly or from the lodge panel.
+                talk = page.get_by_role('button', name='Talk to keeper', exact=True)
+                if talk.is_visible():
+                    talk.click()
+                page.locator('#game .rq-dialogue').wait_for()
+                assert page.locator('#game .rq-keeper-ledger').count() == 1
+                assert 'XP' in page.locator('#game .rq-score').inner_text()
+                page.get_by_role('button', name='Back to file', exact=True).click()
                 # A report with several warnings must not bump either action below it.
                 page.locator('#readout').evaluate("(e)=>e.append(' '+('A long scan notice. '.repeat(20)))")
                 header = page.locator('#readout').bounding_box()
@@ -175,8 +219,14 @@ def verify(site, executable=None, screenshots=None):
                     if width == 1440:
                         shell = offline.locator('#game>.rq').bounding_box()
                         assert shell['width'] >= width - 2 and abs(shell['height'] - height) <= 2, shell
-                        map_box = offline.locator('.rq-scene').bounding_box()
-                        assert abs(map_box['width'] / map_box['height'] - 16 / 9) < .01
+                    # The standalone camera reframes to its stage. A fixed 16:9
+                    # check would let letterboxing pass and reject a wider atlas.
+                    offline.wait_for_function("""() => {
+                      const canvas=document.querySelector('.rq-scene');
+                      const a=canvas.getBoundingClientRect(), b=canvas.parentElement.getBoundingClientRect();
+                      return Math.abs(a.width-b.width)<=1 && Math.abs(a.height-b.height)<=1 &&
+                        Math.abs(canvas.width/canvas.height-a.width/a.height)<.012;
+                    }""")
                     if screenshots:
                         offline.screenshot(path=str(screenshots / f'offline-{width}.png'))
                     offline.close()
@@ -191,7 +241,8 @@ def verify(site, executable=None, screenshots=None):
                 assert not errors, errors
                 assert not unexpected, unexpected
                 assert len(upstream) == 5, upstream
-                print(f'{width}×{height}: autoplay before input, reduced-motion pause/resume, live play, cancellation, gallery, scan, offline export and no overflow')
+                assert any('scan-worker.mjs' in url for url in workers), workers
+                print(f'{width}×{height}: autoplay before input, reduced-motion pause/resume, live play, cancellation, gallery, pasted scan, walk, keeper, offline export and no overflow')
                 ctx.close()
         finally:
             browser.close()

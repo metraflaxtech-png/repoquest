@@ -20,7 +20,8 @@ jobs:
           - {os: ubuntu-24.04, python: '3.9'}
           - {os: ubuntu-latest, python: '3.13'}
           - {os: windows-latest, python: '3.13'}
-          - {os: macos-15, python: '3.13'}
+          # Public Intel pool avoids the observed ARM runner-acquisition bottleneck.
+          - {os: macos-15-intel, python: '3.13'}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,3 +48,5 @@ jobs:
           python web/stage.py --output "$RUNNER_TEMP/repoquest-site"
           python tests/integration/verify_site.py "$RUNNER_TEMP/repoquest-site" --min-worlds 8 --strict-current-gallery
           python web/check_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
+          python web/check_share.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"
+          python web/check_transport_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"

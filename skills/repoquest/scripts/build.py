@@ -16,6 +16,46 @@ THEMES = ("overworld", "night", "autumn")
 LIMIT = 32 * 1024 * 1024
 
 
+
+RUNTIME_MODULES = ("shared", "styles", "layout", "guardians", "dialogue", "render", "expedition", "game")
+_BINDINGS = r"[A-Za-z_$][A-Za-z0-9_$]*(?:, [A-Za-z_$][A-Za-z0-9_$]*)*"
+_IMPORT = re.compile(rf"import {{ ({_BINDINGS}) }} from '\./([a-z]+)\.mjs';")
+_EXPORT = re.compile(rf"export {{ ({_BINDINGS}) }};")
+
+
+def runtime_source(assets=ASSETS):
+    """Pack our named-import modules into isolated scopes for offline file:// play.
+
+    No compiler, source eval, npm install or dynamic URL resolution. Paths come
+    only from the shipped manifest. Native ES modules use the same source.
+    """
+    modules, definitions = [], {}
+    for name in RUNTIME_MODULES:
+        text = (assets / "runtime" / (name + ".mjs")).read_text("utf-8")
+        body, exports = [], None
+        for line in text.splitlines():
+            if line.startswith("import "):
+                spec = _IMPORT.fullmatch(line)
+                if not spec or not set(spec[1].split(", ")) <= definitions.get(spec[2], set()):
+                    raise ValueError(f"unresolved runtime import in {name}: {line}")
+                body.append(f"const {{ {spec[1]} }} = modules.{spec[2]};")
+            elif line.startswith("export "):
+                spec = _EXPORT.fullmatch(line)
+                if not spec or exports is not None:
+                    raise ValueError(f"unsupported runtime exports in {name}")
+                exports = spec[1]
+            else:
+                body.append(line)
+        if not exports:
+            raise ValueError(f"missing runtime exports in {name}")
+        definitions[name] = set(exports.split(", "))
+        modules.append(f"modules.{name} = (() => {{\n" + "\n".join(body)
+                       + f"\nreturn {{ {exports} }};\n}})();")
+    return ("/* RepoQuest | an atlas you can walk. */\n(function () {\n'use strict';\n"
+            "const modules = Object.create(null);\n" + "\n".join(modules)
+            + "\nconst {mount}=modules.game;\nwindow.RepoQuest=Object.freeze({mount});\n})();\n")
+
+
 def read_json(path, limit=LIMIT):
     with Path(path).open("rb") as stream:
         raw = stream.read(limit + 1)
@@ -43,7 +83,29 @@ def validate_world(world):
         raise ValueError("expected a version 1 world from scan.py")
     fields(world, ("schema_version", "repo", "files", "regions", "cycles", "history", "warnings"))
     repo = world.get("repo", {})
-    fields(repo, ("name", "commit", "total_files", "scanned_files", "truncated"))
+    fields(repo, ("name", "commit", "total_files", "scanned_files", "truncated"), ("github", "tree_sampled"))
+    if "tree_sampled" in repo and type(repo["tree_sampled"]) is not bool:
+        raise ValueError("invalid tree sampling flag")
+    if "github" in repo:
+        source = repo["github"]
+        fields(source, ("repository", "kind"), ("sourcePath", "sourceRef"))
+        if source.get("kind")!="scan" and ("sourcePath" in source or "sourceRef" in source):
+            raise ValueError("only scanned worlds can specify a source scope")
+        if "sourcePath" in source:
+            scope=relative_path(source["sourcePath"])
+            if len(scope)>4096 or any(len(part)>255 for part in scope.split("/")) or any(ord(c)==127 or 0xD800<=ord(c)<=0xDFFF or c==":" for c in scope):
+                raise ValueError("invalid source scope")
+        if "sourceRef" in source:
+            ref=source["sourceRef"]
+            if (not isinstance(ref,str) or not 1<=len(ref)<=512 or any(not part or part.startswith(".") or part.endswith(".lock") for part in ref.split("/"))
+                    or ref.endswith(".") or ".." in ref or "@{" in ref or ref=="@" or any(c.isspace() or ord(c)<33 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF or c in "~^:?*[\\" for c in ref)):
+                raise ValueError("invalid source ref")
+        if (not isinstance(source["repository"], str)
+                or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}", source["repository"])
+                or source["repository"].split("/")[1] in (".", "..")
+                or source["kind"] not in ("gallery", "scan")
+                or not isinstance(repo["commit"], str) or not re.fullmatch(r"[0-9a-fA-F]{40}", repo["commit"])):
+            raise ValueError("invalid public GitHub source")
     if not all(type(repo[k]) is int and repo[k] >= 0 for k in ("scanned_files", "total_files")):
         raise ValueError("invalid repository counts")
     if repo["commit"] is not None and not re.fullmatch(r"[a-fA-F0-9]{7,64}", repo["commit"]):
@@ -65,7 +127,7 @@ def validate_world(world):
     for f in files:
         if not isinstance(f, dict):
             raise ValueError("invalid scanned file")
-        fields(f, ("path", "language", "lines", "todos", "symbols", "imports", "imported_by"), ("bytes", "summary", "exports"))
+        fields(f, ("path", "language", "lines", "todos", "symbols", "imports", "imported_by"), ("bytes", "summary", "exports", "scanned_bytes"))
         if "summary" in f and (not isinstance(f["summary"], str) or not 1 <= len(f["summary"]) <= 144
                                or not all(ch.isprintable() for ch in f["summary"])):
             raise ValueError("invalid file summary")
@@ -77,6 +139,9 @@ def validate_world(world):
                 raise ValueError("invalid file exports")
         if "bytes" in f and (type(f["bytes"]) is not int or f["bytes"] < 0):
             raise ValueError("invalid file size")
+        if "scanned_bytes" in f and (type(f["scanned_bytes"]) is not int or
+                not 0 <= f["scanned_bytes"] < f.get("bytes",0) or f["scanned_bytes"] > 131072):
+            raise ValueError("invalid sampled source length")
         path = relative_path(f.get("path"))
         if path in indexed:
             raise ValueError("duplicate file path")
@@ -140,7 +205,7 @@ def validate_world(world):
 
 def lore_options(f):
     path, lang, lines = f["path"], f["language"], f["lines"]
-    npc = [f"My sign reads {path}.", f"Count my steps: {lines} lines of {lang}.",
+    npc = [f"My sign reads {path}.", (f"I counted {lines} complete lines in the sampled prefix." if "scanned_bytes" in f else f"Count my steps: {lines} lines of {lang}."),
            f"My map shows {len(f['imports'])} local imports.",
            f"{len(f['imported_by'])} files point this way."]
     quests = [f"Visit {path}", f"Inspect {path}"]
@@ -192,7 +257,7 @@ def render(world, theme="overworld", lore=None, assets=ASSETS):
         raise ValueError("unknown theme")
     index = validate_world(world)
     payload = {"world": world, "lore": validate_lore(lore, index), "theme": theme}
-    js = (assets / "runtime/engine.js").read_text("utf-8")
+    js = runtime_source(assets)
     css = (assets / "runtime/engine.css").read_text("utf-8")
     if re.search(r"</script|<!--|<script", js, re.I) or re.search(r"</style", css, re.I):
         raise ValueError("runtime assets contain an unsafe raw-text delimiter")
@@ -279,13 +344,21 @@ def save_html(output, data):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("world", type=Path)
+    ap.add_argument("world", type=Path, nargs="?")
+    ap.add_argument("--print-runtime", action="store_true", help="write the standalone runtime to stdout")
     ap.add_argument("-o", "--output", type=Path, default=Path("repoquest.html"))
     ap.add_argument("--theme", choices=THEMES, default="overworld")
     ap.add_argument("--lore", type=Path, help="optional checked field notes and visit quests")
     ap.add_argument("--lore-options", metavar="SCANNED_PATH", help="print valid lines and quests, without building")
     args = ap.parse_args(argv)
     try:
+        if args.print_runtime:
+            if args.world is not None:
+                ap.error("--print-runtime takes no world")
+            sys.stdout.buffer.write(runtime_source().encode("utf-8"))
+            return 0
+        if args.world is None:
+            ap.error("a world file is required")
         world = read_json(args.world)
         if args.lore_options is not None:
             f = validate_world(world).get(args.lore_options)

@@ -1,7 +1,6 @@
 """Re-record real legend landmarks from pinned offline worlds, including Git history.
 
-Requires a Qt WebEngine renderer from an existing Slicer installation and
-Pillow. Use a clean, ordinary checkout of the documented historical revision
+Requires Playwright/Chromium (or an existing Slicer Qt WebEngine) and Pillow. Use a clean, ordinary checkout of the documented historical revision
 for the archive examples; no clone or network access is performed here.
 """
 import argparse
@@ -10,6 +9,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import runpy
 import os
 from pathlib import Path
 import shutil
@@ -113,6 +113,12 @@ PROBE = r"""
   if(kind==='todo')validity=o=>o.f.todos>0;
   if(kind==='boss')validity=o=>a.guardians.has(o);
   if(validity&&(!o||!validity(o)))o=a.objects.find(validity);
+  if(kind==='boss'){
+    // Some mapped landmarks cannot offer four real choices. Only record a
+    // guardian whose challenge is actually available in the shipping game.
+    const candidates=[...new Set([o,...a.guardians])].filter(Boolean);
+    o=candidates.find(v=>game.fastTravel(v.f.path)&&root.querySelector('[data-rq-action="boss-challenge"]'));
+  }
   if(kind==='grave'||kind==='statue'){
     assert(a.start,'Archive world has no entry');
     game.fastTravel(a.start.f.path);press('Visit archive garden →');press(preferred);
@@ -177,7 +183,7 @@ def native_capture(job):
     root=Path(job["engine"]);engine=root.read_text("utf-8")
     marker="window.RepoQuest=Object.freeze({mount});"
     if engine.count(marker)!=1:raise ValueError("Unexpected runtime export; inspect current engine")
-    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas};")
+    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas};")
     for name,(slug,path) in PREF.items():
         src=job["sources"][slug]
         source=Path(src["html"]);title="Legend "+name
@@ -200,33 +206,76 @@ def native_capture(job):
         evaluate("repoquestGame.destroy(); 'closed'")
     return evaluate("navigator.userAgent")
 
+def chromium_capture(job, executable):
+    """Use the same geometry query, public controls and crop checks as Qt."""
+    from playwright.sync_api import sync_playwright
+    runtime=Path(job["engine"]).read_text("utf-8")
+    marker="window.RepoQuest=Object.freeze({mount});"
+    if runtime.count(marker)!=1:raise ValueError("Unknown runtime export")
+    geometry=runtime.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas};")
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch(headless=True,executable_path=executable)
+        try:
+            for name,(slug,subject) in PREF.items():
+                html=Path(job['sources'][slug]['html']).read_bytes()
+                ctx=browser.new_context(offline=True,service_workers='block',
+                    viewport={'width':960,'height':640})
+                try:
+                    errors=[]
+                    def route(req):
+                        if req.request.url=='https://repoquest.invalid/world' and req.request.is_navigation_request():
+                            req.fulfill(body=html,content_type='text/html; charset=utf-8',
+                                        headers={'Content-Security-Policy': CSP})
+                        else:req.abort('blockedbyclient')
+                    ctx.route('**/*',route)
+                    page=ctx.new_page()
+                    page.on('pageerror',lambda err:errors.append(str(err)))
+                    page.goto('https://repoquest.invalid/world',wait_until='load')
+                    page.wait_for_function('()=>window.repoquestGame && typeof repoquestGame.captureFrameAt==="function"')
+                    page.evaluate(geometry)
+                    info=page.evaluate('([kind, subject])=>('+PROBE+')(kind,subject)',[name,subject])
+                    data=base64.b64decode(info.pop('raw').partition(',')[2],validate=True)
+                    if errors or data[:8]!=b'\x89PNG\r\n\x1a\n':raise ValueError('Legend capture failed: '+name)
+                    dest=Path(job['temp']);(dest/(name+'.png')).write_bytes(data)
+                    (dest/(name+'.json')).write_text(json.dumps(info),encoding='utf-8')
+                finally:ctx.close()
+            return browser.version
+        finally:browser.close()
+
 def run():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkout",type=Path,required=True,help="Exact release-candidate source tree")
     p.add_argument("--worlds",type=Path,required=True,help="Directory containing pinned final worlds")
     p.add_argument("--history-checkout",type=Path,required=True,help="Clean ordinary Branchweft at "+ARCHIVE_SHA)
-    p.add_argument("--slicer",required=True,help="Installed Slicer executable")
+    renderer=p.add_mutually_exclusive_group()
+    renderer.add_argument("--slicer",help="Installed Slicer executable")
+    renderer.add_argument("--browser",help="Installed Chromium executable (default: Playwright Chromium)")
     p.add_argument("--output",type=Path,required=True,help="New directory for eight crops and provenance")
     args=p.parse_args();root=args.checkout.resolve();out=args.output.resolve()
     if out.exists() or args.output.is_symlink():p.error("Choose a new output directory")
-    exe=shutil.which(args.slicer)
-    if not exe:p.error("Slicer executable not found")
+    exe=shutil.which(args.slicer) if args.slicer else None
+    if args.slicer and not exe:p.error("Slicer executable not found")
     from PIL import Image
     out.parent.mkdir(parents=True,exist_ok=True)
-    engine=root/"skills/repoquest/assets/runtime/engine.js";runtime_sha=sha(engine.read_bytes())
+    assemble=runpy.run_path(str(root/"skills/repoquest/scripts/build.py"))["runtime_source"]
+    runtime=assemble().encode("utf-8");runtime_sha=sha(runtime)
     with tempfile.TemporaryDirectory(prefix="rq-legend-",dir=out.parent) as temp:
         work=Path(temp);archive=work/"archive.html";sources=source_pin(root,args.worlds.resolve(),{"checkout":args.history_checkout.resolve(),"output":archive})
+        engine=work/"runtime.js";engine.write_bytes(runtime)
         job={"engine":str(engine),"sources":sources,"temp":str(work)}
-        jobfile=work/"job.json";jobfile.write_text(json.dumps(job),encoding="utf-8")
-        env={**os.environ,"REPOQUEST_LEGEND_JOB":str(jobfile),"HOME":temp,"USERPROFILE":temp,
-             "XDG_CONFIG_HOME":temp,"XDG_CACHE_HOME":temp,"XDG_DATA_HOME":temp,
-             "QT_QPA_PLATFORM":os.environ.get("QT_QPA_PLATFORM","offscreen"),
-             "QTWEBENGINE_CHROMIUM_FLAGS":"--disable-background-networking --disable-gpu --disable-component-update --disable-sync"}
-        proc=subprocess.run([exe,"--no-main-window","--no-splash","--disable-modules","--disable-settings","--ignore-slicerrc",
-                             "--python-script",str(Path(__file__).resolve())],env=env,capture_output=True,text=True,errors="replace",timeout=120)
-        resultfile=work/"result.json"
-        result=json.loads(resultfile.read_text("utf-8")) if resultfile.exists() else {}
-        if proc.returncode or not result.get("ok"):raise ValueError("Native capture failed: "+str(result.get("error") or proc.stderr[-500:]))
+        if not args.slicer:
+            chromium_capture(job,args.browser)
+        else:
+            jobfile=work/"job.json";jobfile.write_text(json.dumps(job),encoding="utf-8")
+            env={**os.environ,"REPOQUEST_LEGEND_JOB":str(jobfile),"HOME":temp,"USERPROFILE":temp,
+                 "XDG_CONFIG_HOME":temp,"XDG_CACHE_HOME":temp,"XDG_DATA_HOME":temp,
+                 "QT_QPA_PLATFORM":os.environ.get("QT_QPA_PLATFORM","offscreen"),
+                 "QTWEBENGINE_CHROMIUM_FLAGS":"--disable-background-networking --disable-gpu --disable-component-update --disable-sync"}
+            proc=subprocess.run([exe,"--no-main-window","--no-splash","--disable-modules","--disable-settings","--ignore-slicerrc",
+                                 "--python-script",str(Path(__file__).resolve())],env=env,capture_output=True,text=True,errors="replace",timeout=120)
+            resultfile=work/"result.json"
+            result=json.loads(resultfile.read_text("utf-8")) if resultfile.exists() else {}
+            if proc.returncode or not result.get("ok"):raise ValueError("Native capture failed: "+str(result.get("error") or proc.stderr[-500:]))
         stage=work/"legend";stage.mkdir();manifest={}
         for name,(slug,_) in PREF.items():
             src=sources[slug]
@@ -243,7 +292,7 @@ def run():
                             "source_html_sha256":src["source_html_sha256"],"runtime_sha256":runtime_sha,
                             "image_sha256":sha(dest.read_bytes())}
         (stage/"sources.json").write_text(json.dumps(manifest,ensure_ascii=True,indent=2)+"\n",encoding="utf-8")
-        if sha(engine.read_bytes())!=runtime_sha:raise ValueError("Runtime changed during recording")
+        if sha(assemble().encode("utf-8"))!=runtime_sha:raise ValueError("Runtime changed during recording")
         stage.rename(out)
     print("Recorded all eight real legend crops:",out)
 

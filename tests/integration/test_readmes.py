@@ -2,6 +2,7 @@
 from html.parser import HTMLParser
 import hashlib
 import json
+import runpy
 import os
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = ("README.md", "README.zh-TW.md", "README.zh-CN.md", "README.ja.md", "README.ko.md")
 HERO = ("repoquest", "click", "lsd", "color")
-RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4"
+RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.0/demo.mp4"
 
 
 def digest(path):
@@ -142,8 +143,10 @@ class Readmes(unittest.TestCase):
             self.assertRegex(info["commit"], r"^[a-f0-9]{40}$")
         manifest = json.loads((ROOT/"media/capture-manifest.json").read_text("utf-8"))
         gallery=json.loads((ROOT/"web/gallery.json").read_text("utf-8"))
+        runtime=runpy.run_path(str(ROOT/"skills/repoquest/scripts/build.py"))["runtime_source"]()
+        runtime_digest=hashlib.sha256(runtime.encode("utf-8")).hexdigest()
         for kind, info in source.items():
-            self.assertEqual(info["runtime_sha256"],digest(ROOT/"skills/repoquest/assets/runtime/engine.js"))
+            self.assertEqual(info["runtime_sha256"],runtime_digest)
             self.assertRegex(info["source_html_sha256"],r"^[a-f0-9]{64}$")
             if kind in ("grave","statue"):
                 self.assertEqual(info["repo"],"metraflaxtech-png/branchweft")
@@ -181,7 +184,7 @@ class Readmes(unittest.TestCase):
         self.assertIn(shape,((768,432),(800,450)))
         self.assertLess(gif.stat().st_size,3*1024*1024)
         self.assertGreaterEqual(count,40)
-        self.assertGreaterEqual(time,500)
+        self.assertTrue(600<=time<=1000)
         self.assertEqual((gif.stat().st_size,digest(gif)),(manifest["bytes"]["media/demo.gif"],manifest["sha256"]["media/demo.gif"]))
         self.assertEqual(manifest["sha256"]["release/demo.gif"],digest(gif))
         for name in NAMES:
@@ -193,6 +196,33 @@ class Readmes(unittest.TestCase):
                 self.assertEqual(parser.images.count("media/" + slug + ".webp"), 1, name)
             self.assertEqual(parser.images.count("media/demo.gif"),1,name)
             self.assertIn(RELEASE,parser.hrefs,name)
+
+    def test_first_screen_badge_and_gallery_links_in_every_translation(self):
+        base = "https://metraflaxtech-png.github.io/repoquest/"
+        entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
+        badge = f"[![Explore in RepoQuest]({base}badge.svg)]({base}?repo=owner/name)"
+        self.assertTrue((ROOT / "web/badge.svg").is_file())
+        for name in NAMES:
+            with self.subTest(name=name):
+                data = (ROOT / name).read_text("utf-8")
+                intro, _, gallery = data.partition('<a id="gallery"></a>')
+                self.assertTrue(gallery)
+                self.assertIn('`?repo=owner/name`', intro[:2000])
+                self.assertIn(base + "?repo=pallets/click", intro[:2000])
+                self.assertIn("```md\n" + badge + "\n```", intro)
+                self.assertLess(intro.index('src="media/demo.gif"'), intro.index("?repo="))
+                grid = gallery.split('<table', 1)[1].split('</table>', 1)[0]
+                cells = re.findall(r"<td[^>]*>(.*?)</td>", grid, re.S)
+                self.assertEqual(len(cells), len(entries))
+                for row, cell in zip(entries, cells):
+                    tags = Anchors()
+                    tags.feed(cell)
+                    self.assertEqual(tags.hrefs, [base + "worlds/" + row["slug"] + "/index.html"])
+                    self.assertEqual(len(tags.images), 1)
+                    self.assertTrue((ROOT / tags.images[0]).is_file())
+                self.assertIn("api.github.com", data)
+                for label in ("Copy link", "Copy building link"):
+                    self.assertIn(label, data)
 
     def test_gallery_rows_match_staged_worlds(self):
         entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
@@ -237,7 +267,29 @@ class Readmes(unittest.TestCase):
             self.assertGreater(manifest["bytes"]["release/"+key],0)
             self.assertRegex(manifest["sha256"]["release/"+key],r"^[a-f0-9]{64}$")
             self.assertEqual(manifest["videos"][key]["size"],[768,432])
-            self.assertTrue(45<=manifest["videos"][key]["seconds"]<=75)
+            self.assertEqual(manifest["videos"][key]["seconds"],75)
+            self.assertEqual(manifest["videos"][key]["frames"],900)
+        safe=manifest["safe_area"]; movie=safe["chapters"]; fight=safe["encounter"]
+        self.assertEqual(set(movie),set(manifest["chapters"]))
+        self.assertTrue(all(c["min_safe_margin"]>=8 and c["tour_frames"]==108 and c["slate_frames"]==12
+                            for c in movie.values()))
+        self.assertGreaterEqual(fight["min_safe_margin"],8)
+        self.assertEqual(fight["frames"],180)
+        self.assertEqual(sum(c["tour_frames"]+c["slate_frames"] for c in movie.values())+fight["frames"],safe["source_frames"])
+        self.assertEqual(safe["source_frames"],900)
+        intro=manifest["intro"]; events=intro["events"]
+        self.assertEqual((intro["repo"],intro["commit"]),("pallets/click",manifest["source_commits"]["click"]))
+        self.assertEqual(intro["gif_sha256"],manifest["sha256"]["media/demo.gif"])
+        self.assertEqual(intro["frames"],8*intro["fps"])
+        self.assertTrue(6<=intro["seconds"]<=10)
+        self.assertEqual([e["phase"] for e in events[:4]],["paste","world","walk","keeper"])
+        self.assertTrue(events[2]["moved"]);self.assertTrue(events[3]["dialogue"])
+        self.assertTrue(events[-1]["heading"].startswith("Victory"))
+        for i,e in enumerate(events[4:-1],1):
+            self.assertEqual(e["phase"],"guardian-"+str(i))
+            self.assertEqual(len(set(e["choices"])),4)
+            self.assertIn(e["verified_answer"],e["choices"])
+
 
     def test_recorded_encounter_receipt_matches_scan(self):
         manifest=json.loads((ROOT/"media/capture-manifest.json").read_text("utf-8"))
@@ -263,6 +315,8 @@ class Readmes(unittest.TestCase):
         rounds=proof["rounds"]
         self.assertEqual([r["round"] for r in rounds],[1,2,3])
         self.assertEqual(len({r["field"] for r in rounds}),3)
+        self.assertIn(proof["guardian_quest_target"],{f["path"] for f in world["files"]})
+        rewarded = int(proof["guardian_quest_target"] == proof["path"])
         q0=rounds[0]["question"]
         for i,r in enumerate(rounds,1):
             field=r["field"]
@@ -277,7 +331,8 @@ class Readmes(unittest.TestCase):
             else:self.fail("unknown recorded question")
             self.assertEqual(set(r["values"]),actual)
             choices=set(r["choices"])
-            self.assertGreaterEqual(len(choices),2)
+            self.assertEqual(len(choices),4)
+            self.assertNotIn(r["correct_answer"].casefold(),r["prompt"].casefold())
             if field in ("imports","imported_by"): universe={r["path"] for r in world["files"]}-{f["path"]}
             elif field=="export":universe={v for x in world["files"] for v in x.get("exports",[])}
             elif field=="symbol":universe={v["name"] for x in world["files"] for v in x.get("symbols",[])}
@@ -291,7 +346,8 @@ class Readmes(unittest.TestCase):
             self.assertEqual((q["xp"],q["quests_done"]),(q0["xp"],q0["quests_done"]))
             self.assertEqual(correct["answered"],i)
             self.assertEqual(correct["phase"],"victory" if i==3 else "hit")
-            self.assertEqual((correct["xp"],correct["quests_done"]),(q0["xp"]+(25 if i==3 else 0),q0["quests_done"]+(1 if i==3 else 0)))
+            self.assertEqual(correct["guardians_beaten"],q0["guardians_beaten"]+int(i==3))
+            self.assertEqual((correct["xp"],correct["quests_done"]),(q0["xp"]+25*rewarded*int(i==3),q0["quests_done"]+rewarded*int(i==3)))
             if i==1:
                 self.assertIn(r["wrong_answer"],choices-actual)
                 wrong=r["wrong"]
@@ -300,6 +356,7 @@ class Readmes(unittest.TestCase):
         victory,replay=rounds[-1]["correct"],proof["replay"]
         self.assertTrue(victory["cleared"])
         self.assertTrue(replay["cleared"])
+        self.assertEqual(replay["guardians_beaten"],victory["guardians_beaten"])
         self.assertEqual(replay["phase"],"cleared")
         self.assertEqual((replay["xp"],replay["quests_done"]),(victory["xp"],victory["quests_done"]))
         self.assertGreaterEqual(proof["frames"],150)

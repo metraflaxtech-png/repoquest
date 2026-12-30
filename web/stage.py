@@ -9,7 +9,7 @@ import runpy
 import shutil
 
 ASSETS = (
-    'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'site.css',
+    'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
     'mark.svg', 'runtime/engine.js', 'runtime/hero.mjs',
     'runtime/engine.css', 'runtime/pack.mjs',
 )
@@ -35,11 +35,8 @@ def versioned_assets(output):
     return folder
 
 
-def featured_world(entries, files, builder):
+def shelf_world(item, files, builder):
     """Read the same pinned, standalone scan that appears on the public shelf."""
-    if not entries:
-        return None
-    item = next((row for row in entries if row['slug'] == 'repoquest'), entries[0])
     source = files['worlds/' + item['slug'] + '/index.html']
     if source.stat().st_size > 64 * 1024 * 1024:
         raise ValueError('Featured gallery world is too large')
@@ -51,6 +48,7 @@ def featured_world(entries, files, builder):
     if not isinstance(payload, dict) or set(payload) != {'world', 'theme', 'lore'}:
         raise ValueError('Invalid featured world payload')
     world = payload['world']
+    world['repo']['github'] = {'repository': item['repo'], 'kind': 'gallery'}
     index = builder['validate_world'](world)
     builder['validate_lore'](payload['lore'], index)
     if (payload['theme'] not in builder['THEMES'] or not index or
@@ -67,8 +65,8 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'github.mjs', 'wayfinder.svg', 'mark.svg')},
-        **{'runtime/' + f: runtime / f for f in ('engine.js', 'engine.css')},
+        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{'runtime/' + f: runtime / f for f in ('engine.css',)},
         'gallery.json': gallery_dir / 'gallery.json',
     }
     if files['gallery.json'].is_symlink():
@@ -97,15 +95,24 @@ def stage(output, gallery_dir=None):
         if src.is_symlink() or not src.is_file():
             raise ValueError('Missing staged asset: ' + name)
     builder = runpy.run_path(str(runtime.parents[1] / 'scripts' / 'build.py'))
-    hero = featured_world(entries, files, builder)
+    shelf = {row['slug']: shelf_world(row, files, builder) for row in entries}
+    hero = shelf.get('repoquest', next(iter(shelf.values()), None))
     output.mkdir(parents=True, exist_ok=True)
     for name, src in files.items():
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
+    # Keep share links and standalone downloads on the same reviewed snapshot.
+    for slug, payload in shelf.items():
+        dst = output / 'worlds' / slug
+        (dst / 'world.json').write_text(builder['script_json'](payload), encoding='utf-8')
+    shutil.copyfile(web / 'badge.svg', output / 'badge.svg')
+    js = builder['runtime_source']()
+    (output / 'runtime/engine.js').write_bytes(js.encode('utf-8'))
     pack = {key: path.read_text(encoding='utf-8') for key, path in {
-        'template': runtime.parent / 'template.html', 'js': runtime / 'engine.js',
+        'template': runtime.parent / 'template.html',
         'css': runtime / 'engine.css'}.items()}
+    pack['js'] = js
     # Local project assets only. A click can export without fetching anything.
     (output / 'runtime/pack.mjs').write_text('export default ' + json.dumps(pack) + ';\n', encoding='utf-8')
     # Treat repository facts as JSON data, not object-literal syntax in a module.

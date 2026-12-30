@@ -93,7 +93,8 @@ def record(repo, commit, license_path, checkout_root, tree_root):
         rows.append([p, entry["type"], entry["mode"], entry["sha"], entry.get("size")])
         if p == license_path:
             license_text = checked_bytes(checkout / p, entry).decode()
-        if entry["type"] != "blob" or entry["mode"] not in ("100644", "100755") or entry["size"] > 131072:
+        large_click_core = repo == "pallets/click" and p == "src/click/core.py"
+        if entry["type"] != "blob" or entry["mode"] not in ("100644", "100755") or (entry["size"] > 131072 and not large_click_core):
             continue
         if Path(p).suffix not in {".py", ".pyi", ".js", ".ts", ".mjs", ".cjs", ".tsx", ".jsx", ".rs"}:
             continue
@@ -106,7 +107,11 @@ def record(repo, commit, license_path, checkout_root, tree_root):
         if "\0" in src:
             nontext.append(p)
             continue
-        items = facts(p, src)
+        if large_click_core:
+            from record_core import projection
+            items = projection(p, data)
+        else:
+            items = facts(p, src)
         if items:
             projections[p] = items
     payload = dict(repo=repo, commit=commit, tree=tree["sha"], rows=rows,

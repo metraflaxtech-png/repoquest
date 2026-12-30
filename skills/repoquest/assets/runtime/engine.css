@@ -63,3 +63,17 @@
 .rq-keeper-ledger{margin:10px 0;font:12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
 .rq-keeper-ledger dt{margin:6px 0 1px;font-weight:700;color:#586452}
 .rq-keeper-ledger dd{margin:0;padding:0 0 5px;border-bottom:1px solid var(--line);color:#344b40}
+
+.rq a.rq-rowbtn{display:block;text-decoration:underline;text-underline-offset:.18em}.rq-share-url{min-width:0;max-width:100%;flex:1 1 14rem}
+.rq .rq-map-button{position:absolute;top:10px;right:10px;padding:0;border:2px solid #dcc597;outline:2px solid #364c48;background:#335247;line-height:0;min-width:44px;min-height:44px}
+.rq .rq-map-button:focus-visible{outline:3px solid #ffdf82;outline-offset:2px}
+.rq .rq-map-button .rq-mini{position:static;display:block;width:72px;height:48px;border:0;outline:0}
+.rq-start-hint{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);padding:3px 8px;background:#213938ed;color:#fff4d3;font:11px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none;animation:rq-hint 6s forwards}
+@keyframes rq-hint{0%,75%{opacity:1}100%{opacity:0}}
+.rq-stick{display:none}
+@media(pointer:coarse),(max-width:600px){
+ .rq .rq-map-button{right:7px;top:7px}.rq .rq-map-button .rq-mini{width:60px;height:40px}
+ .rq-pad{grid-template-columns:62px repeat(4,minmax(35px,48px));align-items:center}
+ .rq-stick{grid-column:1;grid-row:1;position:relative;width:60px;height:60px;border:2px solid #9bae91;background:#314945;border-radius:50%;display:grid;place-items:center;touch-action:none;user-select:none}
+ .rq-stick-nub{width:24px;height:24px;pointer-events:none;border-radius:50%;background:#e9cc8e;border:2px solid #ffeab7}
+}

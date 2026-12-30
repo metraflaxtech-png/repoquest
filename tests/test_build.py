@@ -2,6 +2,7 @@ import importlib.util
 import json
 from html.parser import HTMLParser
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -55,6 +56,23 @@ class Document(HTMLParser):
 
 
 class BuildTests(unittest.TestCase):
+    def test_offline_runtime_resolves_only_shipped_module_exports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp)
+            shutil.copytree(build.ASSETS / "runtime", assets / "runtime")
+            source = assets / "runtime" / "dialogue.mjs"
+            original = source.read_text("utf-8")
+            for bad_import in ("import { absent } from './shared.mjs';",
+                               "import { read } from 'outside';"):
+                with self.subTest(bad_import=bad_import):
+                    source.write_text(bad_import + "\n" + original, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "unresolved runtime import"):
+                        build.runtime_source(assets)
+            source.write_text(original, encoding="utf-8")
+            js = build.runtime_source(assets)
+            self.assertEqual(js, build.runtime_source())
+            self.assertIn("<script>" + js + "</script>", build.render(fixture()))
+
     def test_facts_roundtrip_with_markup_and_unicode(self):
         w = fixture()
         dangerous_text = "</ScRiPt> & @@JS@@ 東京\u2028"

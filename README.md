@@ -1,29 +1,67 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center"><img src="media/banner.svg" width="900" alt="RepoQuest wordmark above a pixel-art village and forest"></h1>
+<h1 align="center">RepoQuest</h1>
 
-<p align="center"><strong>Turn a codebase into a pixel-art quest you can play in your browser.</strong><br>For Claude Code, Codex, Gemini CLI, Grok and other coding agents. No API key needed.</p>
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="Explore and play a real repository in RepoQuest"></a></p>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#mapping">What it makes</a> · <a href="#prompts">Prompts</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><strong>Turn a codebase into a pixel-art quest you can play in your browser.</strong></p>
 
-<table align="center">
+<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
+
+### Try your repo
+
+Open [Click’s world](https://metraflaxtech-png.github.io/repoquest/?repo=pallets/click). To map another public repo, use `?repo=owner/name`. Replace `owner/name` in this badge to share yours:
+
+[![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=metraflaxtech-png/repoquest)
+
+```md
+[![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=owner/name)
+```
+
+<a id="gallery"></a>
+
+## Gallery
+
+Pick a world to play. These eight maps are already built, so opening one doesn’t use your GitHub API quota.
+
+<table>
 <tr>
-<td align="center"><img src="media/repoquest.webp" width="400" alt="Walk through RepoQuest as a pixel-art world"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/click.webp" width="400" alt="Walk through Click as a pixel-art world"><br><strong>Click</strong></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html"><img src="media/repoquest.webp" width="270" alt="Explore RepoQuest"><br><strong>RepoQuest</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html"><img src="web/worlds/branchweft/card.png" width="270" alt="Explore Branchweft"><br><strong>Branchweft</strong></a></td>
 </tr>
 <tr>
-<td align="center"><img src="media/lsd.webp" width="400" alt="Walk through LSD as a pixel-art world"><br><strong>LSD</strong></td>
-<td align="center"><img src="media/color.webp" width="400" alt="Walk through Color as a pixel-art world"><br><strong>Color</strong></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html"><img src="media/click.webp" width="270" alt="Explore Click"><br><strong>Click</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html"><img src="web/worlds/giget/card.png" width="270" alt="Explore Giget"><br><strong>Giget</strong></a></td>
+</tr>
+<tr>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html"><img src="media/lsd.webp" width="270" alt="Explore LSD"><br><strong>LSD</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html"><img src="media/color.webp" width="270" alt="Explore Color"><br><strong>Color</strong></a></td>
+</tr>
+<tr>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html"><img src="web/worlds/pipenv/card.png" width="270" alt="Explore Pipenv"><br><strong>Pipenv</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html"><img src="web/worlds/pytest-xdist/card.png" width="270" alt="Explore pytest-xdist"><br><strong>pytest-xdist</strong></a></td>
 </tr>
 </table>
 
-<p align="center"><strong>A real three-question guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
+<details>
+<summary>File counts and offline HTML downloads</summary>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="Four repository worlds, then a real boss challenge and victory"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">Watch the full tour (MP4)</a></p>
+| World | Files | Regions | Offline HTML |
+| --- | ---: | ---: | --- |
+| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 66 | 7 | [HTML](web/worlds/repoquest/index.html) |
+| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 57 | 6 | [HTML](web/worlds/branchweft/index.html) |
+| [Click](https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html) | 80 | 2 | [HTML](web/worlds/click/index.html) |
+| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
+| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
+| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
+| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 972 | 10 | [HTML](web/worlds/pipenv/index.html) |
+| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
 
-<p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Play the demo, or scan up to 80 eligible files of a public GitHub repository. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
+</details>
 
-Explore buildings shaped by language, role and file size, and meet distinct keepers. Open the dependency ledger to follow recorded imports. Source files are prioritized before tests, docs and examples when fitting a capped map. Challenge a guardian with three different questions about the real scan. Save the world as a single HTML file.
+<p align="center"><strong>A real guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
+
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.0/demo.mp4">Watch the v1.3 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
 
 <a id="quickstart"></a>
 
@@ -34,9 +72,12 @@ From the root of a RepoQuest checkout, try the tool on itself. You need Python 3
 python3 cli/repoquest . -o ../repoquest.html
 ```
 
-Open `../repoquest.html` in a browser. You can disconnect first. Search for `scan.py`, travel to it and open its dependency ledger. The highlighted trails show resolved imports, not runtime calls. Bridges between districts let you walk across the map.
+Open `../repoquest.html` offline. Search for `web/app.mjs` and follow one of its imports. Roads represent resolved imports, not runtime calls.
 
-Click the map to focus it. Walk with the arrow keys or WASD; press **E** to inspect and **/** to search. On a phone, use the direction pad and **Inspect**. Open **Quests** to see actual file targets. Each completed objective earns 25 XP.
+Controls: focus the map, then walk with WASD or the arrow keys. **E** inspects; **/** searches. Click the ground to walk or the minimap to travel. On touchscreens, use the stick and **Inspect**. **Quests** tracks your visits, conversations and battles. Sound starts muted.
+
+<details>
+<summary>More CLI examples and optional skill setup</summary>
 
 To explore a neighboring checkout instead, point the command at its directory. This example uses the night palette and omits Git history:
 ```sh
@@ -66,9 +107,61 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 
 Open a new session in the target project and ask: **Turn this repo into a quest.** The CLI route above does not need an agent.
 
+</details>
+
+## How it works
+
+1. **Scan.** Read a public GitHub tree or a local checkout as data; never execute its code.
+2. **Rank.** Keep entry points and source packages first, then tests, docs and other eligible files. Large files can be mapped from a bounded prefix.
+3. **Layout.** Turn folders into districts, files into buildings and resolved imports into roads.
+4. **Render.** Walk the map, meet keepers, challenge guardians and save a standalone HTML world.
+
+The local CLI produces `world.json` and packs it into HTML with `build.py`. Optional quest titles and keeper lines must match the actual scan. See the [data format](SCHEMA.md) and [lore guide](skills/repoquest/references/lore-guide.md).
+
+## FAQ
+
+- **Where does my code go?** Browser scans run in your browser; repository data comes directly from GitHub. No RepoQuest server receives it. The optional token is stored only in this browser session and sent only to `api.github.com`. Only public repositories are scanned in the browser. The CLI works locally. Maps may include paths, symbols, brief file-header text and local Git history, so check exported files before sharing.
+- **How much is mapped?** The browser accepts up to 80 files or prefixes, with 128 KiB per file or prefix and a 2 MiB total decoded-byte budget. Huge trees are sampled. A partial-file marker describes the bytes actually read: routes may be missing. The CLI maps up to 1,000 eligible files within 12 MiB.
+- **Which languages work?** Among others, Python, JavaScript/TypeScript, Go, Rust, Java, C/C++, Ruby, shell scripts, Markdown and configuration files. Import links come from supported static syntax, not runtime execution.
+- **Can I share a specific file?** Use **Copy link** for the world. Inspect a building for **Copy building link** or its pinned source on GitHub. A known prebuilt map can open without a fresh scan. Use a branch/tag or subfolder URL to narrow a browser scan.
+
+[Full scan limits and privacy notes](SCHEMA.md#scan-limits-and-privacy).
+
+## Optional setup and reference
+
+<a id="mapping"></a>
+
+<details>
+<summary>Map legend</summary>
+
+| In the repository | In the world | Field guide |
+| --- | --- | --- |
+| Top-level folder | A region; files at the root share a region of their own. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
+| File | An inspectable landmark with its path, language, line count and known connections. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
+| Resolved local import | A route between files. Inspect either end to read the paths. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
+| Selected large or heavily imported files | A playable guardian encounter using recorded scan facts and four choices per question, when there are enough real alternatives. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| Circular imports | A portal marking a cycle in the scanned graph. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
+| TODO or FIXME markers | A chest tied to that file's marker count. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
+| Deleted file in local Git history | A gravestone with the deleted path and a commit subject. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
+| Contributor in local Git history | A statue representing recent commits, not a total contribution score. | <img src="media/legend/statue.png" width="96" height="54" alt=""> |
+
+</details>
+
+<a id="prompts"></a>
+
+<details>
+<summary>Example prompts</summary>
+
+- Turn this repo into a quest. Show me where to start.
+- Follow one resolved import. Tell me the two paths it connects.
+- Find a TODO chest and show me which file it belongs to.
+
+</details>
+
 <a id="demo"></a>
 
-## Play a demo
+<details>
+<summary>Run the browser demo locally</summary>
 
 To try the browser demo from a checkout, stage the site and start a local server:
 ```sh
@@ -78,61 +171,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 
 Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub repository URL. When the world opens, choose **Download offline HTML** to keep it. A fresh scan needs a connection to GitHub; the downloaded file does not.
 
-<a id="mapping"></a>
+</details>
 
-## What it makes
-
-| In the repository | In the world | Field guide |
-| --- | --- | --- |
-| Top-level folder | A region; files at the root share a region of their own. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
-| File | An inspectable landmark with its path, language, line count and known connections. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
-| Resolved local import | A route between files. Inspect either end to read the paths. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| Selected large or heavily imported files | A playable guardian encounter with three different questions from the scan. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
-| Circular imports | A portal marking a cycle in the scanned graph. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
-| TODO or FIXME markers | A chest tied to that file's marker count. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
-| Deleted file in local Git history | A gravestone with the deleted path and a commit subject. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
-| Contributor in local Git history | A statue representing recent commits, not a total contribution score. | <img src="media/legend/statue.png" width="96" height="54" alt=""> |
-
-<a id="prompts"></a>
-
-## Prompts
-
-- Turn this repo into a quest. Show me where to start.
-- Build a night map of just the `src` folder.
-- Make an autumn world and take me to the file with the most incoming imports.
-- Follow one resolved import. Tell me the two paths it connects.
-- Find a TODO chest and show me which file it belongs to.
-- Make a PNG share card and a short GIF for the README.
-- Build the same world without names or subjects from Git history.
-
-<a id="gallery"></a>
-
-## Gallery
-
-Play these pinned worlds with no GitHub scan. To play offline, download the corresponding HTML file in the last column and open it in a browser.
-
-| World | Files | Regions | Offline HTML |
-| --- | ---: | ---: | --- |
-| [RepoQuest](https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html) | 66 | 7 | [HTML](web/worlds/repoquest/index.html) |
-| [Branchweft](https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html) | 56 | 6 | [HTML](web/worlds/branchweft/index.html) |
-| [Click](https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html) | 80 | 2 | [HTML](web/worlds/click/index.html) |
-| [Giget](https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html) | 32 | 5 | [HTML](web/worlds/giget/index.html) |
-| [LSD](https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html) | 73 | 6 | [HTML](web/worlds/lsd/index.html) |
-| [Color](https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html) | 79 | 4 | [HTML](web/worlds/color/index.html) |
-| [Pipenv](https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html) | 967 | 10 | [HTML](web/worlds/pipenv/index.html) |
-| [pytest-xdist](https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html) | 62 | 7 | [HTML](web/worlds/pytest-xdist/index.html) |
-
-## How it works
-
-```text
-repository → scan.py → world.json → build.py → repoquest.html
-                                      ↑
-                                  lore.json
-```
-
-The scanner reads files as data. It does not run the project's code. The builder packs the map, renderer and styles into the HTML. Optional NPC lines and quest titles must match facts for an actual path. See the [data format](SCHEMA.md) and [lore guide](skills/repoquest/references/lore-guide.md).
-
-## Works with
+<details>
+<summary>Client install paths</summary>
 
 | Client | --agent | Project-local skill directory |
 | --- | --- | --- |
@@ -145,21 +187,25 @@ The scanner reads files as data. It does not run the project's code. The builder
 
 These are installer destinations, not a certification of every client version. If a client doesn't discover the skill, follow [SKILL.md](skills/repoquest/SKILL.md) or use the CLI.
 
-## Requirements and limits
+</details>
 
-- **Browser:** up to 80 eligible files, 128 KiB per file and 2 MiB decoded in total. The map shows coverage; for a larger offline map, use the CLI.
-- **Local:** up to 1,000 eligible text/source files and 12 MiB. Static imports, optional short file-header summaries and history are bounded; inspect a map before sharing it.
-- See the [scan limits and privacy details](SCHEMA.md#scan-limits-and-privacy).
+<details>
+<summary>Optional media export</summary>
 
 **Optional capture:** headless export normally uses Python Playwright and an installed Chromium. The [export script](skills/repoquest/scripts/export_media.py) can instead use an existing 3D Slicer Qt WebEngine with `--slicer`. Animation also needs FFmpeg. None of these are needed to play a world or save a card from the game. Pick new output filenames:
 ```sh
 python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif ../tour.gif
 ```
 
-[Export guide](skills/repoquest/references/export.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+</details>
 
-## Star history
+<details>
+<summary>GitHub star history</summary>
 
 ![Observed public GitHub star counts](media/star-history.svg)
 
 Each point is a checked public GitHub count, not an install or usage metric. [GitHub stargazers](https://github.com/metraflaxtech-png/repoquest/stargazers).
+
+</details>
+
+[Export guide](skills/repoquest/references/export.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

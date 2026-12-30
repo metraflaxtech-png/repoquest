@@ -1,5 +1,165 @@
 {
   "schema_version": 3,
+  "safe_area": {
+    "source_frames": 900,
+    "chapters": {
+      "repoquest": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 239,
+        "max_caption_rows": 3,
+        "min_safe_margin": 15
+      },
+      "click": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 262,
+        "max_caption_rows": 4,
+        "min_safe_margin": 15
+      },
+      "lsd": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 216,
+        "max_caption_rows": 2,
+        "min_safe_margin": 15
+      },
+      "color": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 216,
+        "max_caption_rows": 2,
+        "min_safe_margin": 15
+      },
+      "branchweft": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 239,
+        "max_caption_rows": 3,
+        "min_safe_margin": 15
+      },
+      "giget": {
+        "tour_frames": 108,
+        "slate_frames": 12,
+        "slate_lines": 15,
+        "checked_caption_lines": 216,
+        "max_caption_rows": 2,
+        "min_safe_margin": 15
+      }
+    },
+    "encounter": {
+      "frames": 180,
+      "text_lines": 2532,
+      "min_safe_margin": 18
+    }
+  },
+  "intro": {
+    "schema_version": 1,
+    "repo": "pallets/click",
+    "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "source_html_sha256": "b86591254ce370b5e23602f7326d9c74ca8bcb61bcdea8b50c7f95d4c9ea9e1e",
+    "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "size": [
+      768,
+      432
+    ],
+    "fps": 10,
+    "frames": 80,
+    "seconds": 8.0,
+    "events": [
+      {
+        "phase": "paste",
+        "start": 0,
+        "frames": 10,
+        "repo": "pallets/click"
+      },
+      {
+        "phase": "world",
+        "start": 10,
+        "frames": 10,
+        "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+        "readout": "fb0a8e1a \u00b7 2 regions. Showing 80 of 219 eligible files. Browser limits applied; use the local CLI for a larger map (up to 1,000 files). No history in browser scans. Large source files show facts from a bounded prefix. Browser request budget omitted eligible files; use the local CLI for a larger map."
+      },
+      {
+        "phase": "walk",
+        "start": 20,
+        "frames": 10,
+        "moved": true
+      },
+      {
+        "phase": "keeper",
+        "start": 30,
+        "frames": 12,
+        "dialogue": "\u201cLook inside this lodge for class Sentinel and function __repr__. To see who imports this file, open src/click/core.py.\u201d"
+      },
+      {
+        "phase": "guardian-1",
+        "start": 42,
+        "frames": 9,
+        "path": "src/click/core.py",
+        "prompt": "Which file does this one import on the map?",
+        "choices": [
+          "src/click/globals.py",
+          "src/click/testing.py",
+          "src/click/_compat.py",
+          "src/click/_textwrap.py"
+        ],
+        "verified_answer": "src/click/globals.py"
+      },
+      {
+        "phase": "guardian-2",
+        "start": 51,
+        "frames": 9,
+        "path": "src/click/core.py",
+        "prompt": "Which file imports this one on the map?",
+        "choices": [
+          "tests/integration/test_termui/test_prompt.py",
+          "src/click/globals.py",
+          "tests/typing/typing_edit.py",
+          "tests/typing/typing_options.py"
+        ],
+        "verified_answer": "src/click/globals.py"
+      },
+      {
+        "phase": "guardian-3",
+        "start": 60,
+        "frames": 10,
+        "path": "src/click/core.py",
+        "prompt": "Which declaration is recorded in this file?",
+        "choices": [
+          "exit",
+          "_get_words",
+          "resolve_command",
+          "l2a"
+        ],
+        "verified_answer": "exit"
+      },
+      {
+        "phase": "victory",
+        "start": 70,
+        "frames": 10,
+        "heading": "Victory \u00b7 Cinderwing",
+        "score": "25 XP \u00b7 1/7 quests"
+      }
+    ],
+    "replay": "offline GitHub responses derived from the pinned public Git tree",
+    "requests": 83,
+    "scanned_html_sha256": "a12a944a8b0ae4193807bb0ea50dead97e184f4c9ded9862d4c9a765945b4fa9",
+    "scanned_files": 80,
+    "decoded_frames": 80,
+    "distinct": 80,
+    "bytes": 1178682,
+    "gif_sha256": "7ad49f7eb8b01b78bebfb7128afe6ef1c6767ff157903f9cbb195a137e0ae322"
+  },
   "hero_worlds": [
     "repoquest",
     "click",
@@ -16,57 +176,64 @@
   ],
   "chapter_seconds": 10,
   "source_html_sha256": {
-    "repoquest": "2f744e110f3f9de9f2320ce519a0100a94b026b7a9d598fcf98932db3ff6e2a1",
-    "branchweft": "6bd05b52ddba9a84edb0e4cc191218905f66240b6e02d15324a8f5598610693d",
-    "click": "0bf720667cd139f65583dc89f1b22cc8c3499a62c09b1ba5897845dfbc7f0bab",
-    "giget": "be1563cda8bb71ca05afbef1250b2ee4409f45992c178cc21fc915d09dd0b024",
-    "lsd": "38f2118fff967cdd1514b82d7e969d44a4195e08cbf77060b2543b2f81a673e4",
-    "color": "4df3e725443803bb80ab7e2b19ee2d8ce5a893f4e7af49b43aa15ec2e9346d81",
-    "pipenv": "4d774cb2b9e4c85235d780c0f0c348879726fa136bb081e34bd7c58c85f05ea4",
-    "pytest-xdist": "fd4ec72a1d7f79e57720d30395536543d8cebbe465b6ec9d91e75f802ec54409"
+    "repoquest": "dfbabbdec6bfd65b5ac03b82908ebaf1562acbfa08ec6791e9fc158c7f8a7e98",
+    "branchweft": "d0200bb8c79f5e1bfe9d540f595f8d92c610df6c0ac50482d86f883f674211a9",
+    "click": "b86591254ce370b5e23602f7326d9c74ca8bcb61bcdea8b50c7f95d4c9ea9e1e",
+    "giget": "093bf40f1d7f81201ba91b4b28faf024fcdf39983c0c961b831d56e5fce03fde",
+    "lsd": "f76bfe0d64fa34f5aaa09c67de3e5ecc90a44cdd9b39fae11bad341736fb9654",
+    "color": "fc4474221cfc608e568daf878df699dd0e308bae2ae1a528310d8e5a720e2b3f",
+    "pipenv": "560d37fdefd5ac6f9104a251e3952db3bfb3d791ba702282e0b3127f543f7fdf",
+    "pytest-xdist": "4cbe63b71a67bf2bacd40ac91f9ffbc6b2eceecf26bfa899183e7fcefecc000e"
   },
   "runtime_files_sha256": {
-    "runtime/engine.css": "c8c2d68a207050396a1b9c335cb77d56cf502c74a3afe7d6225c9e5ee36a18f0",
-    "runtime/engine.js": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
-    "template.html": "f23c5c97252d5b432de0d3cbd7bbb87769601ac4b2fa18785f3692f16268cd66"
+    "runtime/dialogue.mjs": "f34d5898806904a90f66b20270e0d93ad7232e4aa81201824b97e406c2b6cb51",
+    "runtime/engine.css": "7eaa01cc165390d75d7db83a67dc7a17dcd1f7aa40c07e054f5a61d3b2fdcec8",
+    "runtime/expedition.mjs": "87da6cf886ff159501276354e367e01d494208e100e442a68bb60c9c1512abf2",
+    "runtime/game.mjs": "d785d99eb8652b9944788ab4d5905dd614d3df2fac858cb4b32a670143355677",
+    "runtime/guardians.mjs": "ba5088257fc14ff5e73ed1f6b1d117b20eaac88d43bb055ab00489511061a3e2",
+    "runtime/layout.mjs": "cb61d346b9020ab28a481767c237f78590671680db6243ea9393085460097dd9",
+    "runtime/render.mjs": "24040c83322b11da720a8ae105ddef8d55d866c4826d3c038edf4644630f06cb",
+    "runtime/shared.mjs": "3a0c78b4400b474f4554efaed2030f0f7fd1dee172ef244bd287a1efc2b12e7b",
+    "runtime/styles.mjs": "1837c746accb00bb51002668f372e10d2a821cc61fb85ab76c728b928f2da384",
+    "template.html": "f4a0cb603b41080bbd470f69057505beac3282dabad215bc33ec04a240bf0f8f"
   },
   "bytes": {
-    "media/boss.webp": 99186,
-    "media/click.webp": 436382,
-    "media/color.webp": 247888,
-    "media/demo.gif": 2839416,
-    "media/lsd.webp": 436002,
-    "media/repoquest.webp": 401272,
-    "release/demo.gif": 2839416,
-    "release/demo.mp4": 1964047,
-    "release/demo.webm": 2042123,
-    "worlds/branchweft/card.png": 61546,
-    "worlds/click/card.png": 61713,
-    "worlds/color/card.png": 59074,
-    "worlds/giget/card.png": 59406,
-    "worlds/lsd/card.png": 61363,
-    "worlds/pipenv/card.png": 64444,
-    "worlds/pytest-xdist/card.png": 63439,
-    "worlds/repoquest/card.png": 63813
+    "media/boss.webp": 96950,
+    "media/click.webp": 466910,
+    "media/color.webp": 169248,
+    "media/demo.gif": 1178682,
+    "media/lsd.webp": 436150,
+    "media/repoquest.webp": 395032,
+    "release/demo.gif": 1178682,
+    "release/demo.mp4": 1919168,
+    "release/demo.webm": 1931327,
+    "worlds/branchweft/card.png": 61363,
+    "worlds/click/card.png": 63852,
+    "worlds/color/card.png": 60144,
+    "worlds/giget/card.png": 61942,
+    "worlds/lsd/card.png": 63193,
+    "worlds/pipenv/card.png": 64718,
+    "worlds/pytest-xdist/card.png": 64777,
+    "worlds/repoquest/card.png": 64816
   },
   "sha256": {
-    "media/boss.webp": "f1efeab56d9329cac0358f21f4d5de898da4495bbee50d0e46c9a9457ad91e1a",
-    "media/click.webp": "0e5d4de19ed952f2459ae80a19cb844e04354948d2238f53f1ceb704da23d43c",
-    "media/color.webp": "40d655e2be99467b8627e704336045691f58dd8db587453c9708ca9001a81254",
-    "media/demo.gif": "254fe4d2821595fb4a9e87f4144297d981655a5303280d133424620b01fa67fb",
-    "media/lsd.webp": "4afdd2d9741c5af728532c1c2c070a25745770358549caf3253a4467d46de87a",
-    "media/repoquest.webp": "03113011bf7395bf89c259fb443cdeb0a4d3f1425bad9db28d944d134877298a",
-    "release/demo.gif": "254fe4d2821595fb4a9e87f4144297d981655a5303280d133424620b01fa67fb",
-    "release/demo.mp4": "336357dd5e51465bbc7a32ac3e75814dc5ad284209234befd95b160d5eb05e9e",
-    "release/demo.webm": "ece85f2b89223670d695a3d22edaa3d4c6e8e5b93da007827610e5e1e46c3a7d",
-    "worlds/branchweft/card.png": "1e0289399a7f0cf53298e9d9f4c81614255caae1efc9c64249612567745dfe26",
-    "worlds/click/card.png": "17147e609b90559835a53902be7b667f30c40e570e59be5edd6688cbb2a55e65",
-    "worlds/color/card.png": "7114a7c1e21fe77f84515ddb7bf164cf10be4499c6123be11a63bdd79212ba33",
-    "worlds/giget/card.png": "0ad6b314d35d325f99ec9a51b99c551613ec7d8f04d5e997e7a2931a87496a29",
-    "worlds/lsd/card.png": "a59ee1f961704e8783da5f3480346db97fa2f2495b199fc51d45cbaae25bd00a",
-    "worlds/pipenv/card.png": "797ecefe8cf3e0255f8b0fd8213f1db4f0b1a3dba717d0578093ba6642e646d4",
-    "worlds/pytest-xdist/card.png": "18b5d731658ba1de4e74e4fb5d25fec78aa3026667feb3ebe90153a689174bac",
-    "worlds/repoquest/card.png": "2f39a5e652093d23f32bd74ebb647ef1732c344e04f46f4de19b9fca98a1d462"
+    "media/boss.webp": "7b8ffb3da9303a4c08a9cc7329fb952ef10a161354d5c92d5f217950a3d7abfc",
+    "media/click.webp": "717674631ff822a7ab143711089d4e876b559c76b015b2ca14fa26610586f653",
+    "media/color.webp": "0d4330f19ae594b9ac4f4a287483e6492b561e4193bf411c503b43493ad1995a",
+    "media/demo.gif": "7ad49f7eb8b01b78bebfb7128afe6ef1c6767ff157903f9cbb195a137e0ae322",
+    "media/lsd.webp": "8acd00aa4d57df2d6b367f0e2fa6935290753f9345861cb77d3ff406d1ce3b11",
+    "media/repoquest.webp": "c3c17047440dc6fddbe1ba6738b3d60ab78ab73c7c32060326ab2be182b142f3",
+    "release/demo.gif": "7ad49f7eb8b01b78bebfb7128afe6ef1c6767ff157903f9cbb195a137e0ae322",
+    "release/demo.mp4": "a0ea087f3e881897d0537e9b6de0171efce0101aba11929fb83c413eccf55c32",
+    "release/demo.webm": "9b89511d4addbd83ca30adf4940253fa084f21e2ec6fc5bdef7564ceb9788ac5",
+    "worlds/branchweft/card.png": "329975af6731d422838c1a39222f786a8b85a167f081491f02fdadd76bbb2961",
+    "worlds/click/card.png": "f68a5d972e061c137af5937cfe7546aaec2cab969634f8cc7f2ab95e4cff6802",
+    "worlds/color/card.png": "969d6f0701439c080f40d521a51d4c6ed65fa4b730835b55e5100b48b5ae1218",
+    "worlds/giget/card.png": "23d669ba454cf328114d5cdcfd817b95784319e94824fde5ee0152c073122928",
+    "worlds/lsd/card.png": "a642af9bd989c67ef581f3723c9e1add2283facea350b16b6bc071db6f789e97",
+    "worlds/pipenv/card.png": "b7e610e53a7b6ae46bc673715c4e520bd879c0fa835829a121c2f8a6005e20ba",
+    "worlds/pytest-xdist/card.png": "cb51a1f35e3e6b1d74d5456b96465a171a6c710ebdfbb4563762f99a83080d0a",
+    "worlds/repoquest/card.png": "f76f803e79b1a317dc064d6d45b946224f8e225059385f1b7b56c62d677a8ee6"
   },
   "images": {
     "media/boss.webp": {
@@ -74,8 +241,8 @@
         768,
         432
       ],
-      "frames": 173,
-      "distinct": 127,
+      "frames": 175,
+      "distinct": 129,
       "seconds": 14.999
     },
     "worlds/repoquest/card.png": {
@@ -191,9 +358,9 @@
         768,
         432
       ],
-      "frames": 128,
-      "distinct": 127,
-      "seconds": 16.0
+      "frames": 80,
+      "distinct": 80,
+      "seconds": 8.0
     }
   },
   "videos": {
@@ -219,24 +386,32 @@
   "boss_receipt": {
     "slug": "click",
     "source_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
-    "source_html_sha256": "0bf720667cd139f65583dc89f1b22cc8c3499a62c09b1ba5897845dfbc7f0bab",
-    "path": "src/click/types.py",
+    "source_html_sha256": "b86591254ce370b5e23602f7326d9c74ca8bcb61bcdea8b50c7f95d4c9ea9e1e",
+    "path": "src/click/core.py",
+    "guardian_quest_target": "src/click/core.py",
     "rounds": [
       {
         "round": 1,
         "field": "imports",
         "values": [
-          "src/click/_compat.py",
+          "src/click/_base_utils.py",
+          "src/click/_utils.py",
+          "src/click/decorators.py",
           "src/click/exceptions.py",
+          "src/click/formatting.py",
+          "src/click/globals.py",
           "src/click/shell_completion.py",
+          "src/click/termui.py",
+          "src/click/types.py",
           "src/click/utils.py"
         ],
         "choices": [
-          "src/click/_base_utils.py",
-          "src/click/__init__.py",
-          "src/click/shell_completion.py"
+          "src/click/globals.py",
+          "src/click/testing.py",
+          "src/click/_compat.py",
+          "src/click/_textwrap.py"
         ],
-        "correct_answer": "src/click/shell_completion.py",
+        "correct_answer": "src/click/globals.py",
         "prompt": "Which file does this one import on the map?",
         "question": {
           "phase": "question",
@@ -244,6 +419,7 @@
           "answered": 0,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 0,
           "cleared": false
         },
@@ -253,16 +429,18 @@
           "answered": 1,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 2,
           "cleared": false
         },
-        "wrong_answer": "src/click/_base_utils.py",
+        "wrong_answer": "src/click/testing.py",
         "wrong": {
           "phase": "wrong",
           "round": 1,
           "answered": 0,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 1,
           "cleared": false
         }
@@ -272,16 +450,24 @@
         "field": "imported_by",
         "values": [
           "src/click/__init__.py",
-          "src/click/termui.py",
-          "tests/test_info_dict.py",
+          "src/click/decorators.py",
+          "src/click/exceptions.py",
+          "src/click/globals.py",
+          "src/click/shell_completion.py",
+          "src/click/testing.py",
+          "src/click/types.py",
+          "tests/test_context.py",
+          "tests/test_defaults.py",
+          "tests/test_deprecations.py",
           "tests/test_shell_completion.py"
         ],
         "choices": [
-          "tests/unit/test__termui_impl/test_Editor.py",
-          "tests/test_info_dict.py",
-          "tests/unit/test__compat/test__is_jupyter_kernel_output.py"
+          "tests/integration/test_termui/test_prompt.py",
+          "src/click/globals.py",
+          "tests/typing/typing_edit.py",
+          "tests/typing/typing_options.py"
         ],
-        "correct_answer": "tests/test_info_dict.py",
+        "correct_answer": "src/click/globals.py",
         "prompt": "Which file imports this one on the map?",
         "question": {
           "phase": "hit",
@@ -289,6 +475,7 @@
           "answered": 1,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 2,
           "cleared": false
         },
@@ -298,29 +485,63 @@
           "answered": 2,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 3,
           "cleared": false
         }
       },
       {
         "round": 3,
-        "field": "subject",
+        "field": "symbol",
         "values": [
-          "Drop support for Python 3.10"
+          "Context",
+          "ParameterSource",
+          "__enter__",
+          "__exit__",
+          "__init__",
+          "_check_nested_chain",
+          "_close_with_exception_info",
+          "_complete_visible_commands",
+          "_default_map_has",
+          "_echo_aborted",
+          "_format_deprecated_label",
+          "_format_deprecated_suffix",
+          "_outside_click_stacklevel",
+          "abort",
+          "augment_usage_errors",
+          "batch",
+          "call_on_close",
+          "close",
+          "command_path",
+          "ensure_object",
+          "exit",
+          "fail",
+          "find_object",
+          "find_root",
+          "iter_params_for_processing",
+          "lookup_default",
+          "make_formatter",
+          "meta",
+          "scope",
+          "sort_key",
+          "to_info_dict",
+          "with_resource"
         ],
         "choices": [
-          "Move unit tests into unit folder. Document organization and naming convention.",
-          "Update the changelog, docs and docstrings for 9.0",
-          "Drop support for Python 3.10"
+          "exit",
+          "_get_words",
+          "resolve_command",
+          "l2a"
         ],
-        "correct_answer": "Drop support for Python 3.10",
-        "prompt": "What is its latest recorded commit subject?",
+        "correct_answer": "exit",
+        "prompt": "Which declaration is recorded in this file?",
         "question": {
           "phase": "hit",
           "round": 3,
           "answered": 2,
           "xp": 0,
           "quests_done": 0,
+          "guardians_beaten": 0,
           "attempts": 3,
           "cleared": false
         },
@@ -330,6 +551,7 @@
           "answered": 3,
           "xp": 25,
           "quests_done": 1,
+          "guardians_beaten": 1,
           "attempts": 4,
           "cleared": true
         }
@@ -341,6 +563,7 @@
       "answered": 3,
       "xp": 25,
       "quests_done": 1,
+      "guardians_beaten": 1,
       "attempts": 0,
       "cleared": true
     },
@@ -350,18 +573,18 @@
       768,
       432
     ],
-    "sha256": "f1efeab56d9329cac0358f21f4d5de898da4495bbee50d0e46c9a9457ad91e1a"
+    "sha256": "7b8ffb3da9303a4c08a9cc7329fb952ef10a161354d5c92d5f217950a3d7abfc"
   },
   "click_road_witness": {
     "origin": "src/click/__init__.py",
     "destination": "src/click/decorators.py",
-    "core_roads": 40,
+    "core_roads": 57,
     "selected_files": 80,
     "eligible_files": 219
   },
-  "runtime_sha256": "e80d1d8aa0baa5ffc11265865996b00d0e4f7e4301cb998b53ac3116511cfa13",
+  "runtime_sha256": "53216224c0ef4acf254c26a637171bf774a0c29ca97917636aafba7e66c3c7e1",
   "source_commits": {
-    "repoquest": "de6b83cb722540627fc45b0e5c0f3838164d1653",
+    "repoquest": "738df62d1988b6516fd09567cfff207db0d07061",
     "branchweft": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
     "click": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
     "giget": "6c7b1abae564fcbe763cc8dc40fd8551af33a79c",
@@ -370,5 +593,5 @@
     "pipenv": "a42928b23e8edaa7c45122162ca3bb06467e8572",
     "pytest-xdist": "a0764f3e6c86183a5549b040295ba0e8b326e087"
   },
-  "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) QtWebEngine/5.15.2 Chrome/83.0.4103.122 Safari/537.36"
+  "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36"
 }

@@ -1,6 +1,6 @@
 # Recorded repository scans
 
-These fixtures exercise the browser's real transport, selection and import resolution without making network requests in CI. Each gzip JSON contains the entire recursive GitHub tree for a pinned public commit: path, type, mode, original object ID and byte length. Directory entries have no byte length. The license text from the same revision is included in the recording.
+These fixtures exercise the browser's real transport, selection and import resolution without making network requests in CI. Each of the five original recordings below contains the entire recursive GitHub tree for a pinned public commit: path, type, mode, original object ID and byte length. Directory entries have no byte length. The license text from the same revision is included in the recording.
 
 | Repository | Commit | Tree entries | Core path |
 | --- | --- | ---: | --- |
@@ -12,7 +12,7 @@ These fixtures exercise the browser's real transport, selection and import resol
 
 The default replay is **not a copy of upstream source**. It encodes observed module declarations, pads each projected blob to its original byte length, and calculates its own object ID before it goes through the production verifier. Privacy filters, request limits, path ordering, per-file and aggregate byte limits, and verification of the bytes returned are still active. The projection is for testing selection and roads, not line counts, narrative, or media.
 
-To compare against full, unmodified source offline, set `REPOQUEST_RECORDED_SOURCES` to a directory containing the five pinned checkouts, named `click`, `is`, `requests`, `express` and `ripgrep`. Use unmodified Git blob bytes (no newline conversion). The same tests then use the **original** tree IDs and verify that each read matches.
+To compare against full, unmodified source offline, set `REPOQUEST_RECORDED_SOURCES` to a directory containing the five pinned checkouts, named `click`, `is`, `requests`, `express` and `ripgrep`. Use unmodified Git blob bytes (no newline conversion). The same tests then use the **original** tree IDs. The fixture harness checks complete original files against their tree IDs, even when the production transport requests only a prefix. A prefix response on its own does not verify the full Git blob.
 
 ```sh
 node --test tests/test_recorded_scans.mjs
@@ -22,3 +22,22 @@ REPOQUEST_RECORDED_SOURCES=/path/to/checkouts node --test tests/test_recorded_sc
 The `is` snapshot contains five TypeScript files. There are only **four distinct local file-to-file imports** across the entire revision, including the tests. A repeated import/export of the same target counts once; external package imports are not local roads. The test asserts the four exact pairs rather than manufacturing ten.
 
 To regenerate the recordings, save each pinned tree's GitHub `GET /repos/{owner}/{repo}/git/trees/{tree_sha}?recursive=1` response to `TREE_JSON_PARENT/{repo}.json` and run `python tests/fixtures/recorded-scans/record.py CHECKOUT_PARENT TREE_JSON_PARENT`. The recorder checks each commit and root tree against the checkout and verifies blob IDs before extracting facts. Do not replace a recording with current default-branch data.
+
+
+## Core package recordings
+
+The seven `*.core.json.gz` fixtures are bounded **package slices**, not whole-repository tree captures or network benchmarks. They contain a pinned commit, root tree ID, original license text and path, and up to 112 source paths with each original blob ID, byte length and compact syntax facts. Within each scope, selection orders files by directory depth, then path; the scanner still applies its 80-file and 2 MiB budgets. Source implementations are not copied into the tests.
+
+| Pinned revision | Scope |
+| --- | --- |
+| [Next.js](https://github.com/vercel/next.js/tree/0197fe2c843eaedd7e39cfef8f8fb9e86351842c/packages/next/src/server/app-render) | `packages/next/src/server/app-render` |
+| [VS Code](https://github.com/microsoft/vscode/tree/19d8695c7850ce9de247e151530a3effdb22649f/src/vs/base/common) | `src/vs/base/common` |
+| [Rust](https://github.com/rust-lang/rust/tree/b0e6c1421e0f4ff5f5ea58798c3e3448e2353e16/compiler/rustc_ast/src) | `compiler/rustc_ast/src` |
+| [Django](https://github.com/django/django/tree/f0c5318930dc1e3ec43fbba909c98e943210189c/django/db/models) | `django/db/models` |
+| [Cobra](https://github.com/spf13/cobra/tree/7e347144575b042e329f09a3d14110197f6d293a) | Go source, tests and `go.mod` |
+| [Zod](https://github.com/colinhacks/zod/tree/43ef1883df72bf73116cd49c5f9e5be057a6ced1/packages/zod/src/v4/core) | `packages/zod/src/v4/core` |
+| [Gson](https://github.com/google/gson/tree/e44a74aa314719656369f5f6773fe0d358f8a8cd/gson/src/main/java/com/google/gson) | `gson/src/main/java/com/google/gson` |
+
+`node --test tests/test_core_slices.mjs` checks exact import witnesses and at least ten distinct local links in each slice. With `REPOQUEST_CORE_SOURCES=/path/to/bare-repositories`, it reads the original blobs instead and verifies every hash and byte length before scanning. Provide `next.js.git`, `vscode.git`, `rust.git`, `django.git`, `cobra.git`, `zod.git` and `gson.git` with each pinned revision and selected blobs already present. Run `python tests/fixtures/recorded-scans/record_core.py /path/to/bare-repositories` to regenerate. For partial clones, `--prefetch` explicitly fetches the selected blobs from their configured origin. Neither mode executes code from the recorded projects.
+
+The ordinary Click tree replay also covers the 173,671-byte `src/click/core.py` (blob `661cbb7b008bd99a91d25630087f734af999409f`). Its bounded prefix includes the import of `help_option` from `.decorators`. The production output preserves the original file size and separately records the observed complete-line bytes.
