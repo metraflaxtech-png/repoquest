@@ -45,5 +45,5 @@ jobs:
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -x "$CHROME"
           python web/stage.py --output "$RUNNER_TEMP/repoquest-site"
-          python tests/integration/verify_site.py "$RUNNER_TEMP/repoquest-site" --min-worlds 7 --strict-current-gallery
+          python tests/integration/verify_site.py "$RUNNER_TEMP/repoquest-site" --min-worlds 8 --strict-current-gallery
           python web/check_page.py "$RUNNER_TEMP/repoquest-site" --browser "$CHROME"

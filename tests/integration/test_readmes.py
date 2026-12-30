@@ -266,7 +266,8 @@ class Readmes(unittest.TestCase):
         q0=rounds[0]["question"]
         for i,r in enumerate(rounds,1):
             field=r["field"]
-            self.assertTrue(r["prompt"].strip())
+            prompts={"imports":"Which file does this one import on the map?","imported_by":"Which file imports this one on the map?","export":"Which name is recorded as an export here?","symbol":"Which declaration is recorded in this file?","folder":"Which folder holds this file? (root = .)","subject":"What is its latest recorded commit subject?","todos":"How many TODO / FIXME markers were recorded?","language":"What language does the atlas assign here?","lines":"How many lines did the scan count?"}
+            self.assertEqual(r["prompt"],prompts[field])
             if field in ("imports","imported_by"): actual=set(f[field])-{f["path"]}
             elif field=="export":actual=set(f.get("exports",[]))
             elif field=="symbol":actual={x["name"] for x in f["symbols"]}
@@ -277,6 +278,13 @@ class Readmes(unittest.TestCase):
             self.assertEqual(set(r["values"]),actual)
             choices=set(r["choices"])
             self.assertGreaterEqual(len(choices),2)
+            if field in ("imports","imported_by"): universe={r["path"] for r in world["files"]}-{f["path"]}
+            elif field=="export":universe={v for x in world["files"] for v in x.get("exports",[])}
+            elif field=="symbol":universe={v["name"] for x in world["files"] for v in x.get("symbols",[])}
+            elif field=="subject":universe={x["subject"] for x in (world.get("history") or {}).get("last_changed",[])}
+            elif field=="folder":universe={x["path"].rsplit("/",1)[0] if "/" in x["path"] else "." for x in world["files"]}
+            else:universe={str(x[field]) for x in world["files"]}
+            self.assertLessEqual(choices,universe)
             self.assertEqual(choices&actual,{r["correct_answer"]})
             q,correct=r["question"],r["correct"]
             self.assertEqual((q["round"],q["answered"]),(i,i-1))
