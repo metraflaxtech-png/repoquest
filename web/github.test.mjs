@@ -291,3 +291,24 @@ test('failed seed retries are balanced across districts within the request cap',
     ['lib/index.js','src/main.js','lib/a.js']);
   assert.ok(world.warnings.some(w=>w.includes('request budget')));
 });
+
+test('cancelling during the final blob digest neither returns nor caches a world',async()=>{
+  clearWorldCache();
+  const controller=new AbortController(),subtle=globalThis.crypto.subtle,digest=subtle.digest;
+  const own=Object.getOwnPropertyDescriptor(subtle,'digest');
+  let verified=false;
+  Object.defineProperty(subtle,'digest',{configurable:true,value:async function(...args){
+    const result=await digest.apply(this,args);
+    verified=true;controller.abort();return result;
+  }});
+  try{
+    const {fetcher,calls}=network({files:{'main.py':'print(1)'}});
+    await assert.rejects(scanGitHub('org/map',{core,fetcher,signal:controller.signal}),{name:'AbortError'});
+    assert.equal(verified,true);assert.equal(calls.length,4);
+  }finally{
+    if(own)Object.defineProperty(subtle,'digest',own);else delete subtle.digest;
+  }
+  const again=network({files:{'main.py':'print(1)'}});
+  assert.equal((await scanGitHub('org/map',{core,fetcher:again.fetcher})).files.length,1);
+  assert.equal(again.calls.length,4,'the cancelled scan must not populate the derived world cache');
+});

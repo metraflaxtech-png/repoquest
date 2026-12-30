@@ -64,15 +64,16 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
   const timer = setTimeout(() => controller.abort(new Error('The scan timed out. Try a smaller repository or use the local CLI.')), limits.timeout);
   const prefix = BASE + owner + '/' + repo + '/';
   let remaining = Infinity;
+  const checkAbort=()=>{if(controller.signal.aborted) throw controller.signal.reason || new DOMException('Scan cancelled.', 'AbortError');};
   async function request(url, cap, raw=false) {
-    if(controller.signal.aborted) throw controller.signal.reason || new DOMException('Scan cancelled.', 'AbortError');
+    checkAbort();
     if (remaining < 1) throw Error('GitHub’s anonymous quota is exhausted. Try later, choose a prebuilt world, or use the local CLI.');
     let res;
     try {
       res = await fetcher(url, {credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
         headers:{Accept:raw ? '*/*' : 'application/vnd.github+json'}, signal:controller.signal});
     } catch (err) {
-      if(controller.signal.aborted) throw controller.signal.reason || new DOMException('Scan cancelled.', 'AbortError');
+      checkAbort();
       throw Error('Could not reach GitHub. Check the connection and repository address, or use a prebuilt world.');
     }
     if (!res.ok) {
@@ -88,6 +89,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
       if (Number.isSafeInteger(num) && num >= 0) remaining = num;
     }
     const bytes = await readBounded(res, cap);
+    checkAbort();
     if (raw) return bytes;
     try { return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes)); }
     catch { throw Error('GitHub returned unreadable repository metadata. Try later or use the local CLI.'); }
@@ -100,6 +102,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     const sha = refs[0]?.sha, tree = refs[0]?.commit?.tree?.sha;
     if (typeof sha !== 'string' || typeof tree !== 'string' || !HEX.test(sha) || !HEX.test(tree)) throw Error('GitHub did not return a pinned revision. Try a prebuilt world.');
     const key = [owner.toLowerCase(), meta.name, sha, limits.files, limits.fetches, limits.perFile, limits.bytes].join('/');
+    checkAbort();
     if (cache.has(key)) { const world = cache.get(key); cache.delete(key); cache.set(key, world); return world; }
     progress('Reading the file tree…');
     const listing = await request(prefix + 'git/trees/' + tree + '?recursive=1', limits.treeBytes);
@@ -137,11 +140,13 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
       const header=new TextEncoder().encode('blob '+data.length+'\0');
       const object=new Uint8Array(header.length+data.length);object.set(header);object.set(data,header.length);
       const digest=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-1',object));
+      checkAbort();
       if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==e.sha.toLowerCase())
         throw Error('A file did not match its pinned tree entry. Try the local CLI.');
       records.set(e.path, data); bytes += data.length; const txt=core.readText(data);
       if(txt!==null){accepted++;plan.observeText(e.path,txt)}
     }
+    checkAbort();
     const world = core.scan(records, {name:meta.name, commit:sha, maxFiles:limits.files, maxBytes:limits.bytes, perFile:limits.perFile});
     if (records.size < candidates.length) {
       world.repo.truncated = true;
@@ -150,6 +155,7 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     }
     if(requestLimited)world.warnings.push('Browser request budget omitted eligible files; use the local CLI for a larger map.');
     if (!world.files.length) throw Error('No supported text files fit the browser limits. Choose another repository or use the local CLI.');
+    checkAbort();
     cache.set(key, world);
     while (cache.size > 3) cache.delete(cache.keys().next().value);
     return world;
