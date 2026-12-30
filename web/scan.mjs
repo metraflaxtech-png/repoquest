@@ -120,11 +120,63 @@ function join(...parts){
   return (abs?'/':'')+out.join('/')||'.';
 }
 const jsExt=['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.json'];
+const namespaceLang=new Set(['Java','C#','PHP']);
+// The sampler can resolve literal paths against the verified tree before another
+// file is fetched. Final graph edges are always resolved against mapped files.
+function resolvedImports(p,lang,facts,paths,dirs,packages,modules){
+  const d=directory(p),hits=new Set();
+  const choose=cs=>{for(const c of cs)if(paths.has(c)){hits.add(c);return true}return false};
+  const py=(base,module)=>{const t=module?join(base,module.split('.').join('/')):base||'.';return choose([t+'.py',t+'.pyi',join(t,'__init__.py'),join(t,'__init__.pyi')])};
+  const seenGoDirs=new Set();let goBlock=false;
+  for(let i=0;i<facts.clean.length;i++){
+    const line=facts.clean[i],bare=facts.mask[i];
+    function* codeMatches(pattern){for(const m of line.matchAll(ascii(pattern)))if(strip(bare[m.index]||''))yield m}
+    if(lang==='Python'){
+      const m=ascii(/^\s*from\s+([.\w]+)\s+import\s+(.+)/).exec(line);
+      if(m){const level=/^\.*/.exec(m[1])[0].length,base=level?join(d,...Array(Math.min(1025,Math.max(0,level-1))).fill('..')):'',mod=m[1].slice(level);
+        for(const part of m[2].replace(/^[() ]+|[() ]+$/g,'').split(',')){const v=/^[A-Za-z_]\w*/.exec(strip(part));const sub=(mod?mod+'.':'')+(v?v[0]:'');if(!v||(!py(base,sub)&&!(!level&&py('src',sub)))){if(!py(base,mod)&&!level)py('src',mod)}}
+      }else{const m=plainPyImport.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
+    }else if(lang==='JavaScript'||lang==='TypeScript'){
+      for(const m of codeMatches(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}(?:\/[^"'\r\n]*)?)["']/g)){
+        const base=join(d,m[1]),cs=[base,...jsExt.map(x=>base+x),...jsExt.map(x=>join(base,'index'+x))];if(base.endsWith('.js'))cs.push(base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx');choose(cs);
+      }
+    }else if(lang==='Go'){
+      if(/^\s*import\s*\(/.test(line))goBlock=true;
+      if(goBlock||/^\s*import\s/.test(line))for(const m of line.matchAll(/["\x60]([^"\x60]+)["\x60]/g)){
+        for(const [md,mod]of modules)if(m[1]===mod||m[1].startsWith(mod+'/')){
+          const dest=join(md,m[1].slice(mod.length).replace(/^\/+/,''));if(seenGoDirs.has(dest))continue;seenGoDirs.add(dest);
+          for(const path of dirs.get(dest==='.'?'':dest)||[])if(path.endsWith('.go')&&!path.endsWith('_test.go')&&path!==p)hits.add(path);
+        }
+      }if(goBlock&&line.includes(')'))goBlock=false;
+    }else if(lang==='Rust'){
+      const stem=p.slice(p.lastIndexOf('/')+1).slice(0,-3),parent=['main','lib','mod'].includes(stem)?d:join(d,stem);
+      const m=/\bmod\s+([A-Za-z_]\w*)\s*;/.exec(bare);if(m){const base=join(parent,m[1]);choose([base+'.rs',join(base,'mod.rs')])}
+      const u=ascii(/\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/).exec(bare);
+      if(u){const parents=p.split('/').slice(0,-1);const base=u[1]==='crate'?parents.slice(0,parents.lastIndexOf('src')+1).join('/'):u[1]==='super'?directory(parent):parent;
+        const pieces=u[2].split('::',513);while(pieces.length){const t=join(base,...pieces);if(choose([t+'.rs',join(t,'mod.rs')]))break;pieces.pop()}}
+    }else if(namespaceLang.has(lang)){
+      const pattern={'Java':/\bimport\s+(?:static\s+)?([\w.*]+)\s*;/g,'C#':/\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;/g,'PHP':/\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;/g}[lang];
+      for(const m of codeMatches(pattern)){
+        const name=m[1].replace(/[.*]+$/,'').replace(/^\\+|\\+$/g,'');let found=packages.get(lang+':'+name);
+        if(!found&&lang==='Java'&&m[0].includes('static '))found=packages.get(lang+':'+name.split('.').slice(0,-1).join('.'));
+        for(const target of found||[])if(target!==p)hits.add(target);
+      }
+      if(lang==='PHP')for(const m of codeMatches(/\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']/g)){
+        const ref=m[1]?m[2].replace(/^\/+/,''):m[2];choose([join(d,ref),ref]);
+      }
+    }else if(lang==='Ruby'){
+      for(const m of codeMatches(/\brequire(_relative)?\s*\(?\s*["']([^"']+)["']/g))
+        choose((m[1]?[d]:['lib','']).flatMap(root=>[join(root,m[2]),join(root,m[2])+'.rb']));
+    }else if(lang==='C'||lang==='C++'){
+      const m=/^\s*#\s*include\s*"([^"]+)"/.exec(line);if(m)choose([join(d,m[1]),m[1],join('include',m[1])]);
+    }
+  }
+  return hits;
+}
 function edges(rows,source){
   const paths=new Set(rows.map(r=>r.path)),dirs=new Map(),packages=new Map(),modules=new Map();
   let budget=2_000_000,limited=false;const utf8=new TextEncoder(),widths=new Map(rows.map(r=>[r.path,utf8.encode(r.path).length]));
   const append=(map,key,val)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(val)};
-  const namespaceLang=new Set(['Java','C#','PHP']);
   for(const r of rows){
     const p=r.path,d=directory(p),lang=r.language;append(dirs,d,p);
     if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
@@ -139,53 +191,7 @@ function edges(rows,source){
     }
   }
   for(const row of rows){
-    const p=row.path,d=directory(p),lang=row.language,hits=new Set();
-    const choose=cs=>{for(const c of cs)if(paths.has(c)){hits.add(c);return true}return false};
-    const py=(base,module)=>{const t=module?join(base,module.split('.').join('/')):base||'.';return choose([t+'.py',t+'.pyi',join(t,'__init__.py'),join(t,'__init__.pyi')])};
-    let goBlock=false;
-    const facts=source.get(p);
-    for(let i=0;i<facts.clean.length;i++){
-      const line=facts.clean[i],bare=facts.mask[i];
-      function* codeMatches(pattern){for(const m of line.matchAll(ascii(pattern)))if(strip(bare[m.index]||''))yield m}
-      if(lang==='Python'){
-        const m=ascii(/^\s*from\s+([.\w]+)\s+import\s+(.+)/).exec(line);
-        if(m){const level=/^\.*/.exec(m[1])[0].length,base=level?join(d,...Array(Math.min(1025,Math.max(0,level-1))).fill('..')):'',mod=m[1].slice(level);
-          for(const part of m[2].replace(/^[() ]+|[() ]+$/g,'').split(',')){const v=/^[A-Za-z_]\w*/.exec(strip(part));const sub=(mod?mod+'.':'')+(v?v[0]:'');if(!v||(!py(base,sub)&&!(!level&&py('src',sub)))){if(!py(base,mod)&&!level)py('src',mod)}}
-        }else{const m=plainPyImport.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
-      }else if(lang==='JavaScript'||lang==='TypeScript'){
-        for(const m of codeMatches(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}\/[^"'\r\n]*)["']/g)){
-          const base=join(d,m[1]),cs=[base,...jsExt.map(x=>base+x),...jsExt.map(x=>join(base,'index'+x))];if(base.endsWith('.js'))cs.push(base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx');choose(cs);
-        }
-      }else if(lang==='Go'){
-        if(/^\s*import\s*\(/.test(line))goBlock=true;
-        if(goBlock||/^\s*import\s/.test(line))for(const m of line.matchAll(/["\x60]([^"\x60]+)["\x60]/g)){
-          for(const [md,mod]of modules)if(m[1]===mod||m[1].startsWith(mod+'/')){
-            const dest=join(md,m[1].slice(mod.length).replace(/^\/+/,''));for(const path of dirs.get(dest==='.'?'':dest)||[])if(path.endsWith('.go')&&!path.endsWith('_test.go')&&path!==p)hits.add(path);
-          }
-        }if(goBlock&&line.includes(')'))goBlock=false;
-      }else if(lang==='Rust'){
-        const stem=p.slice(p.lastIndexOf('/')+1).slice(0,-3),parent=['main','lib','mod'].includes(stem)?d:join(d,stem);
-        const m=/\bmod\s+([A-Za-z_]\w*)\s*;/.exec(bare);if(m){const base=join(parent,m[1]);choose([base+'.rs',join(base,'mod.rs')])}
-        const u=ascii(/\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/).exec(bare);
-        if(u){const parents=p.split('/').slice(0,-1);const base=u[1]==='crate'?parents.slice(0,parents.lastIndexOf('src')+1).join('/'):u[1]==='super'?directory(parent):parent;
-          const pieces=u[2].split('::',513);while(pieces.length){const t=join(base,...pieces);if(choose([t+'.rs',join(t,'mod.rs')]))break;pieces.pop()}}
-      }else if(namespaceLang.has(lang)){
-        const pattern={'Java':/\bimport\s+(?:static\s+)?([\w.*]+)\s*;/g,'C#':/\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;/g,'PHP':/\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;/g}[lang];
-        for(const m of codeMatches(pattern)){
-          const name=m[1].replace(/[.*]+$/,'').replace(/^\\+|\\+$/g,'');let found=packages.get(lang+':'+name);
-          if(!found&&lang==='Java'&&m[0].includes('static '))found=packages.get(lang+':'+name.split('.').slice(0,-1).join('.'));
-          for(const target of found||[])if(target!==p)hits.add(target);
-        }
-        if(lang==='PHP')for(const m of codeMatches(/\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']/g)){
-          const ref=m[1]?m[2].replace(/^\/+/,''):m[2];choose([join(d,ref),ref]);
-        }
-      }else if(lang==='Ruby'){
-        for(const m of codeMatches(/\brequire(_relative)?\s*\(?\s*["']([^"']+)["']/g))
-          choose((m[1]?[d]:['lib','']).flatMap(root=>[join(root,m[2]),join(root,m[2])+'.rb']));
-      }else if(lang==='C'||lang==='C++'){
-        const m=/^\s*#\s*include\s*"([^"]+)"/.exec(line);if(m)choose([join(d,m[1]),m[1],join('include',m[1])]);
-      }
-    }
+    const p=row.path,hits=resolvedImports(p,row.language,source.get(p),paths,dirs,packages,modules);
     for(const q of [...hits].sort(compare)){
       const cost=widths.get(p)+widths.get(q)+32;
       if(row.imports.length>=64||cost>budget){limited=true;continue}
@@ -193,6 +199,85 @@ function edges(rows,source){
     }
   }return limited;
 }
+const sourceRoots=wordset('src source lib app cmd pkg crates packages internal include');
+const sampleFolders=wordset('doc docs documentation example examples sample samples demo demos tutorial tutorials');
+const testFolders=wordset('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches');
+const projectFiles=wordset('Markdown Text YAML JSON TOML XML Config Make Docker CMake');
+const entryStems=wordset('main __main__ index __init__ lib mod cli app');
+function priority(path, name){
+  const parts=path.toLowerCase().split('/'), file=parts.pop(), lang=eligible(path);
+  const root=parts[0]||'.', stem=file.replace(/\.[^.]+$/,'');
+  const group=['crates','packages'].includes(root)&&parts.length>1?root+'/'+parts[1]:root;
+  const entry=entryStems.has(stem)||stem===name;
+  let tier;
+  if (parts.some(p=>sampleFolders.has(p)) || lang==='Markdown' || lang==='Text') tier=4;
+  else if (parts.some(p=>testFolders.has(p)) || /(?:^test[_-]|(?:[._-](?:spec|test))$)/.test(stem)) tier=2;
+  else if (file==='go.mod') tier=0; // local Go import roots
+  else if (projectFiles.has(lang)) tier=3;
+  else if (sourceRoots.has(root)||root===name||(!parts.length&&entry)) tier=0;
+  else tier=1;
+  return {tier,group,entry,depth:parts.length};
+}
+
+// Use tree paths for the initial walk. If everything fits, keep the original
+// lexical read order. Otherwise seed each source district, follow *observed*
+// local imports, and draw remaining paths round-robin within each priority.
+export function readPlan(paths,name,sampling){
+  const lexical=[...paths].sort(compare), tree=new Set(lexical), live=new Set(lexical), seeds=[], ordered=[], nextTargets=[];
+  const eligibleTargets=new Set(), promoted=new Set(), treeDirs=new Map(), modules=new Map(), empty=new Map();
+  const key=String(name).trim().toLowerCase();
+  if(sampling){
+    const groups=Array.from({length:5},()=>new Map());
+    for(const p of lexical){
+      const a=priority(p,key), g=groups[a.tier];
+      if(a.tier<=1)eligibleTargets.add(p);
+      if(!g.has(a.group))g.set(a.group,[]);
+      g.get(a.group).push({path:p,...a});
+      if(p.endsWith('.go')){const d=directory(p);if(!treeDirs.has(d))treeDirs.set(d,[]);treeDirs.get(d).push(p)}
+    }
+    for(const [tier,g] of groups.entries()){
+      const buckets=[...g.keys()].sort(compare).map(k=>g.get(k));
+      for(const b of buckets){
+        b.sort((a,z)=>Number(z.entry)-Number(a.entry)||a.depth-z.depth||compare(a.path,z.path));
+        if(tier===0)seeds.push(b[0].path);
+      }
+      // Removing exhausted buckets avoids a buckets x largest-bucket scan.
+      let active=buckets;
+      for(let i=0;active.length;i++){
+        const more=[];
+        for(const b of active){ordered.push(b[i].path);if(i+1<b.length)more.push(b)}
+        active=more;
+      }
+    }
+  }
+  let si=0, ti=0, oi=0;
+  const regular=sampling?ordered:lexical;
+  return {
+    *[Symbol.iterator](){
+      while(live.size){
+        let p;
+        if(si<seeds.length)p=seeds[si++];
+        else if(ti<nextTargets.length)p=nextTargets[ti++];
+        else p=regular[oi++];
+        if(live.delete(p))yield p;
+      }
+    },
+    observe(p,lang,facts){
+      if(!sampling||!live.size)return;
+      if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
+        for(const line of facts.clean){const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(directory(p),m[1]);break}}
+      }
+      const hits=resolvedImports(p,lang,facts,tree,treeDirs,empty,modules);
+      for(const target of [...hits].sort(compare)){
+        if(live.has(target)&&eligibleTargets.has(target)&&!promoted.has(target)){
+          promoted.add(target);nextTargets.push(target);
+        }
+      }
+    },
+    observeText(p,txt){if(sampling&&live.size){const lang=eligible(p);this.observe(p,lang,lex(txt,lang))}}
+  };
+}
+
 function cycles(rows) {
   const graph=new Map(rows.map(r=>[r.path,r])),order=[],seen=new Set(),result=[];
   for(const row of rows){if(seen.has(row.path))continue;seen.add(row.path);const stack=[[row.path,0]];
@@ -217,16 +302,22 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
   if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
   const raw=[...(records instanceof Map?records:Object.entries(records))];
   const ownLayout=repoquestLayout(raw.map(([p])=>p));
-  const entries=raw.filter(([p])=>eligible(p)&&!(ownLayout&&generatedOutput(p))).sort((a,b)=>compare(a[0],b[0]));
+  const entries=raw.filter(([p])=>eligible(p)&&!(ownLayout&&generatedOutput(p)));
+  const data=new Map(entries),sampling=entries.length>maxFiles||entries.reduce((n,[,b])=>n+(b.length<=perFile?b.length:0),0)>maxBytes;
+  const plan=readPlan(data.keys(),name,sampling);
   const files=[],source=new Map(),regions=new Map(),byPath=new Map();
   let used=0,truncated=false;
-  for(const [p,bytes] of entries){
+  for(const p of plan){
+    const bytes=data.get(p);
     if(files.length>=maxFiles||bytes.length>perFile||bytes.length>maxBytes-used){truncated=true;continue}
     used+=bytes.length;
     const txt=readText(bytes);if(txt===null)continue;
-    const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);
+    const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);plan.observe(p,lang,facts);
     const row={path:p,language:lang,bytes:bytes.length,lines:(txt.match(/\n/g)||[]).length+Number(Boolean(txt)&&!txt.endsWith('\n')),imports:[],imported_by:[],todos:facts.todos,symbols:symbols(facts.mask,lang)};
-    files.push(row);byPath.set(p,row);const reg=p.includes('/')?p.split('/')[0]:'.';
+    files.push(row);byPath.set(p,row);
+  }
+  files.sort((a,b)=>compare(a.path,b.path));
+  for(const {path:p} of files){const reg=p.includes('/')?p.split('/')[0]:'.';
     if(!regions.has(reg))regions.set(reg,[]);regions.get(reg).push(p);
   }
   const limited=edges(files,source);for(const row of files)for(const other of row.imports)byPath.get(other).imported_by.push(row.path);

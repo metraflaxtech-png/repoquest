@@ -79,14 +79,14 @@ test('full browser transport equals the on-disk CLI for the same pinned bytes an
 });
 
 test('invalid text reads do not consume the accepted-file count',async()=>{
-  clearWorldCache();const bytes={'a.txt':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
+  clearWorldCache();const bytes={'a.py':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
   const {fetcher,calls}=network({files:bytes});
   const got=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:2}});
   const expected=core.scan(new Map(Object.entries(bytes).map(([p,b])=>[p,typeof b==='string'?raw(b):b])),{name:'map',commit:SHA,maxFiles:2,maxBytes:LIMITS.bytes,perFile:LIMITS.perFile});
   assert.deepEqual(got,expected);assert.equal(calls.length,6);
 });
 test('attempt budget stays hard when binary files consume it',async()=>{
-  clearWorldCache();const bytes={'a.txt':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
+  clearWorldCache();const bytes={'a.py':new Uint8Array([0]),'b.py':'pass','c.py':'pass'};
   const {fetcher,calls}=network({files:bytes});
   const got=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:2,fetches:2}});
   assert.equal(calls.length,5);assert.equal(got.repo.scanned_files,1);assert.equal(got.repo.total_files,3);assert(got.repo.truncated);
@@ -199,4 +199,50 @@ test('generated exclusions do not bypass duplicate or malformed tree-entry check
     await assert.rejects(scanGitHub('org/map',{core,fetcher}),/duplicate file path|invalid file entry/);
     assert.equal(calls.length,3);
   }
+});
+
+test('a capped map opens source districts, follows real imports, and leaves documentation last',async()=>{
+  clearWorldCache();
+  const files=Object.fromEntries(Array.from({length:40},(_,i)=>['docs/'+i+'.md','guide']));
+  Object.assign(files,{
+    'cmd/main.py':'from util import token\n','src/index.js':"import './routes.js'\n",
+    'src/aaa.js':'// unrelated','src/routes.js':"export function serve(){}\n",
+    'util/token.py':'def token(): pass','tests/test_entry.py':'import util.token',
+    'examples/demo/index.js':"import './../../src/routes.js'"
+  });
+  const {fetcher,calls}=network({files});
+  const world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:4}});
+  const paths=['cmd/main.py','src/index.js','src/routes.js','util/token.py'];
+  assert.deepEqual(world.files.map(r=>r.path),paths);
+  assert.deepEqual(world.files[0].imports,['util/token.py']);
+  assert.deepEqual(world.files[1].imports,['src/routes.js']);
+  assert.equal(world.repo.total_files,Object.keys(files).length);
+  assert.equal(world.repo.truncated,true);assert.equal(calls.length,3+paths.length);
+  const all=new Map(Object.entries(files).reverse().map(([p,t])=>[p,raw(t)]));
+  assert.deepEqual(world,core.scan(all,{name:'map',commit:SHA,maxFiles:4}));
+  const code="import json,runpy,sys; d=json.load(sys.stdin); scan=runpy.run_path(sys.argv[1])['scan_files']; print(json.dumps(scan({p:v.encode() for p,v in d.items()},name='map',commit=sys.argv[2],max_files=4)))";
+  const script=fileURLToPath(new URL('../skills/repoquest/scripts/scan.py',import.meta.url));
+  const run=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-c',code,script,SHA],{input:JSON.stringify(files),encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);assert.deepEqual(world,JSON.parse(run.stdout));
+});
+
+test('directory imports resolve the local index, never a quoted pseudo-import',async()=>{
+  clearWorldCache();
+  const files={'index.js':"module.exports = require('./lib/app')",
+    'lib/app.js':'module.exports = 1','test/client.js':"const app = require('..');",
+    'test/quoted.js':"const message = \"require('..')\";"};
+  const {fetcher}=network({files});const world=await scanGitHub('org/map',{core,fetcher});
+  const index=Object.fromEntries(world.files.map(f=>[f.path,f.imports]));
+  assert.deepEqual(index['index.js'],['lib/app.js']);
+  assert.deepEqual(index['test/client.js'],['index.js']);assert.deepEqual(index['test/quoted.js'],[]);
+});
+
+test('a single large workspace package cannot crowd out other source districts',async()=>{
+  clearWorldCache();
+  const files={'packages/alpha/src/index.ts':"import './z.ts'",'packages/alpha/src/z.ts':'export const z=1',
+    'packages/beta/src/index.ts':'export const b=2','packages/alpha/examples/index.ts':'export const demo=3'};
+  for(let i=0;i<20;i++)files['packages/alpha/src/a'+i+'.ts']='// support';
+  const {fetcher}=network({files}), world=await scanGitHub('org/map',{core,fetcher,limits:{...LIMITS,files:3}});
+  assert.deepEqual(world.files.map(f=>f.path),['packages/alpha/src/index.ts','packages/alpha/src/z.ts','packages/beta/src/index.ts']);
+  assert.deepEqual(world.files[0].imports,['packages/alpha/src/z.ts']);
 });

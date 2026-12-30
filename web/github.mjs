@@ -117,7 +117,11 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
     const candidates=ownLayout?eligible.filter(e=>!core.generatedOutput(e.path)):eligible;
     const records = new Map(); let bytes = 0, accepted = 0, requestLimited = false;
     // Limit attempts separately from valid text. Every read costs bytes.
-    for (const e of candidates) {
+    const filesByPath=new Map(candidates.map(e=>[e.path,e]));
+    const sampling=candidates.length>Math.min(limits.files,limits.fetches)||candidates.reduce((n,e)=>n+(e.size<=limits.perFile?e.size:0),0)>limits.bytes;
+    const plan=core.readPlan(filesByPath.keys(),meta.name,sampling);
+    for (const candidate of plan) {
+      const e=filesByPath.get(candidate);
       if (accepted >= limits.files) break;
       if (e.size > limits.perFile || bytes + e.size > limits.bytes) continue;
       if (records.size >= limits.fetches) { requestLimited = true; break; }
@@ -135,7 +139,8 @@ export async function scanGitHub(input, {core, fetcher=globalThis.fetch, signal,
       const digest=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-1',object));
       if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==e.sha.toLowerCase())
         throw Error('A file did not match its pinned tree entry. Try the local CLI.');
-      records.set(e.path, data); bytes += data.length; if(core.readText(data)!==null)accepted++;
+      records.set(e.path, data); bytes += data.length; const txt=core.readText(data);
+      if(txt!==null){accepted++;plan.observeText(e.path,txt)}
     }
     const world = core.scan(records, {name:meta.name, commit:sha, maxFiles:limits.files, maxBytes:limits.bytes, perFile:limits.perFile});
     if (records.size < candidates.length) {

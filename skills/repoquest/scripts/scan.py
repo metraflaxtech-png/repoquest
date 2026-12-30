@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 MAX_FILES, PER_FILE, MAX_BYTES = 1000, 128 * 1024, 12 * 1024 * 1024
@@ -157,6 +157,94 @@ def join(*parts):
     return posixpath.normpath(posixpath.join(*parts))
 
 
+def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules):
+    """Resolve local paths without ever reading another file."""
+    d=posixpath.dirname(p)
+    hits=set()
+    def choose(candidates):
+        for candidate in candidates:
+            if candidate in paths:
+                hits.add(candidate); return True
+        return False
+    def py(base, module):
+        stem=join(base,module.replace('.','/')) if module else (base or '.')
+        return choose([stem+'.py',stem+'.pyi',join(stem,'__init__.py'),join(stem,'__init__.pyi')])
+    seen_go_dirs=set(); go_block=False
+    for ln,bare in zip(lines,masks):
+        def code_matches(pattern):
+            return (m for m in re.finditer(pattern,ln,re.ASCII) if bare[m.start():m.start()+1].strip())
+        if lang=='Python':
+            m=re.match(r'^\s*from\s+([.\w]+)\s+import\s+(.+)',ln,re.ASCII)
+            if m:
+                mod,names=m.groups(); level=len(mod)-len(mod.lstrip('.'))
+                base=join(d,*(['..']*max(0,level-1))) if level else ''
+                mod=mod[level:]
+                for part in names.strip('() ').split(','):
+                    v=re.match(ID,part.strip())
+                    sub=(mod+'.' if mod else '')+(v[0] if v else '')
+                    if not v or not py(base,sub) and not (not level and py('src',sub)):
+                        if not py(base,mod) and not level: py('src',mod)
+            else:
+                m=re.match(r'^\s*import\s+(.+)',ln)
+                if m:
+                    for part in m[1].split(','):
+                        v=re.match(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*',part.strip(),re.ASCII)
+                        if v and not py('',v[0]): py('src',v[0])
+        elif lang in ('JavaScript','TypeScript'):
+            for m in code_matches(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}(?:/[^"'\r\n]*)?)["']'''):
+                base=join(d,m[1]); cs=[base]+[base+e for e in JS_EXT]+[join(base,'index'+e) for e in JS_EXT]
+                if base.endswith('.js'): cs += [base[:-3]+e for e in ('.ts','.tsx')]
+                choose(cs)
+        elif lang=='Go':
+            if re.match(r'^\s*import\s*\(',ln): go_block=True
+            is_import=go_block or re.match(r'^\s*import\s',ln)
+            if is_import:
+                for ref in re.findall(r'["`]([^"`]+)["`]',ln):
+                    for md,mod in modules.items():
+                        if ref==mod or ref.startswith(mod+'/'):
+                            dest=join(md,ref[len(mod):].lstrip('/'))
+                            if dest in seen_go_dirs: continue
+                            seen_go_dirs.add(dest)
+                            for destp in dirs.get('' if dest=='.' else dest, ()):
+                                if destp.endswith('.go') and not destp.endswith('_test.go') and destp!=p: hits.add(destp)
+            if go_block and ')' in ln: go_block=False
+        elif lang=='Rust':
+            m=re.search(r'\bmod\s+('+ID+r')\s*;',bare)
+            if m:
+                stem=posixpath.basename(p)[:-3]; parent=d if stem in ('main','lib','mod') else join(d,stem)
+                base=join(parent,m[1]); choose([base+'.rs',join(base,'mod.rs')])
+            m=re.search(r'\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)',bare,re.ASCII)
+            if m:
+                if m[1]=='crate':
+                    a=p.split('/')[:-1]; base='/'.join(a[:len(a)-a[::-1].index('src')]) if 'src' in a else ''
+                else:
+                    stem=posixpath.basename(p)[:-3]; base=d if stem in ('main','lib','mod') else join(d,stem)
+                    if m[1]=='super': base=posixpath.dirname(base)
+                pieces=m[2].split('::')
+                while pieces:
+                    t=join(base,*pieces)
+                    if choose([t+'.rs',join(t,'mod.rs')]): break
+                    pieces.pop()
+        elif lang in ('Java','C#','PHP'):
+            pat={'Java':r'\bimport\s+(?:static\s+)?([\w.*]+)\s*;', 'C#':r'\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;', 'PHP':r'\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;'}[lang]
+            for m in code_matches(pat):
+                name=m[1].rstrip('.*').strip('\\')
+                found=packages.get((lang,name),())
+                if not found and lang=='Java' and 'static ' in m[0]: found=packages.get((lang,name.rpartition('.')[0]),())
+                hits.update(x for x in found if x!=p)
+            if lang=='PHP':
+                for m in code_matches(r'''\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']'''):
+                    ref=m[2].lstrip('/') if m[1] else m[2]; choose([join(d,ref),ref])
+        elif lang=='Ruby':
+            for m in code_matches(r'''\brequire(_relative)?\s*\(?\s*["']([^"']+)["']'''):
+                roots=[d] if m[1] else ['lib','']
+                choose([x for root in roots for x in (join(root,m[2]),join(root,m[2])+'.rb')])
+        elif lang in ('C','C++'):
+            m=re.match(r'^\s*#\s*include\s*"([^"]+)"',ln)
+            if m: choose([join(d,m[1]),m[1],join('include',m[1])])
+    return hits
+
+
 def dependency_graph(rows, lines, masks):
     paths = {r['path'] for r in rows}
     langs = {r['path']: r['language'] for r in rows}
@@ -189,87 +277,7 @@ def dependency_graph(rows, lines, masks):
     min_width=min(widths.values(),default=0)
     for row in rows:
         p,lang=row['path'],row['language']
-        d=posixpath.dirname(p)
-        hits=set()
-        def choose(candidates):
-            for candidate in candidates:
-                if candidate in paths:
-                    hits.add(candidate); return True
-            return False
-        def py(base, module):
-            stem=join(base,module.replace('.','/')) if module else (base or '.')
-            return choose([stem+'.py',stem+'.pyi',join(stem,'__init__.py'),join(stem,'__init__.pyi')])
-        go_block=False
-        for ln,bare in zip(lines[p],masks[p]):
-            def code_matches(pattern):
-                return (m for m in re.finditer(pattern,ln,re.ASCII) if bare[m.start():m.start()+1].strip())
-            if lang=='Python':
-                m=re.match(r'^\s*from\s+([.\w]+)\s+import\s+(.+)',ln,re.ASCII)
-                if m:
-                    mod,names=m.groups(); level=len(mod)-len(mod.lstrip('.'))
-                    base=join(d,*(['..']*max(0,level-1))) if level else ''
-                    mod=mod[level:]
-                    for part in names.strip('() ').split(','):
-                        v=re.match(ID,part.strip())
-                        sub=(mod+'.' if mod else '')+(v[0] if v else '')
-                        if not v or not py(base,sub) and not (not level and py('src',sub)):
-                            if not py(base,mod) and not level: py('src',mod)
-                else:
-                    m=re.match(r'^\s*import\s+(.+)',ln)
-                    if m:
-                        for part in m[1].split(','):
-                            v=re.match(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*',part.strip(),re.ASCII)
-                            if v and not py('',v[0]): py('src',v[0])
-            elif lang in ('JavaScript','TypeScript'):
-                for m in code_matches(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}/[^"'\r\n]*)["']'''):
-                    base=join(d,m[1]); cs=[base]+[base+e for e in JS_EXT]+[join(base,'index'+e) for e in JS_EXT]
-                    if base.endswith('.js'): cs += [base[:-3]+e for e in ('.ts','.tsx')]
-                    choose(cs)
-            elif lang=='Go':
-                if re.match(r'^\s*import\s*\(',ln): go_block=True
-                is_import=go_block or re.match(r'^\s*import\s',ln)
-                if is_import:
-                    for ref in re.findall(r'["`]([^"`]+)["`]',ln):
-                        for md,mod in modules.items():
-                            if ref==mod or ref.startswith(mod+'/'):
-                                dest=join(md,ref[len(mod):].lstrip('/'))
-                                for destp in dirs['' if dest=='.' else dest]:
-                                    if destp.endswith('.go') and not destp.endswith('_test.go') and destp!=p: hits.add(destp)
-                if go_block and ')' in ln: go_block=False
-            elif lang=='Rust':
-                m=re.search(r'\bmod\s+('+ID+r')\s*;',bare)
-                if m:
-                    stem=posixpath.basename(p)[:-3]; parent=d if stem in ('main','lib','mod') else join(d,stem)
-                    base=join(parent,m[1]); choose([base+'.rs',join(base,'mod.rs')])
-                m=re.search(r'\buse\s+(crate|self|super)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)',bare,re.ASCII)
-                if m:
-                    if m[1]=='crate':
-                        a=p.split('/')[:-1]; base='/'.join(a[:len(a)-a[::-1].index('src')]) if 'src' in a else ''
-                    else:
-                        stem=posixpath.basename(p)[:-3]; base=d if stem in ('main','lib','mod') else join(d,stem)
-                        if m[1]=='super': base=posixpath.dirname(base)
-                    pieces=m[2].split('::')
-                    while pieces:
-                        t=join(base,*pieces)
-                        if choose([t+'.rs',join(t,'mod.rs')]): break
-                        pieces.pop()
-            elif lang in ('Java','C#','PHP'):
-                pat={'Java':r'\bimport\s+(?:static\s+)?([\w.*]+)\s*;', 'C#':r'\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;', 'PHP':r'\buse\s+([\w\\]+)(?:\s+as\s+\w+)?\s*;'}[lang]
-                for m in code_matches(pat):
-                    name=m[1].rstrip('.*').strip('\\')
-                    found=packages.get((lang,name),())
-                    if not found and lang=='Java' and 'static ' in m[0]: found=packages.get((lang,name.rpartition('.')[0]),())
-                    hits.update(x for x in found if x!=p)
-                if lang=='PHP':
-                    for m in code_matches(r'''\b(?:require|include)(?:_once)?\s*\(?\s*(?:(__DIR__)\s*\.\s*)?["']([^"']+)["']'''):
-                        ref=m[2].lstrip('/') if m[1] else m[2]; choose([join(d,ref),ref])
-            elif lang=='Ruby':
-                for m in code_matches(r'''\brequire(_relative)?\s*\(?\s*["']([^"']+)["']'''):
-                    roots=[d] if m[1] else ['lib','']
-                    choose([x for root in roots for x in (join(root,m[2]),join(root,m[2])+'.rb')])
-            elif lang in ('C','C++'):
-                m=re.match(r'^\s*#\s*include\s*"([^"]+)"',ln)
-                if m: choose([join(d,m[1]),m[1],join('include',m[1])])
+        hits=_resolved_imports(p,lang,lines[p],masks[p],paths,dirs,packages,modules)
         edges=[]
         if widths[p]+min_width+32<=edge_budget:
             for q in sorted(hits,key=rank.__getitem__):
@@ -280,6 +288,72 @@ def dependency_graph(rows, lines, masks):
         if len(edges)<len(hits): limited=True
         graph[p]=edges
     return graph,limited
+
+
+_SOURCE_ROOTS = set('src source lib app cmd pkg crates packages internal include'.split())
+_SAMPLE_FOLDERS = set('doc docs documentation example examples sample samples demo demos tutorial tutorials'.split())
+_TEST_FOLDERS = set('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches'.split())
+_PROJECT_FILES = set('Markdown Text YAML JSON TOML XML Config Make Docker CMake'.split())
+_ENTRY_STEMS = set('main __main__ index __init__ lib mod cli app'.split())
+
+
+def _priority(path, lang, name):
+    parts=path.lower().split('/')
+    file=parts.pop(); root=parts[0] if parts else '.'
+    stem=re.sub(r'\.[^.]+$', '', file)
+    group='/'.join(parts[:2]) if root in ('crates','packages') and len(parts)>1 else root
+    entry=stem in _ENTRY_STEMS or stem==name
+    if any(p in _SAMPLE_FOLDERS for p in parts) or lang in ('Markdown','Text'): tier=4
+    elif any(p in _TEST_FOLDERS for p in parts) or re.search(r'(?:^test[_-]|(?:[._-](?:spec|test))$)',stem): tier=2
+    elif file=='go.mod': tier=0
+    elif lang in _PROJECT_FILES: tier=3
+    elif root in _SOURCE_ROOTS or root==name or (not parts and entry): tier=0
+    else: tier=1
+    return tier,group,not entry,len(parts)
+
+
+class _ReadPlan:
+    """Seed source districts, follow observed local imports, then fill by role."""
+    def __init__(self, entries, name, sampling):
+        self.tree={p for p,_,_ in entries}; self.left=set(self.tree); self.seeds=deque(); self.promoted=set()
+        self.targets=deque(); self.ordered=deque(); self.sampling=sampling
+        self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}
+        if not sampling:
+            self.ordered.extend(sorted(self.left)); return
+        groups=[defaultdict(list) for _ in range(5)]
+        key=str(name).strip().lower()
+        for p,_,lang in entries:
+            tier,group,not_entry,depth=_priority(p,lang,key)
+            if tier<=1: self.eligible_targets.add(p)
+            groups[tier][group].append((not_entry,depth,p))
+            if p.endswith('.go'): self.dirs[posixpath.dirname(p)].append(p)
+        for tier,g in enumerate(groups):
+            buckets=[deque(p for _,_,p in sorted(g[k])) for k in sorted(g)]
+            if tier==0: self.seeds.extend(b[0] for b in buckets)
+            active=buckets
+            while active:
+                more=[]
+                for b in active:
+                    self.ordered.append(b.popleft())
+                    if b: more.append(b)
+                active=more
+
+    def __iter__(self):
+        while self.left:
+            p=(self.seeds or self.targets or self.ordered).popleft()
+            if p in self.left:
+                self.left.remove(p); yield p
+
+    def observe(self,p,lang,lines,masks):
+        if not self.sampling or not self.left: return
+        if p.rpartition('/')[2]=='go.mod':
+            for line in lines:
+                m=re.match(r'^\s*module\s+["\']?([^\s"\']+)',line)
+                if m: self.modules[posixpath.dirname(p)]=m[1]; break
+        hits=_resolved_imports(p,lang,lines,masks,self.tree,self.dirs,{},self.modules)
+        for target in sorted(hits):
+            if target in self.left and target in self.eligible_targets and target not in self.promoted:
+                self.promoted.add(target); self.targets.append(target)
 
 
 def components(graph, reverse):
@@ -317,10 +391,13 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     if commit is not None and not re.fullmatch('[0-9a-fA-F]{7,64}',commit): raise ValueError('invalid commit ID')
     if _repoquest_layout(p for p,_,_ in entries):
         entries=[e for e in entries if not _generated_output(e[0])]
-    entries.sort(key=lambda x:x[0])
+    by_path={p:(size,lang) for p,size,lang in entries}
+    sampling=len(entries)>max_files or sum(size for p,size,lang in entries if size<=per_file)>max_bytes
+    plan=_ReadPlan(entries,name,sampling)
     rows,lines,masks=[],{},{}
     used=0; skipped=False; inaccessible=False
-    for p,size,lang in entries:
+    for p in plan:
+        size,lang=by_path[p]
         if len(rows)>=max_files or size>per_file or size>max_bytes-used:
             skipped=True; continue
         # Reserve the physical byte size even if a read fails or cannot be decoded.
@@ -332,9 +409,11 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
         try: source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
         except UnicodeDecodeError: continue
         cleaned,bare,todos=lex(source,lang); lines[p]=cleaned; masks[p]=bare
+        plan.observe(p,lang,cleaned,bare)
         rows.append({'path':p,'language':lang,'bytes':size,
                      'lines':source.count('\n')+int(bool(source) and not source.endswith('\n')),
                      'imports':[], 'imported_by':[], 'todos':todos,'symbols':symbols(bare,lang)})
+    rows.sort(key=lambda r:r['path'])
     graph,edge_limit=dependency_graph(rows,lines,masks); incoming={p:[] for p in graph}; groups=defaultdict(list)
     for p,edges in graph.items():
         for q in edges: incoming[q].append(p)
