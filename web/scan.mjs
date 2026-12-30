@@ -112,6 +112,78 @@ function symbols(lines,lang) {
     if(!seen.has(key)){seen.add(key);result.push({name,kind});if(result.length===32)return result}
   }return result;
 }
+// Mirror the bounded, conservative file notes used by the local scanner.
+function headerSummary(source, lang) {
+  let prefix=Array.from(source.slice(0,6144)).slice(0,3072).join('');
+  if(prefix.length<source.length)prefix=prefix.slice(0,prefix.lastIndexOf('\n')+1);
+  const lines=prefix.split('\n').slice(0,24), blank=s=>/^[ \t]*$/.test(s);
+  while(lines.length&&(blank(lines[0])||lines[0].startsWith('#!')||
+    (lang==='Python'&&/^#.*coding[:=]/.test(lines[0]))))lines.shift();
+  if(!lines.length)return null;
+  function paragraph(body){
+    let parts=body.replace(/^[ \t\n]+|[ \t\n]+$/g,'').split('\n').map(s=>s.replace(/^[ \t]+|[ \t]+$/g,''));
+    if(parts.length>=3&&/^[~=-]{3,}$/.test(parts[1])){parts=parts.slice(2);while(parts.length&&!parts[0])parts.shift();}
+    const selected=[];
+    for(const part of parts.slice(0,4)){if(!part)break;selected.push(part);if(/[.!?](?: +|$)/.test(part))break;}
+    if(parts[selected.length]&&selected.length&&!/[.!?](?: +|$)/.test(selected[selected.length-1]))return '';
+    return selected.join(' ');
+  }
+  let row=lines[0];
+  if(lang==='Python'){
+    let i=0;while(i<lines.length&&(blank(lines[i])||lines[i].startsWith('#')))i++;
+    const first=lines[i]||'', q=/^(?:[uUrR])?('{3}|"{3})/.exec(first);
+    if(q){
+      const tail=[first.slice(q[0].length),...lines.slice(i+1)].join('\n'), end=tail.indexOf(q[1]);
+      if(end<0||!blank(tail.slice(end+3).split('\n',1)[0]))return null;
+      row=paragraph(tail.slice(0,end));
+    }else if(row.startsWith('#'))row=row.slice(1);
+    else return null;
+  }else if(lang==='Markdown'&&/^#{1,6} /.test(row))row=row.replace(/^#{1,6} +/,'');
+  else if(row.startsWith('/*')&&(slashLang.has(lang)||lang==='CSS')){
+    const block=lines.join('\n').slice(2),end=block.indexOf('*/');
+    if(end<0)return null;
+    row=paragraph(block.slice(0,end).split('\n').map(line=>line.replace(/^[ \t*]+/,'')).join('\n').replace(/^[ \t\n]+|[ \t\n]+$/g,'').replace(/^!+/,''));
+  }else if(row.startsWith('//')&&slashLang.has(lang))row=row.replace(/^\/\/[!/]?/,'');
+  else if(row.startsWith('#')&&hashLang.has(lang))row=row.slice(1);
+  else if(row.startsWith('--')&&dashLang.has(lang))row=row.slice(2);
+  else return null;
+  row=row.replace(/\x60([A-Za-z][A-Za-z0-9_-]{0,30})\x60/g,'$1').replace(/[ \t]+/g,' ').replace(/^ | $/g,'');
+  if([...row].length<4||[...row].length>240||!(/^\p{L}[\p{L}\p{Nd} _.,!?()'’–—-]*$/u.test(row)))return null;
+  if(/copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|[a-z0-9_-]{25,}|[0-9]{4,}|\.[a-z]{2,}(?![a-z])/i.test(row))return null;
+  const sentence=row.split(/(?<=[.!?]) +/,1)[0];return [...sentence].length<=144&&sentence.includes(' ')?sentence:null;
+}
+
+function explicitExports(clean,masks,lang){
+  const result=[];
+  function add(name){if(name.length<=80&&!result.includes(name)&&result.length<16)result.push(name)}
+  const allUses=lang==='Python'?masks.filter(s=>/\b__all__\b/.test(s)):[];
+  for(let i=0;i<masks.length;i++){
+    const bare=masks[i];
+    if(lang==='JavaScript'||lang==='TypeScript'){
+      let m=/^[ \t]*export[ \t]+(?:declare[ \t]+)?(?:async[ \t]+)?(?:const|let|var|function|class|interface|enum|type)[ \t]+([A-Za-z_]\w*)(?=[ \t({:;=<\[]|$)/.exec(bare);
+      if(m)add(m[1]);
+      else if(/^[ \t]*export[ \t]+default\b/.test(bare))add('default');
+      else{
+        const names=/^[ \t]*export[ \t]*(?:type[ \t]+)?\{([^}]{1,512})\}/.exec(bare);
+        if(names){for(const part of names[1].split(',')){
+          m=/^[ \t]*(?:type[ \t]+)?([A-Za-z_]\w*)(?:[ \t]+as[ \t]+([A-Za-z_]\w*))?[ \t]*$/.exec(part);if(m)add(m[2]||m[1]);
+        }}else{m=/^[ \t]*(?:module\.)?exports\.([A-Za-z_]\w*)[ \t]*=(?!=|>)/.exec(bare);if(m)add(m[1])}
+      }
+    }else if(lang==='Python'&&allUses.length===1&&/^__all__[ \t]*=/.test(bare)){
+      const m=/^__all__[ \t]*=[ \t]*(?:\[([^\[\]]{0,512})\]|\(([^()]{0,512})\))[ \t]*$/.exec(clean[i]);
+      if(m&&(m[1]!==undefined||m[2].includes(','))){const parts=(m[1]??m[2]).replace(/^[ \t]+|[ \t]+$/g,'').replace(/,$/,'').split(',');
+        const names=parts.map(s=>/^[ \t]*(["'])([A-Za-z_]\w*)\1[ \t]*$/.exec(s));if(names.every(Boolean))for(const n of names)add(n[2]);}
+    }else if(lang==='Python'&&!allUses.length){
+      const m=/^from[ \t]+[.\w]+[ \t]+import[ \t]+([A-Za-z_]\w*)[ \t]+as[ \t]+\1[ \t]*$/.exec(bare);if(m)add(m[1]);
+    }else if(lang==='Rust'){
+      const m=/^pub[ \t]+(?:async[ \t]+)?(?:fn|struct|enum|trait|mod|type|const|static)[ \t]+([A-Za-z_]\w*)(?=[ \t({:;=<\[]|$)/.exec(bare);if(m)add(m[1]);
+    }else if(lang==='Go'){
+      const m=/^(?:func|type|const|var)[ \t]+([A-Z]\w*)(?=[ \t({:;=<\[]|$)/.exec(bare);if(m)add(m[1]);
+    }
+    if(result.length===16)break;
+  }return result;
+}
+
 const directory=p=>p.slice(0,p.lastIndexOf('/')<0?0:p.lastIndexOf('/'));
 function join(...parts){
   let joined=''; for(const p of parts){if(p.startsWith('/'))joined=p;else joined+=(joined&&!joined.endsWith('/')?'/':'')+p}
@@ -314,6 +386,9 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
     const txt=readText(bytes);if(txt===null)continue;
     const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);plan.observe(p,lang,facts);
     const row={path:p,language:lang,bytes:bytes.length,lines:(txt.match(/\n/g)||[]).length+Number(Boolean(txt)&&!txt.endsWith('\n')),imports:[],imported_by:[],todos:facts.todos,symbols:symbols(facts.mask,lang)};
+    const summary=headerSummary(txt,lang), names=explicitExports(facts.clean,facts.mask,lang);
+    if(summary)row.summary=summary;
+    if(names.length)row.exports=names;
     files.push(row);byPath.set(p,row);
   }
   files.sort((a,b)=>compare(a.path,b.path));

@@ -805,26 +805,31 @@
   function keeperNotes(a,o){
     const f=o.f, symbols=list(f.symbols).filter(v=>v&&typeof v.name==='string'&&typeof v.kind==='string'),
       outgoing=list(f.imports).filter(p=>a.lookup.has(p)), incoming=list(f.imported_by).filter(p=>a.lookup.has(p));
-    const pick=items=>items[noise(o.s,53)%items.length];
     const symbol=v=>v.kind+' '+v.name;
     const lines=f.lines+' '+(f.lines===1?'line':'lines');
     const size=lines+(Number.isInteger(f.bytes)&&f.bytes>=0?' · '+f.bytes+' '+(f.bytes===1?'byte':'bytes'):'');
     const todoCount=(f.todos||0)+' '+(f.todos===1?'marker':'markers');
-    let greetings=[`Welcome to ${leaf(f.path)}. My ledger counts ${lines}.`,`I keep ${lines} of ${f.language||'text'} under this roof.`];
-    if(symbols.length){
-      const item=symbol(pick(symbols));
-      greetings=[`Need directions? The ledger marks ${item} here.`,`My field notes have a page for ${item}. Ask me about the map!`];
-    }else if(outgoing.length){
-      const route=pick(outgoing);
-      greetings=[`Follow my trail to ${route}. The map shows a resolved import.`,`I have a route marked to ${route}. Bring along your dependency ledger!`];
-    }else if(incoming.length){
-      const route=pick(incoming);
-      greetings=[`A traveler from ${route} has a recorded import to this lodge.`,`The atlas marks a trail here from ${route}. Check the ledger for that path.`];
-    }else if(f.todos>0){
-      greetings=[`My cache holds ${todoCount} under TODO / FIXME.`,`There's unfinished business in my ledger: ${todoCount} under TODO / FIXME.`];
+    const exports=list(f.exports).filter(v=>typeof v==='string').slice(0,16);
+    const summary=typeof f.summary==='string'&&Array.from(f.summary).length<=144?f.summary:'';
+    const places={tower:'entry-point tower',library:'library',forge:'build forge',lab:'test lab',market:'API market',ruin:'archive ruin',castle:'module keep',house:'lodge'};
+    const role=places[o.role]||'lodge', notes=[];
+    if(summary){
+      const source=f.language==='Markdown'?'heading':'note';
+      notes.push('The opening '+source+' in this '+role+' reads: ‘'+summary+'’');
+    }
+    if(exports.length)notes.push((summary?'This file':'This '+role)+' exports '+exports.slice(0,2).join(' and ')+'.');
+    else if(symbols.length)notes.push('Look inside this '+role+' for '+symbols.slice(0,2).map(symbol).join(' and ')+'.');
+    const route=p=>p.length<=96?p:'…'+p.slice(-94);
+    if(outgoing.length)notes.push((notes.length?'Follow the import':'From this '+role+', follow the import')+' to '+route(outgoing[0])+'.');
+    if(incoming.length)notes.push('To see who imports this '+(notes.length?'file':role)+', open '+route(incoming[0])+'.');
+    if(!notes.length){
+      const folder=f.path.includes('/')?f.path.slice(0,f.path.lastIndexOf('/')):'the repository root';
+      notes.push('This '+(f.language||'text')+' '+role+' is in '+route(folder)+'.');
+      if(f.todos)notes.push('Look for '+todoCount+' in the TODO chest.');
+      else notes.push('No local import trail was recorded here.');
     }
     const preview=(items,format)=>items.length?items.slice(0,2).map(format).join(' · ')+(items.length>2?' (+'+(items.length-2)+' more)':''):'None recorded';
-    return {quote:pick(greetings),size,todoCount,symbols:preview(symbols,symbol),outgoing:preview(outgoing,p=>p),incoming:preview(incoming,p=>p)};
+    return {quote:notes.join(' '),size,todoCount,symbols:preview(symbols,symbol),outgoing:preview(outgoing,p=>p),incoming:preview(incoming,p=>p)};
   }
   function mount({world,theme='overworld',root,lore=null}={}){
     if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
@@ -987,7 +992,7 @@
         action('Read file facts',()=>{if(panelVersion===born)leaveBoss(b);},true);
         target.focus({preventScroll:true});return;
       }
-      if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([['TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers; it does not put source comments into the atlas.'));action('Back to file',back,true);return;}
+      if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([['TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers. Their comment text is not copied into the chest.'));action('Back to file',back,true);return;}
       heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
       facts([['Language',f.language||'Text'],['Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],['TODO markers',String(f.todos||0)]]);
       action('Talk to keeper',()=>{talked.add(path);view='npc';syncScore();panel();});

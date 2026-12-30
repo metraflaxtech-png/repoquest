@@ -65,7 +65,16 @@ def validate_world(world):
     for f in files:
         if not isinstance(f, dict):
             raise ValueError("invalid scanned file")
-        fields(f, ("path", "language", "lines", "todos", "symbols", "imports", "imported_by"), ("bytes",))
+        fields(f, ("path", "language", "lines", "todos", "symbols", "imports", "imported_by"), ("bytes", "summary", "exports"))
+        if "summary" in f and (not isinstance(f["summary"], str) or not 1 <= len(f["summary"]) <= 144
+                               or not all(ch.isprintable() for ch in f["summary"])):
+            raise ValueError("invalid file summary")
+        if "exports" in f:
+            names = f["exports"]
+            if (not isinstance(names, list) or len(names) > 16 or
+                    not all(isinstance(n, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", n) for n in names)
+                    or len(set(names)) != len(names)):
+                raise ValueError("invalid file exports")
         if "bytes" in f and (type(f["bytes"]) is not int or f["bytes"] < 0):
             raise ValueError("invalid file size")
         path = relative_path(f.get("path"))

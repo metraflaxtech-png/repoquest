@@ -79,12 +79,17 @@ def _generated_output(path):
     return path in _GENERATED_MANIFESTS or bool(re.fullmatch(r'web/worlds/[a-z0-9]+(?:-[a-z0-9]+)*/index[.]html', path))
 
 
+HASH = frozenset('Python Ruby PHP Shell YAML TOML Make Docker Config R Julia Elixir'.split())
+SLASH = frozenset('JavaScript TypeScript Go Rust Java PHP C C++ C# Kotlin Swift Scala Dart Zig JSON Vue Svelte'.split())
+DASH = frozenset('SQL Lua Haskell'.split())
+
+
 def lex(text, lang):
     """Mask comments for imports and quoted text for declarations. Never evaluate source."""
-    hash_line = lang in ('Python','Ruby','PHP','Shell','YAML','TOML','Make','Docker','Config','R','Julia','Elixir')
-    slash = lang in ('JavaScript','TypeScript','Go','Rust','Java','PHP','C','C++','C#','Kotlin','Swift','Scala','Dart','Zig','JSON','Vue','Svelte')
+    hash_line = lang in HASH
+    slash = lang in SLASH
     block_slash = slash or lang == 'CSS'
-    dash = lang in ('SQL','Lua','Haskell')
+    dash = lang in DASH
     html = lang in ('HTML','XML','Markdown','Vue','Svelte')
     quotes = "'\"" + ('`' if lang in ('JavaScript','TypeScript','Go','Ruby','Shell') else '')
     comments, clean, mask = [], [], []
@@ -151,6 +156,108 @@ def symbols(lines, lang):
                 seen.add((k,n)); result.append({'name':n,'kind':k})
                 if len(result)==32: return result
     return result
+
+
+# A deliberately small field note, not a comment index. Inspect only the start
+# of the file. Discard questionable prose whole rather than saving a fragment.
+def header_summary(source, lang):
+    prefix = source[:3072]
+    if len(prefix) < len(source): prefix = prefix[:prefix.rfind('\n') + 1]
+    lines = prefix.split('\n')[:24]
+    while lines and (not lines[0].strip(' \t') or lines[0].startswith('#!')
+                     or lang == 'Python' and re.match(r'^#.*coding[:=]', lines[0])):
+        lines.pop(0)
+    if not lines: return None
+    def paragraph(body):
+        parts = [s.strip(' \t') for s in body.strip(' \t\n').split('\n')]
+        if len(parts) >= 3 and re.fullmatch(r'[~=-]{3,}', parts[1]):
+            parts = parts[2:]
+            while parts and not parts[0]: parts.pop(0)
+        selected = []
+        for part in parts[:4]:
+            if not part: break
+            selected.append(part)
+            if re.search(r'[.!?](?: +|$)', part): break
+        # Don't cut a long wrapped paragraph mid-sentence.
+        if len(parts) > len(selected) and parts[len(selected)] and selected and not re.search(r'[.!?](?: +|$)', selected[-1]): return ''
+        return ' '.join(selected)
+    row = lines[0]
+    if lang == 'Python':
+        # Comments can precede a real module docstring. Don't look past code,
+        # or mistake a docstring on the first function for one on the module.
+        i = 0
+        while i < len(lines) and (not lines[i].strip(' \t') or lines[i].startswith('#')): i += 1
+        first = lines[i] if i < len(lines) else ''
+        quote = re.match(r"""^(?:[uUrR])?('{3}|"{3})""", first)
+        if quote:
+            tail = '\n'.join([first[quote.end():], *lines[i + 1:]])
+            # The first delimiter can only close a stand-alone literal.
+            end = tail.find(quote[1])
+            if end < 0 or tail[end + 3:].split('\n', 1)[0].strip(' \t'): return None
+            content = tail[:end].lstrip(' \t\n')
+            row = paragraph(content)
+        elif row.startswith('#'): row = row[1:]
+        else: return None
+    elif lang == 'Markdown' and re.match(r'^#{1,6} ', row):
+        row = re.sub(r'^#{1,6} +', '', row)
+    elif row.startswith('/*') and lang in SLASH | {'CSS'}:
+        block = '\n'.join(lines)[2:]
+        end = block.find('*/')
+        if end < 0: return None
+        body = re.sub(r'^[ \t*]+', '', block[:end], flags=re.M).strip(' \t\n')
+        row = paragraph(body.lstrip('!'))
+    elif row.startswith('//') and lang in SLASH: row = re.sub(r'^//[!/]?', '', row)
+    elif row.startswith('#') and lang in HASH: row = row[1:]
+    elif row.startswith('--') and lang in DASH: row = row[2:]
+    else: return None
+    row = re.sub(r'`([A-Za-z][A-Za-z0-9_-]{0,30})`', r'\1', row)
+    row = re.sub(r'[ \t]+', ' ', row).strip(' ')
+    if (not 4 <= len(row) <= 240 or not row[0].isalpha()
+            or any(not (c.isalpha() or c.isdecimal() or c in " _.,!?()'’–—-") for c in row)): return None
+    if re.search(r'(?:copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme)|[A-Za-z0-9_-]{25,}|\d{4,}|\.[A-Za-z]{2,}(?![A-Za-z])', row, re.I|re.ASCII): return None
+    sentence = re.split(r'(?<=[.!?]) +', row, maxsplit=1)[0]
+    if len(sentence) > 144 or len(sentence.split(' ')) < 2: return None
+    return sentence
+
+
+def explicit_exports(clean, masks, lang):
+    """Common explicit forms only. A detected declaration isn't an export."""
+    found = []
+    def add(name):
+        if len(name) <= 80 and name not in found and len(found) < 16: found.append(name)
+    all_uses = [line for line in masks if re.search(r'\b__all__\b', line, re.ASCII)] if lang == 'Python' else []
+    for line, bare in zip(clean, masks):
+        if lang in ('JavaScript','TypeScript'):
+            m = re.match(r'^[ \t]*export[ \t]+(?:declare[ \t]+)?(?:async[ \t]+)?(?:const|let|var|function|class|interface|enum|type)[ \t]+('+ID+r')(?=[ \t({:;=<\[]|$)', bare, re.ASCII)
+            if m: add(m[1])
+            elif re.match(r'^[ \t]*export[ \t]+default\b', bare, re.ASCII): add('default')
+            else:
+                names = re.match(r'^[ \t]*export[ \t]*(?:type[ \t]+)?\{([^}]{1,512})\}', bare)
+                if names:
+                    for part in names[1].split(','):
+                        m = re.fullmatch(r'[ \t]*(?:type[ \t]+)?('+ID+r')(?:[ \t]+as[ \t]+('+ID+r'))?[ \t]*', part)
+                        if m: add(m[2] or m[1])
+                else:
+                    m = re.match(r'^[ \t]*(?:module\.)?exports\.('+ID+r')[ \t]*=(?!=|>)', bare)
+                    if m: add(m[1])
+        elif lang == 'Python' and len(all_uses) == 1 and re.match(r'^__all__[ \t]*=', bare):
+            m = re.fullmatch(r"""__all__[ \t]*=[ \t]*(?:\[([^\[\]]{0,512})\]|\(([^()]{0,512})\))[ \t]*""", line)
+            if m and (m[1] is not None or ',' in m[2]):
+                parts = (m[1] if m[1] is not None else m[2]).strip(' \t').removesuffix(',').split(',')
+                names = [re.fullmatch(r"""[ \t]*(["'])("""+ID+r""")\1[ \t]*""", part) for part in parts]
+                if all(names):
+                    for n in names: add(n[2])
+        elif lang == 'Python' and not all_uses:
+            m = re.match(r'^from[ \t]+[.\w]+[ \t]+import[ \t]+('+ID+r')[ \t]+as[ \t]+\1[ \t]*$', bare, re.ASCII)
+            if m: add(m[1])
+        elif lang == 'Rust':
+            m = re.match(r'^pub[ \t]+(?:async[ \t]+)?(?:fn|struct|enum|trait|mod|type|const|static)[ \t]+('+ID+r')(?=[ \t({:;=<\[]|$)', bare, re.ASCII)
+            if m: add(m[1])
+        elif lang == 'Go':
+            m = re.match(r'^(?:func|type|const|var)[ \t]+([A-Z][A-Za-z_0-9]*)(?=[ \t({:;=<\[]|$)', bare, re.ASCII)
+            if m: add(m[1])
+        if len(found) == 16: break
+    return found
 
 
 def join(*parts):
@@ -413,6 +520,10 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
         rows.append({'path':p,'language':lang,'bytes':size,
                      'lines':source.count('\n')+int(bool(source) and not source.endswith('\n')),
                      'imports':[], 'imported_by':[], 'todos':todos,'symbols':symbols(bare,lang)})
+        summary=header_summary(source,lang)
+        if summary: rows[-1]['summary']=summary
+        names=explicit_exports(cleaned,bare,lang)
+        if names: rows[-1]['exports']=names
     rows.sort(key=lambda r:r['path'])
     graph,edge_limit=dependency_graph(rows,lines,masks); incoming={p:[] for p in graph}; groups=defaultdict(list)
     for p,edges in graph.items():

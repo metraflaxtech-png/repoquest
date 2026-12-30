@@ -74,6 +74,20 @@ class BuildTests(unittest.TestCase):
         self.assertIn("Ink &lt;atlas&gt; @@DATA@@", data)
         self.assertEqual(build.render(w, "night"), data)
 
+    def test_bounded_keeper_note_and_exports(self):
+        world = fixture()
+        f = world["files"][0]
+        f.update(summary="Map paths to handlers.", exports=["route", "Runner"])
+        page = Document()
+        page.feed(build.render(world))
+        self.assertEqual(json.loads(page.raw)["world"], world)
+        for field, values in (("summary", [None, "", "a" * 145, "x\ny"]),
+                              ("exports", [None, "route", ["<mark>"], ["route"] * 2,
+                                           ["a" * 81], [str(i) for i in range(17)]])):
+            for value in values:
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    build.render(dict(world, files=[dict(f, **{field: value}), world["files"][1]]))
+
     def test_latest_commit_subject_roundtrips_escaped_and_bounded(self):
         world=fixture()
         notes=[{'path':'src/main.py','subject':'Add <tag> and </script> 東京'}]

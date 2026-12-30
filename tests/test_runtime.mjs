@@ -363,6 +363,18 @@ test('a full archive wraps inside a one-file home and retains every record',()=>
   assert.equal(positions.size,10);
   game.destroy();
 });
+test('keeper explains a file using its own note, exports, and both local routes',()=>{
+  const f={path:'lib/table.js',language:'JavaScript',summary:'Maps names to routes.',exports:['lookup'],symbols:[{kind:'function',name:'privateHelper'}],imports:['lib/tree.js'],imported_by:['app.js']};
+  const {root,click,game}=rig([f,{path:'lib/tree.js'},{path:'app.js'},{path:'docs/routing.md',language:'Markdown',summary:'Finding the right route'}]);
+  game.fastTravel(f.path);click('Talk to keeper');
+  const text=root.find(e=>e.className==='rq-dialogue').textContent;
+  for(const s of ['Maps names to routes.','lookup','lib/tree.js','app.js'])assert.ok(text.includes(s),s);
+  assert.doesNotMatch(text,/exports? privateHelper|under this roof|My ledger counts/i);
+  game.fastTravel('docs/routing.md');click('Talk to keeper');
+  assert.match(root.find(e=>e.className==='rq-dialogue').textContent,/heading.*Finding the right route/i);
+  game.destroy();
+});
+
 test('keepers recount scanned facts only and history privacy is opt-in disclosure',()=>{
   const files=[{path:'app.py',language:'Python',lines:57,bytes:494,todos:3,symbols:[{kind:'function',name:'<b>launch</b>'},{kind:'class',name:'Atlas'},{kind:'function',name:'open'}],
       imports:['lib/guide.py','lib/rooms.py','lib/third.py'],imported_by:['entry.py']},
