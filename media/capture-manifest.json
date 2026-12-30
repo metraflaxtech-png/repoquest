@@ -1,69 +1,72 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "hero_worlds": [
     "repoquest",
-    "branchweft",
+    "click",
     "lsd",
     "color"
   ],
   "chapters": [
     "repoquest",
-    "branchweft",
+    "click",
     "lsd",
     "color",
-    "giget",
-    "pytest-xdist"
+    "branchweft",
+    "giget"
   ],
   "chapter_seconds": 10,
   "source_html_sha256": {
-    "repoquest": "06f7629569ff9e5e319fbf09c5ea56978dcd3a21001a413af84aa19c8ed582de",
-    "branchweft": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
-    "giget": "a0f91973ca41dea13242c6a4f0f0ab781d192b8cb0ae08e473dfc672d9db8004",
-    "lsd": "8d28dff6cad12a0f66202bb4e4406e869896fde8575c6f83294737765ee21075",
-    "color": "863737480733badc1625f7bfd513eef88686fddfa0dee8afcad16fcb7a793d4a",
-    "pipenv": "94205702bdd684b78d02c5c052b01120fe73d9ecf7f23578698985f12c38e491",
-    "pytest-xdist": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376"
+    "repoquest": "2f744e110f3f9de9f2320ce519a0100a94b026b7a9d598fcf98932db3ff6e2a1",
+    "branchweft": "6bd05b52ddba9a84edb0e4cc191218905f66240b6e02d15324a8f5598610693d",
+    "click": "0bf720667cd139f65583dc89f1b22cc8c3499a62c09b1ba5897845dfbc7f0bab",
+    "giget": "be1563cda8bb71ca05afbef1250b2ee4409f45992c178cc21fc915d09dd0b024",
+    "lsd": "38f2118fff967cdd1514b82d7e969d44a4195e08cbf77060b2543b2f81a673e4",
+    "color": "4df3e725443803bb80ab7e2b19ee2d8ce5a893f4e7af49b43aa15ec2e9346d81",
+    "pipenv": "4d774cb2b9e4c85235d780c0f0c348879726fa136bb081e34bd7c58c85f05ea4",
+    "pytest-xdist": "fd4ec72a1d7f79e57720d30395536543d8cebbe465b6ec9d91e75f802ec54409"
   },
   "runtime_files_sha256": {
     "runtime/engine.css": "c8c2d68a207050396a1b9c335cb77d56cf502c74a3afe7d6225c9e5ee36a18f0",
-    "runtime/engine.js": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "template.html": "5b71307bc9472f180daec2070d7a860b8c0d0cf053572e3dd1380830a9d53b6f"
+    "runtime/engine.js": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "template.html": "f23c5c97252d5b432de0d3cbd7bbb87769601ac4b2fa18785f3692f16268cd66"
   },
   "bytes": {
-    "media/boss.webp": 63068,
-    "media/branchweft.webp": 694984,
-    "media/color.webp": 536286,
-    "media/demo.gif": 2549660,
-    "media/lsd.webp": 312278,
-    "media/repoquest.webp": 153834,
-    "release/demo.gif": 2549660,
-    "release/demo.mp4": 1993296,
-    "release/demo.webm": 2074669,
-    "worlds/branchweft/card.png": 67226,
-    "worlds/color/card.png": 63455,
-    "worlds/giget/card.png": 65296,
-    "worlds/lsd/card.png": 65917,
-    "worlds/pipenv/card.png": 66236,
-    "worlds/pytest-xdist/card.png": 66489,
-    "worlds/repoquest/card.png": 65474
+    "media/boss.webp": 99186,
+    "media/click.webp": 436382,
+    "media/color.webp": 247888,
+    "media/demo.gif": 2839416,
+    "media/lsd.webp": 436002,
+    "media/repoquest.webp": 401272,
+    "release/demo.gif": 2839416,
+    "release/demo.mp4": 1964047,
+    "release/demo.webm": 2042123,
+    "worlds/branchweft/card.png": 61546,
+    "worlds/click/card.png": 61713,
+    "worlds/color/card.png": 59074,
+    "worlds/giget/card.png": 59406,
+    "worlds/lsd/card.png": 61363,
+    "worlds/pipenv/card.png": 64444,
+    "worlds/pytest-xdist/card.png": 63439,
+    "worlds/repoquest/card.png": 63813
   },
   "sha256": {
-    "media/boss.webp": "4555dd41a85bbb93a05d8368bf39c24827303d15cadae9f2d7455010fe850691",
-    "media/branchweft.webp": "ccef88171769de49f54eb71fe4c144e4ae7f7e01e26425f779990fb9f823fe44",
-    "media/color.webp": "5ec437637941af96e5a27a77a5b42c59751a22639be2627fb1648b91a18eb4dd",
-    "media/demo.gif": "bf51b5c8ec7c148f513229729265ec6c3fb80b7f1ea2c9804d67faafb5850c9a",
-    "media/lsd.webp": "7f7482b96b90280d0c34feb3fc1788ca28b3a21638fa16d0f0b3697c9de080cf",
-    "media/repoquest.webp": "653a92e9eb8f6e4d95e25d64137c0a9c9ee2314aa59aaef400405ba6a9d87078",
-    "release/demo.gif": "bf51b5c8ec7c148f513229729265ec6c3fb80b7f1ea2c9804d67faafb5850c9a",
-    "release/demo.mp4": "972023c247439d6b1526cae13214cbadc0833fa2959ab12512d62d04b4127625",
-    "release/demo.webm": "ae3cff7d620127006305de7582102999500c6a4d4d3f116f2452879bedddb07e",
-    "worlds/branchweft/card.png": "4bcd59e5eaeacb4a447bfaca5bbbcccfff6b599d7182b2a61c6488f044c69f91",
-    "worlds/color/card.png": "76934446f64da43bd94483e7a7f9a6f9b89b5f5b3afe449f9d634f9bcb75b8cc",
-    "worlds/giget/card.png": "7ea85177cd39389b7780ed125fda11493f05363f08210fc20735057b349ed9dc",
-    "worlds/lsd/card.png": "ad271aee10575554f0bc2eb9f0b22f1ef47a3181f29214ddcf7d499c0aa66d09",
-    "worlds/pipenv/card.png": "6c08014ba6fc44b1368e5d9792a1e63d58bcf9228584cbd6e6a3919af3f935c0",
-    "worlds/pytest-xdist/card.png": "59d9554de54e1bb82dfa24ea657e8f90acf8187b92ab1ff8cfa5771ed25e283b",
-    "worlds/repoquest/card.png": "78cd0d58d367397ac1913ebc11b144d5729f83aadbc655b8a5cffa00e8b96b6c"
+    "media/boss.webp": "f1efeab56d9329cac0358f21f4d5de898da4495bbee50d0e46c9a9457ad91e1a",
+    "media/click.webp": "0e5d4de19ed952f2459ae80a19cb844e04354948d2238f53f1ceb704da23d43c",
+    "media/color.webp": "40d655e2be99467b8627e704336045691f58dd8db587453c9708ca9001a81254",
+    "media/demo.gif": "254fe4d2821595fb4a9e87f4144297d981655a5303280d133424620b01fa67fb",
+    "media/lsd.webp": "4afdd2d9741c5af728532c1c2c070a25745770358549caf3253a4467d46de87a",
+    "media/repoquest.webp": "03113011bf7395bf89c259fb443cdeb0a4d3f1425bad9db28d944d134877298a",
+    "release/demo.gif": "254fe4d2821595fb4a9e87f4144297d981655a5303280d133424620b01fa67fb",
+    "release/demo.mp4": "336357dd5e51465bbc7a32ac3e75814dc5ad284209234befd95b160d5eb05e9e",
+    "release/demo.webm": "ece85f2b89223670d695a3d22edaa3d4c6e8e5b93da007827610e5e1e46c3a7d",
+    "worlds/branchweft/card.png": "1e0289399a7f0cf53298e9d9f4c81614255caae1efc9c64249612567745dfe26",
+    "worlds/click/card.png": "17147e609b90559835a53902be7b667f30c40e570e59be5edd6688cbb2a55e65",
+    "worlds/color/card.png": "7114a7c1e21fe77f84515ddb7bf164cf10be4499c6123be11a63bdd79212ba33",
+    "worlds/giget/card.png": "0ad6b314d35d325f99ec9a51b99c551613ec7d8f04d5e997e7a2931a87496a29",
+    "worlds/lsd/card.png": "a59ee1f961704e8783da5f3480346db97fa2f2495b199fc51d45cbaae25bd00a",
+    "worlds/pipenv/card.png": "797ecefe8cf3e0255f8b0fd8213f1db4f0b1a3dba717d0578093ba6642e646d4",
+    "worlds/pytest-xdist/card.png": "18b5d731658ba1de4e74e4fb5d25fec78aa3026667feb3ebe90153a689174bac",
+    "worlds/repoquest/card.png": "2f39a5e652093d23f32bd74ebb647ef1732c344e04f46f4de19b9fca98a1d462"
   },
   "images": {
     "media/boss.webp": {
@@ -71,9 +74,9 @@
         768,
         432
       ],
-      "frames": 108,
-      "distinct": 108,
-      "seconds": 8.999
+      "frames": 173,
+      "distinct": 127,
+      "seconds": 14.999
     },
     "worlds/repoquest/card.png": {
       "size": [
@@ -93,7 +96,7 @@
       "distinct": 120,
       "seconds": 12.0
     },
-    "worlds/branchweft/card.png": {
+    "worlds/click/card.png": {
       "size": [
         960,
         540
@@ -102,7 +105,7 @@
       "distinct": 1,
       "seconds": 0.0
     },
-    "media/branchweft.webp": {
+    "media/click.webp": {
       "size": [
         768,
         432
@@ -147,7 +150,7 @@
       "distinct": 120,
       "seconds": 12.0
     },
-    "worlds/giget/card.png": {
+    "worlds/branchweft/card.png": {
       "size": [
         960,
         540
@@ -156,7 +159,7 @@
       "distinct": 1,
       "seconds": 0.0
     },
-    "worlds/pytest-xdist/card.png": {
+    "worlds/giget/card.png": {
       "size": [
         960,
         540
@@ -174,14 +177,23 @@
       "distinct": 1,
       "seconds": 0.0
     },
+    "worlds/pytest-xdist/card.png": {
+      "size": [
+        960,
+        540
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
     "media/demo.gif": {
       "size": [
         768,
         432
       ],
-      "frames": 96,
-      "distinct": 95,
-      "seconds": 12.0
+      "frames": 128,
+      "distinct": 127,
+      "seconds": 16.0
     }
   },
   "videos": {
@@ -191,8 +203,8 @@
         768,
         432
       ],
-      "frames": 828,
-      "seconds": 69.0
+      "frames": 900,
+      "seconds": 75.0
     },
     "demo.webm": {
       "codec": "vp9",
@@ -200,71 +212,158 @@
         768,
         432
       ],
-      "frames": 828,
-      "seconds": 69.0
+      "frames": 900,
+      "seconds": 75.0
     }
   },
   "boss_receipt": {
-    "slug": "branchweft",
-    "source_commit": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
-    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
-    "path": "tests/test_cli.py",
-    "fact": {
-      "field": "imports",
-      "values": [
-        "scripts/build_demo.py",
-        "src/branchweft/cli.py"
-      ]
-    },
-    "choices": [
-      "src/branchweft/pr.py",
-      "src/branchweft/cli.py",
-      "scripts/build_preflight_demo.py"
-    ],
-    "wrong_answer": "src/branchweft/pr.py",
-    "correct_answer": "src/branchweft/cli.py",
-    "states": {
-      "question": {
-        "phase": "question",
-        "xp": 0,
-        "quests_done": 0,
-        "attempts": 0,
-        "cleared": false
+    "slug": "click",
+    "source_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "source_html_sha256": "0bf720667cd139f65583dc89f1b22cc8c3499a62c09b1ba5897845dfbc7f0bab",
+    "path": "src/click/types.py",
+    "rounds": [
+      {
+        "round": 1,
+        "field": "imports",
+        "values": [
+          "src/click/_compat.py",
+          "src/click/exceptions.py",
+          "src/click/shell_completion.py",
+          "src/click/utils.py"
+        ],
+        "choices": [
+          "src/click/_base_utils.py",
+          "src/click/__init__.py",
+          "src/click/shell_completion.py"
+        ],
+        "correct_answer": "src/click/shell_completion.py",
+        "prompt": "Which file does this one import on the map?",
+        "question": {
+          "phase": "question",
+          "round": 1,
+          "answered": 0,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 0,
+          "cleared": false
+        },
+        "correct": {
+          "phase": "hit",
+          "round": 2,
+          "answered": 1,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 2,
+          "cleared": false
+        },
+        "wrong_answer": "src/click/_base_utils.py",
+        "wrong": {
+          "phase": "wrong",
+          "round": 1,
+          "answered": 0,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 1,
+          "cleared": false
+        }
       },
-      "wrong": {
-        "phase": "wrong",
-        "xp": 0,
-        "quests_done": 0,
-        "attempts": 1,
-        "cleared": false
+      {
+        "round": 2,
+        "field": "imported_by",
+        "values": [
+          "src/click/__init__.py",
+          "src/click/termui.py",
+          "tests/test_info_dict.py",
+          "tests/test_shell_completion.py"
+        ],
+        "choices": [
+          "tests/unit/test__termui_impl/test_Editor.py",
+          "tests/test_info_dict.py",
+          "tests/unit/test__compat/test__is_jupyter_kernel_output.py"
+        ],
+        "correct_answer": "tests/test_info_dict.py",
+        "prompt": "Which file imports this one on the map?",
+        "question": {
+          "phase": "hit",
+          "round": 2,
+          "answered": 1,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 2,
+          "cleared": false
+        },
+        "correct": {
+          "phase": "hit",
+          "round": 3,
+          "answered": 2,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 3,
+          "cleared": false
+        }
       },
-      "victory": {
-        "phase": "victory",
-        "xp": 25,
-        "quests_done": 1,
-        "attempts": 2,
-        "cleared": true
-      },
-      "replay": {
-        "phase": "cleared",
-        "xp": 25,
-        "quests_done": 1,
-        "attempts": 0,
-        "cleared": true
+      {
+        "round": 3,
+        "field": "subject",
+        "values": [
+          "Drop support for Python 3.10"
+        ],
+        "choices": [
+          "Move unit tests into unit folder. Document organization and naming convention.",
+          "Update the changelog, docs and docstrings for 9.0",
+          "Drop support for Python 3.10"
+        ],
+        "correct_answer": "Drop support for Python 3.10",
+        "prompt": "What is its latest recorded commit subject?",
+        "question": {
+          "phase": "hit",
+          "round": 3,
+          "answered": 2,
+          "xp": 0,
+          "quests_done": 0,
+          "attempts": 3,
+          "cleared": false
+        },
+        "correct": {
+          "phase": "victory",
+          "round": 3,
+          "answered": 3,
+          "xp": 25,
+          "quests_done": 1,
+          "attempts": 4,
+          "cleared": true
+        }
       }
+    ],
+    "replay": {
+      "phase": "cleared",
+      "round": 3,
+      "answered": 3,
+      "xp": 25,
+      "quests_done": 1,
+      "attempts": 0,
+      "cleared": true
     },
-    "frames": 108,
+    "frames": 180,
     "fps": 12,
     "size": [
       768,
       432
     ],
-    "sha256": "4555dd41a85bbb93a05d8368bf39c24827303d15cadae9f2d7455010fe850691"
+    "sha256": "f1efeab56d9329cac0358f21f4d5de898da4495bbee50d0e46c9a9457ad91e1a"
   },
-  "runtime_sha256": "914dd09758f1d72c167c06779ee5117fbd47a521a914fe23f3656666620206b9",
+  "click_road_witness": {
+    "origin": "src/click/__init__.py",
+    "destination": "src/click/decorators.py",
+    "core_roads": 40,
+    "selected_files": 80,
+    "eligible_files": 219
+  },
+  "runtime_sha256": "e80d1d8aa0baa5ffc11265865996b00d0e4f7e4301cb998b53ac3116511cfa13",
   "source_commits": {
-    "repoquest": "00fee68ce5de132e8b37eafafdc71a8b78f98b5b",
+    "repoquest": "de6b83cb722540627fc45b0e5c0f3838164d1653",
     "branchweft": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
+    "click": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
     "giget": "6c7b1abae564fcbe763cc8dc40fd8551af33a79c",
     "lsd": "84aee403b2317a18a43bf90c3899ce3091328a41",
     "color": "b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc",

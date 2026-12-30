@@ -13,9 +13,9 @@
     "facts": {
       "districts": 6
     },
-    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "37338ce67ad4312a4ca1ad1730ce8e4d485f4ffb5faf3086d9886dff1850f0bd"
+    "source_html_sha256": "6bd05b52ddba9a84edb0e4cc191218905f66240b6e02d15324a8f5598610693d",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "1f2d93742de76246697cf99bebb9529ac64b62811d331e2609db05e4805c7550"
   },
   "file": {
     "repo": "metraflaxtech-png/branchweft",
@@ -23,8 +23,8 @@
     "subject": "src/branchweft/cli.py",
     "canvas": "game",
     "crop_xywh": [
-      152,
-      50,
+      229,
+      68,
       80,
       45
     ],
@@ -32,9 +32,9 @@
       "language": "Python",
       "lines": 306
     },
-    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "89bec83d718b962bca04ab7fe282202f20681abf7c6d0be3e8591dd5ecddee9e"
+    "source_html_sha256": "6bd05b52ddba9a84edb0e4cc191218905f66240b6e02d15324a8f5598610693d",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "9a4fd227804955ec8b7b1f841d6940b612b9c0959a05ac2054daae42558b911e"
   },
   "import": {
     "repo": "pytest-dev/pytest-xdist",
@@ -51,9 +51,9 @@
       "target": "src/xdist/scheduler/each.py",
       "direction": "imports"
     },
-    "source_html_sha256": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "48ba5df7dd686b69c3f669b1f92299a02bb9eb9fc33a1a7bf2ed234c74341545"
+    "source_html_sha256": "fd4ec72a1d7f79e57720d30395536543d8cebbe465b6ec9d91e75f802ec54409",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "91f4edd315c219a9eb1605fd84b516dd5600ec2ab5eade951792dffea982fc0e"
   },
   "boss": {
     "repo": "metraflaxtech-png/branchweft",
@@ -70,9 +70,9 @@
       "kind": "Prism moth",
       "phase": "question"
     },
-    "source_html_sha256": "5c6260a0114377e1fc1964670a2ed5bf3c35f168d99fc7985f3c7ea9452e957b",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "2082d0e2e8c0d96bc281c3fde54777ba26dc41589d3105e60dcfe703059e4e4d"
+    "source_html_sha256": "6bd05b52ddba9a84edb0e4cc191218905f66240b6e02d15324a8f5598610693d",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "0a2332d2510ae33a4cbd8b0f37b67c0508bff0e649f784d3fc7319c420599992"
   },
   "cycle": {
     "repo": "pytest-dev/pytest-xdist",
@@ -80,17 +80,17 @@
     "subject": "src/xdist/dsession.py",
     "canvas": "game",
     "crop_xywh": [
-      151,
-      83,
+      161,
+      100,
       32,
       18
     ],
     "facts": {
       "target": "src/xdist/newhooks.py"
     },
-    "source_html_sha256": "ece2f717b562b26eacc964023a19a0d677ab77b9fb4dc666897d00d002481376",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "ce0c90cbdf48fdd59645fff84caffe4a48f2bb015ca5ace77bd8c8cd1adc289a"
+    "source_html_sha256": "fd4ec72a1d7f79e57720d30395536543d8cebbe465b6ec9d91e75f802ec54409",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "ba488db1b31be15ec948ded7a6deb33bf0e2563a1a6dc7cfdc555c209162b8c0"
   },
   "todo": {
     "repo": "unjs/giget",
@@ -98,17 +98,17 @@
     "subject": "src/_utils.ts",
     "canvas": "game",
     "crop_xywh": [
-      189,
-      82,
+      192,
+      99,
       32,
       18
     ],
     "facts": {
       "markers": 1
     },
-    "source_html_sha256": "a0f91973ca41dea13242c6a4f0f0ab781d192b8cb0ae08e473dfc672d9db8004",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "84ce0bd4fed7eeada31f3e9c6b1373d87b5839998f16c5c06d1090f7f6db02a0"
+    "source_html_sha256": "be1563cda8bb71ca05afbef1250b2ee4409f45992c178cc21fc915d09dd0b024",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "00f7c548b4af1b14e111379b67b423d9b092240e07aedc7808ac06ca70ab1e69"
   },
   "grave": {
     "repo": "metraflaxtech-png/branchweft",
@@ -116,7 +116,7 @@
     "subject": ".github/workflows/publish.yml",
     "canvas": "game",
     "crop_xywh": [
-      149,
+      52,
       99,
       32,
       18
@@ -124,9 +124,9 @@
     "facts": {
       "commit_subject": "Install Branchweft from GitHub Release assets"
     },
-    "source_html_sha256": "0a5d2d45de587cb9365fd8522e99bddcb38e6f18bd6f6c02d3db84586cc1810c",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "15f808ffed284a8a4f61923e1f663c72c230bb710c5d4e075785fe4560b14ae3"
+    "source_html_sha256": "2021deb32ca83499602a92da159f2b43beab114247e27c7872881ea79b6b540b",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "45f91003c510147f49a79b28d345a8993e64fe0af776d7dbf3ef7691ac525644"
   },
   "statue": {
     "repo": "metraflaxtech-png/branchweft",
@@ -134,7 +134,7 @@
     "subject": "Sangram More",
     "canvas": "game",
     "crop_xywh": [
-      203,
+      34,
       99,
       32,
       18
@@ -142,8 +142,8 @@
     "facts": {
       "recorded_commits": 4
     },
-    "source_html_sha256": "0a5d2d45de587cb9365fd8522e99bddcb38e6f18bd6f6c02d3db84586cc1810c",
-    "runtime_sha256": "a196ab4fabe4bb1f30c5c4bfc82ac74969a9183c81fd2d0d958007e7bbb55313",
-    "image_sha256": "58cabbe38d91b5544fae8f63cf8d5c3c460bdcaebf829801bd6ecc0806c29596"
+    "source_html_sha256": "2021deb32ca83499602a92da159f2b43beab114247e27c7872881ea79b6b540b",
+    "runtime_sha256": "1792623b0619475633a91595fb67229a7d62c81059a60e65097c90fd156745a0",
+    "image_sha256": "4dc074834a91ce1559e348ab653f190efd62ba710192eb310efb8a8b07be0d8c"
   }
 }
