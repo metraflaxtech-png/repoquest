@@ -18,6 +18,9 @@ const secret=/(?:^|[._-])(?:credentials?|secrets?|passwords?|private[-_]?keys?|s
 const invalidPath=/[\x00-\x1f\x7f\\:\uD800-\uDFFF]/u;
 export function compare(a,b) {
   if (a===b) return 0;
+  // Native UTF-16 ordering agrees with code-point ordering for BMP strings.
+  // Keep Python's code-point order when either value contains a surrogate.
+  if(!/[\uD800-\uDFFF]/.test(a)&&!/[\uD800-\uDFFF]/.test(b))return a<b?-1:1;
   const A=a[Symbol.iterator](),B=b[Symbol.iterator]();
   for (;;) {
     const x=A.next(),y=B.next();
@@ -26,9 +29,9 @@ export function compare(a,b) {
   }
 }
 export function eligible(path) {
-  if(typeof path!=='string'||!path||[...path].length>1024||invalidPath.test(path)) return null;
+  if(typeof path!=='string'||!path||(path.length>1024&&[...path].length>1024)||invalidPath.test(path)) return null;
   const parts=path.split('/');
-  if(parts.some(p=>!p||p==='.'||p==='..'||[...p].length>255||(p.startsWith('.')&&p!=='.github')||skipDirs.has(p.toLowerCase())||secret.test(p))) return null;
+  if(parts.some(p=>!p||p==='.'||p==='..'||(p.length>255&&[...p].length>255)||(p.startsWith('.')&&p!=='.github')||skipDirs.has(p.toLowerCase())||secret.test(p))) return null;
   const base=parts[parts.length-1].toLowerCase();
   if(skipFiles.has(base)||/\.(?:min|bundle)\.(?:js|css)$/.test(base)) return null;
   return names.get(base)||ext.get(base.includes('.')?base.slice(base.lastIndexOf('.')+1):'')||null;
@@ -276,6 +279,12 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,modules,goDefs=null){
         choose((m[1]?[d]:['lib','']).flatMap(root=>[join(root,m[2]),join(root,m[2])+'.rb']));
     }else if(lang==='C'||lang==='C++'){
       const m=/^\s*#\s*include\s*"([^"]+)"/.exec(line);if(m)choose([join(d,m[1]),m[1],join('include',m[1])]);
+      else {
+        // Only explicit project namespaces under the conventional include
+        // root, never a guess from a system header's basename.
+        const named=/^\s*#\s*include\s*<([A-Za-z_][\w.-]*(?:\/[\w.-]+)+)>/.exec(line);
+        if(named&&!named[1].split('/').some(s=>s==='.'||s==='..'))choose(['include/'+named[1]]);
+      }
     }
   }
   if(goAliases.size)for(const bare of facts.mask)for(const m of bare.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)/g)){

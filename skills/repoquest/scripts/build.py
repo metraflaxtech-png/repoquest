@@ -53,7 +53,7 @@ def runtime_source(assets=ASSETS):
                        + f"\nreturn {{ {exports} }};\n}})();")
     return ("/* RepoQuest | an atlas you can walk. */\n(function () {\n'use strict';\n"
             "const modules = Object.create(null);\n" + "\n".join(modules)
-            + "\nconst {mount}=modules.game;\nwindow.RepoQuest=Object.freeze({mount});\n})();\n")
+            + "\nconst host=typeof window==='undefined'?globalThis:window;\nhost.RepoQuest=Object.freeze(modules.game);\n})();\n")
 
 
 def read_json(path, limit=LIMIT):

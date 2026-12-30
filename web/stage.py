@@ -9,7 +9,7 @@ import runpy
 import shutil
 
 ASSETS = (
-    'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
+    'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
     'mark.svg', 'runtime/engine.js', 'runtime/hero.mjs',
     'runtime/engine.css', 'runtime/pack.mjs',
 )
@@ -65,10 +65,13 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
         **{'runtime/' + f: runtime / f for f in ('engine.css',)},
         'gallery.json': gallery_dir / 'gallery.json',
     }
+    # The social URL is stable and never enters the startup module graph.
+    preview = web / 'social-preview.png'
+    files['social-preview.png'] = preview if preview.exists() else web / 'worlds/repoquest/card.png'
     if files['gallery.json'].is_symlink():
         raise ValueError('The gallery manifest must be a regular file')
     entries = json.loads(files['gallery.json'].read_text(encoding='utf-8'))

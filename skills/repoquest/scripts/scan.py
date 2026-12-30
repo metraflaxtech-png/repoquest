@@ -392,6 +392,10 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_
         elif lang in ('C','C++'):
             m=re.match(r'^\s*#\s*include\s*"([^"]+)"',ln)
             if m: choose([join(d,m[1]),m[1],join('include',m[1])])
+            else:
+                named=re.match(r'^\s*#\s*include\s*<([A-Za-z_][\w.-]*(?:/[\w.-]+)+)>',ln,re.ASCII)
+                if named and not any(s in ('.','..') for s in named[1].split('/')):
+                    choose(['include/'+named[1]])
     if go_aliases:
         for bare in masks:
             for m in re.finditer(r'\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)',bare,re.ASCII):

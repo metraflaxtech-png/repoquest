@@ -19,7 +19,11 @@ class StageTests(unittest.TestCase):
             original = next(source.glob("assets-*")).name
             index = (source / "index.html").read_text("utf-8")
             self.assertIn(original + "/app.mjs", index)
-            self.assertIn(original + "/runtime/engine.js", index)
+            self.assertNotIn(original + "/runtime/engine.js", index)
+            self.assertIn(original + "/preview-worker.mjs", index)
+            self.assertEqual((source / original / "runtime/engine.js").read_bytes(), (source / "runtime/engine.js").read_bytes())
+            self.assertIn("import './runtime/engine.js'", (source / original / "preview-worker.mjs").read_text("utf-8"))
+            self.assertIn("import('./runtime/engine.js')", (source / original / "app.mjs").read_text("utf-8"))
 
             def rebuild(name, change=None):
                 stage = base / name
@@ -47,6 +51,8 @@ class StageTests(unittest.TestCase):
             self.assertNotEqual(rebuild("template", "runtime/pack.mjs"), original)
             self.assertNotEqual(rebuild("hero", "runtime/hero.mjs"), original)
             self.assertNotEqual(rebuild("preview", "preview.mjs"), original)
+            self.assertNotEqual(rebuild("preview-worker", "preview-worker.mjs"), original)
+            self.assertNotEqual(rebuild("game", "runtime/engine.js"), original)
 
     def test_featured_scan_is_the_pinned_shelf_world(self):
         with tempfile.TemporaryDirectory() as tmp:

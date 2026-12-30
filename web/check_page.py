@@ -94,7 +94,7 @@ def verify(site, executable=None, screenshots=None):
                                 content_type='text/javascript')
                 if manifest:
                     page.locator('#enter-preview:enabled').wait_for()
-                    assert not local_assets.intersection({'scan.mjs', 'rank.mjs', 'scan-facts.mjs', 'github.mjs'})
+                    assert not local_assets.intersection({'scan.mjs', 'rank.mjs', 'scan-facts.mjs', 'github.mjs', 'pack.mjs'})
                     assert abs(page.locator('.builder').bounding_box()['y'] - initial_top) <= 1
                     assert page.get_by_role('button', name='Play this world:', exact=False).is_visible()
 
@@ -155,15 +155,15 @@ def verify(site, executable=None, screenshots=None):
                     page.locator('#close').click()
                     assert page.locator('#play').is_hidden() and scene.is_visible()
                     assert page.locator('#repository').evaluate('e=>e===document.activeElement')
-                    assert page.locator('#game .rq').count() == 1
+                    assert page.locator('#game .rq').count() == 0, 'the preview must not mount a hidden game'
                 if screenshots:
                     page.screenshot(path=str(screenshots / ('landing-' + str(width) + '.png')))
                 page.locator('#repository').fill('atlas/fixture')
                 page.locator('#launch').click()
-                page.locator('#game canvas').first.wait_for()
+                page.locator('#game .rq-scene').wait_for()
                 assert page.locator('#playing').inner_text() == 'fixture'
                 assert 'Showing 2 of 2 eligible files.' in page.locator('#readout').inner_text()
-                assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
+                assert page.locator('#game .rq-scene').evaluate('e => e === document.activeElement')
                 assert 'No history' in page.locator('#readout').inner_text()
                 assert not page.locator('#game .rq-scan').count()
                 # Drive the actual built game after pasting a fixture repository.
@@ -255,3 +255,5 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path, help='Optional local screenshot directory')
     args = parser.parse_args()
     verify(args.site, args.browser, args.screenshots)
+    from check_tour_worker import verify as verify_live_tour
+    verify_live_tour(args.site, args.browser)

@@ -43,24 +43,12 @@ rect(134,43,2,6,"#4e4153")
 # small adventurer, shadow and compass-shaped diamond
 rect(119,50,6,1,"#263b33");rect(121,46,3,3,"#e7b67b");rect(120,45,5,1,"#c9a969");rect(120,49,5,3,"#487d8f");rect(120,52,2,2,"#1b2735");rect(124,52,2,2,"#1b2735")
 rect(216,5,5,5,"#213c4b");rect(218,4,1,7,"#d7b46a");rect(215,7,7,1,"#d7b46a");rect(218,7,1,1,"#f7e3a5")
-# 5x7 lettering: uppercase pixel font, hand drawn.
-glyphs = {
-"R":["11110","10001","10001","11110","10100","10010","10001"],
-"E":["11111","10000","10000","11110","10000","10000","11111"],
-"P":["11110","10001","10001","11110","10000","10000","10000"],
-"O":["01110","10001","10001","10001","10001","10001","01110"],
-"Q":["01110","10001","10001","10001","10101","10010","01101"],
-"U":["10001","10001","10001","10001","10001","10001","01110"],
-"S":["01111","10000","10000","01110","00001","00001","11110"],
-"T":["11111","00100","00100","00100","00100","00100","00100"],
-}
-word="REPOQUEST"; scale=3; x0=(W-(len(word)*6-1)*scale)//2
-# shadow for readable title
-for dx,dy,c in [(1,2,"#0b1420"),(0,0,"#f7d98a")]:
-    for i,char in enumerate(word):
-        for yy,row in enumerate(glyphs[char]):
-            for xx,value in enumerate(row):
-                if value=="1": rect(x0+i*6*scale+xx*scale+dx,8+yy*scale+dy,scale,scale,c)
+from wordmark import pixels
+scale = 3
+x0 = (W - 53 * scale) // 2
+for dx, dy, color in [(1, 2, "#0b1420"), (0, 0, "#f7d98a")]:
+    for x, y in pixels():
+        rect(x0 + x * scale + dx, 8 + y * scale + dy, scale, scale, color)
 # inner border and little stars
 for x,y in [(8,8),(20,12),(225,12),(231,6),(7,22)]:
     rect(x,y,1,3,"#d6ba7b");rect(x-1,y+1,3,1,"#d6ba7b")

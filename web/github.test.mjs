@@ -15,7 +15,7 @@ function network({files={'a.py':'import b\n','b.py':'# FIXME\n'},meta,listing,in
   const calls=[],records=Object.entries(files),index=new Map(records.map(([p,data])=>[p,typeof data==='string'?raw(data):data]));
   const list=listing||{truncated:false,tree:records.map(([path],i)=>({path,sha:gitID(index.get(path)),size:index.get(path).length,type:'blob',mode:'100644'}))};
   const fetcher=async(url,opts)=>{
-    calls.push(url);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'no-referrer');
+    calls.push(url);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,url===P?'follow':'error');assert.equal(opts.referrerPolicy,'no-referrer');
     if(token&&url.startsWith('https://api.github.com/'))assert.equal(opts.headers.Authorization,'Bearer '+token);
     else assert.equal(opts.headers.Authorization,undefined);
     for(const key of Object.keys(opts.headers))assert.ok(['Accept','Authorization','Range'].includes(key));
@@ -41,6 +41,27 @@ test('uses three metadata requests and pinned raw content; 2nd build reuses deri
   assert.deepEqual(got,core.scan(new Map([['a.py',raw('import b\n')],['b.py',raw('# FIXME\n')]]),{name:'map',commit:SHA}));
   assert.equal(calls.length,5);assert.equal(calls.filter(s=>s.startsWith(P)).length,3);assert.deepEqual(await scanGitHub('org/map',{core,fetcher}),got);assert.equal(calls.length,7);
 });
+test('a renamed public repository pins the validated canonical owner and never follows source redirects',async()=>{
+  clearWorldCache();const canonical='https://api.github.com/repos/new-owner/new-name',body=raw('def entry(): pass');
+  const build=(data,url)=>{const r=Response.json(data);if(url)Object.defineProperty(r,'url',{value:url});return r;};
+  const calls=[];let resolved;
+  const fetcher=async(url,options)=>{
+    calls.push(url);
+    assert.equal(options.redirect,url===P?'follow':'error');
+    assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');
+    if(url===P)return build({name:'new-name',full_name:'new-owner/new-name',private:false,default_branch:'main'},'https://api.github.com/repositories/123');
+    if(url===canonical+'/commits?sha=main&per_page=1')return build([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+    if(url===canonical+'/git/trees/'+TREE+'?recursive=1')return build({tree:[{path:'entry.py',sha:gitID(body),type:'blob',mode:'100644',size:body.length}],truncated:false});
+    if(url===`https://raw.githubusercontent.com/new-owner/new-name/${SHA}/entry.py`){assert.equal(options.headers.Authorization,undefined);return new Response(body);}
+    throw Error('Unexpected URL '+url);
+  };
+  const world=await scanGitHub('org/map',{core,fetcher,token:'fixture-test-token',resolved:value=>{resolved=value}});
+  assert.equal(world.repo.name,'new-name');assert.equal(resolved.repository,'new-owner/new-name');assert.equal(calls.length,4);
+  clearWorldCache();
+  await assert.rejects(scanGitHub('org/map',{core,fetcher:async()=>build({private:false,default_branch:'main',name:'map'},'https://elsewhere.test/repos/org/map')}),/unexpected repository redirect/);
+  await assert.rejects(scanGitHub('org/map',{core,fetcher:async()=>build({private:false,default_branch:'main',name:'map',full_name:'https://github.com/org/map/tree/main'},'https://api.github.com/repositories/123')}),/invalid repository identity/);
+});
+
 test('does not fetch symlinks, submodules, dependencies, or files above bounds',async()=>{
   clearWorldCache();const regular=(path,size=4)=>({path,size,sha:gitID(raw('pass')),type:'blob',mode:'100644'});
   const listing={tree:[regular('a.py'),regular('vendor/x.py'),{...regular('link.py'),mode:'120000'},{...regular('sub.py'),type:'commit',mode:'160000'},regular('x.md',LIMITS.perFile+1)]};
@@ -259,6 +280,58 @@ test('a single large workspace package cannot crowd out other source districts',
   assert.deepEqual(world.files[0].imports,['packages/alpha/src/z.ts']);
 });
 
+test('promoted imports cannot consume the map from a single nested folder',async()=>{
+  clearWorldCache();
+  const files={},areas=['base','editor','platform','workbench'];
+  for(const area of areas)for(let i=0;i<25;i++)files[`src/vs/${area}/common/ordinary${i}.ts`]='export const n=1;';
+  const imports=[];
+  for(let i=0;i<65;i++){
+    files[`src/vs/base/common/dense/unit${i}.ts`]='export const n=1;';
+    imports.push(`import './dense/unit${i}.ts';`);
+  }
+  files['src/vs/base/common/index.ts']=imports.join('\n');
+  const {fetcher}=network({files,meta:{name:'vscode',private:false,default_branch:'trunk/v1'}});
+  const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.files.length,80);
+  const paths=world.files.map(f=>f.path);
+  assert.ok(paths.includes('src/vs/base/common/index.ts'));
+  for(const area of areas){
+    const count=paths.filter(p=>p.startsWith(`src/vs/${area}/`)).length;
+    assert.ok(count>=10&&count<=20,`${area}: ${count}`);
+  }
+  const dense=paths.filter(p=>p.startsWith('src/vs/base/common/dense/'));
+  assert.ok(dense.length>0&&dense.length<=20,`promoted folder: ${dense.length}`);
+  assert.deepEqual(world.files.find(f=>f.path==='src/vs/base/common/index.ts').imports.sort(),dense.sort());
+});
+
+test('a crowded workspace includes package entry points and leaves devtools for later',async()=>{
+  clearWorldCache();
+  const files={};
+  for(const pkg of ['widget','widget-dom','widget-reconciler','scheduler','shared']){
+    files[`packages/${pkg}/index.js`]='export const entry=1;';
+    for(let i=0;i<15;i++)files[`packages/${pkg}/src/unit${i}.js`]='export const n=1;';
+  }
+  for(let p=0;p<22;p++)for(let i=0;i<30;i++)files[`packages/widget-devtools-part${p}/src/unit${i}.js`]='export const n=2;';
+  const {fetcher}=network({files,meta:{name:'widget',private:false,default_branch:'trunk/v1'}});
+  const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.files.length,80);
+  const paths=world.files.map(f=>f.path);
+  for(const pkg of ['widget','widget-dom','widget-reconciler','scheduler','shared'])
+    assert.ok(paths.includes(`packages/${pkg}/index.js`),pkg);
+  assert.ok(!paths.some(p=>p.includes('devtools')),'ancillary tools displaced actual source');
+});
+
+test('the Go module root stays on a wide service map so imports can resolve',async()=>{
+  clearWorldCache();
+  const files={'go.mod':'module example.org/map\n','cmd/apiserver/main.go':'package main\nimport "example.org/map/pkg/api"\nfunc main(){api.Run()}','pkg/api/api.go':'package api\nfunc Run(){}'};
+  for(let area=0;area<24;area++)for(let i=0;i<15;i++)files[`pkg/service${area}/unit${i}.go`]='package svc\nfunc Work(){}';
+  const {fetcher,calls}=network({files});const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.files.length,80);assert.ok(world.files.some(f=>f.path==='go.mod'));
+  assert.equal(calls.find(u=>u.startsWith('https://raw.githubusercontent.com/')).split('/').at(-1),'go.mod');
+  const entry=world.files.find(f=>f.path==='cmd/apiserver/main.go');assert.ok(entry);
+  assert.ok(entry.imports.includes('pkg/api/api.go'));
+});
+
 test('every viable source district gets another chance after an unreadable seed',async()=>{
   const source={'lib/fallback.js':'export const a=1','src/main.js':"import './a.js';\nimport './b.js';\nimport './c.js';",
     'src/a.js':'export const a=1','src/b.js':'export const b=2','src/c.js':'export const c=3','docs/guide.md':'guide'};
@@ -429,12 +502,48 @@ test('large metadata uses shallow root, prioritizes source subtrees and omits te
   const {fetcher,calls}=network({files:{'src/app.py':code},meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
     if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[
       {path:'tests',sha:tests,type:'tree',mode:'040000'},{path:'src',sha:src,type:'tree',mode:'040000'}]});
-    if(url===P+'/git/trees/'+src)return Response.json({sha:src,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}]});
+    if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}]});
   }});
   const world=await scanGitHub('org/map',{core,fetcher});
   assert.ok(world.repo.tree_sampled);assert.deepEqual(world.files.map(x=>x.path),['src/app.py']);
   assert.ok(!calls.some(url=>url.includes(tests)||url===P+'/git/trees/'+TREE+'?recursive=1'));
 });
+test('large trees use a bounded wider raw window while ordinary repositories keep six',async()=>{
+  const files=Object.fromEntries(Array.from({length:27},(_,i)=>[`src/unit${i}.py`,'def f(): pass']));
+  const src='c'.repeat(40),rows=Object.entries(files).map(([path,code])=>({path:path.slice(4),sha:gitID(raw(code)),size:raw(code).length,type:'blob',mode:'100644'}));
+  for(const size of [0,300000]){
+    clearWorldCache();let active=0,peak=0;
+    const net=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size},intercept:url=>{
+      if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'src',sha:src,type:'tree',mode:'040000'}]});
+      if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:rows});
+    }});
+    const fetcher=async(url,opts)=>{
+      if(!url.startsWith('https://raw.githubusercontent.com/'))return net.fetcher(url,opts);
+      active++;peak=Math.max(peak,active);
+      try{await new Promise(resolve=>setTimeout(resolve,5));return await net.fetcher(url,opts)}finally{active--}
+    };
+    const world=await scanGitHub('org/map',{core,fetcher});
+    assert.equal(world.files.length,27);assert.equal(peak,size?12:6);
+  }
+});
+
+test('a rate refusal aborts a wider source wave without new requests or retries',async()=>{
+  clearWorldCache();const code='def f(): pass',src='c'.repeat(40),files=Object.fromEntries(Array.from({length:45},(_,i)=>[`src/unit${i}.py`,code]));
+  const rows=Object.keys(files).map(path=>({path:path.slice(4),sha:gitID(raw(code)),size:raw(code).length,type:'blob',mode:'100644'}));
+  const net=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'src',sha:src,type:'tree',mode:'040000'}]});
+    if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:rows});
+  }});
+  let starts=0;const fetcher=async(url,opts)=>{
+    if(!url.startsWith('https://raw.githubusercontent.com/'))return net.fetcher(url,opts);
+    starts++;
+    if(starts===1)return new Response('',{status:429,headers:{'retry-after':'60'}});
+    return new Promise((resolve,reject)=>{const aborted=()=>reject(opts.signal.reason);if(opts.signal.aborted)aborted();else opts.signal.addEventListener('abort',aborted,{once:true})});
+  };
+  await assert.rejects(scanGitHub('org/map',{core,fetcher}),error=>error.name==='RateLimitError');
+  assert.ok(starts>=1&&starts<=12,`started ${starts} requests`);
+});
+
 test('source prefix is bounded and identifies actual local imports and original size',async()=>{
   if(!core.canSamplePrefix){return}
   clearWorldCache();
@@ -542,4 +651,251 @@ test('full public repository and tree URLs work in repo shares',()=>{
   for(const v of [root+'/blob/main/foo',root+'/pull/1',tree+'?private=token'])
     assert.throws(()=>sharedTarget(q(v)),/Invalid world link/);
   assert.throws(()=>sharedTarget(q(tree)+'&ref=main'),/Invalid world link/);
+});
+
+test('directory shares do not depend on repository name or a dense import trail',async()=>{
+  clearWorldCache();
+  const files={},names=['alpha','bravo','charlie','delta'];
+  for(const name of names){
+    files['src/'+name+'/main.ts']=Array.from({length:32},(_,i)=>"import './nested/f"+i+".js';").join('\n');
+    for(let i=0;i<32;i++)files['src/'+name+'/nested/f'+i+'.ts']="import '../../alpha/nested/f0.js';\nimport '../main.js';";
+  }
+  const {fetcher,calls}=network({files}),w=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(w.files.length,80);
+  const paths=new Set(w.files.map(f=>f.path));
+  for(const n of names){
+    assert.equal(w.files.filter(f=>f.path.startsWith('src/'+n+'/')).length,20,n);
+    assert.ok(paths.has('src/'+n+'/main.ts'));
+  }
+  assert.ok(calls.length<=3+LIMITS.fetches);
+  assert.ok(w.files.flatMap(r=>r.imports).every(p=>paths.has(p)));
+});
+
+test('angle includes require an exact mapped local project namespace, never a system basename',async()=>{
+  clearWorldCache();
+  const files={'src/main.c':'#include <os/memory.h>\n#include <stdio.h>\n#include <../private/key.h>\n#include <other/memory.h>\n',
+    'include/os/memory.h':'typedef int page_t;','include/stdio.h':'','private/key.h':'','lib/memory.h':''};
+  const {fetcher}=network({files}),w=await scanGitHub('org/map',{core,fetcher});
+  assert.deepEqual(w.files.find(r=>r.path==='src/main.c').imports,['include/os/memory.h']);
+});
+
+test('source listings use pinned IDs only, and a last-unit 404 never starts a fallback',async()=>{
+  for(const exhausted of [true,false]){
+    clearWorldCache();const calls=[],root='c'.repeat(40),body=raw('pass');
+    const fetcher=async(url,opts)=>{
+      calls.push(url);
+      if(url===P)return Response.json({private:false,name:'map',size:90000,default_branch:'main'},{headers:{'x-ratelimit-remaining':'25'}});
+      if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:root}}}]);
+      if(url===P+'/git/trees/'+root)return exhausted?new Response(null,{status:404,headers:{'x-ratelimit-remaining':'0','retry-after':'90'}}):
+        Response.json({sha:root,tree:[{path:'app.py',sha:gitID(body),mode:'100644',type:'blob',size:body.length}]});
+      assert.equal(url,'https://raw.githubusercontent.com/org/map/'+SHA+'/app.py');return new Response(body);
+    };
+    if(exhausted)await assert.rejects(scanGitHub('org/map',{core,fetcher}),{name:'RateLimitError'});
+    else assert.deepEqual((await scanGitHub('org/map',{core,fetcher})).files.map(x=>x.path),['app.py']);
+    assert.equal(calls.length,exhausted?3:4);assert.ok(!calls.includes(P+'/git/trees/main'));
+  }
+});
+
+test('a proved staging tree fills a freed source slot; unknown or low quota keeps it sequential',{timeout:5000},async()=>{
+  for(const mode of ['overlap','unknown','low','bytes','slots','refused','truncated']){
+    clearWorldCache();
+    const body=raw('package main'),file=path=>({path,sha:gitID(body),type:'blob',mode:'100644',size:body.length});
+    const cmd=blob(1),pkg=blob(2),staging=blob(3),src=blob(4),dir=(path,sha)=>({path,sha,type:'tree',mode:'040000'});
+    const opts={core,limits:mode==='bytes'?{treeBytes:3*1024*1024}:mode==='slots'?{concurrency:1}:{}};
+    const calls=[],hold=Promise.withResolvers(),atPkg=Promise.withResolvers(),atStage=Promise.withResolvers();
+    let pkgFinished=false,overlapped=false;
+    const fetcher=async(url,init)=>{
+      calls.push(url);
+      if(url===P)return Response.json({private:false,name:'map',size:300000,default_branch:'main'});
+      if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+      const trees=P+'/git/trees/';
+      if(url===trees+TREE)return Response.json({sha:TREE,tree:[dir('cmd',cmd),dir('pkg',pkg),dir('staging',staging)]},
+        mode==='unknown'?{}:{headers:{'x-ratelimit-remaining':mode==='low'?'2':'50'}});
+      if(url===trees+cmd+'?recursive=1')return Response.json({sha:cmd,tree:[file('cmd.go')]});
+      if(url===trees+pkg+'?recursive=1'||url===trees+pkg){atPkg.resolve();await hold.promise;pkgFinished=true;return Response.json({sha:pkg,tree:[file('pkg.go')]});}
+      if(url===trees+staging){
+        overlapped=!pkgFinished;atStage.resolve();
+        if(mode==='refused')return new Response(null,{status:429,headers:{'retry-after':'3'}});
+        if(mode==='truncated')return Response.json({sha:staging,truncated:true,tree:[file('incomplete.go')]});
+        return Response.json({sha:staging,tree:[dir('src',src)]});
+      }
+      if(url===trees+src)return Response.json({sha:src,tree:[file('stage.go')]});
+      if(url.startsWith('https://raw.githubusercontent.com/org/map/'+SHA+'/'))return new Response(body);
+      throw Error('unexpected '+url);
+    };
+    const result=scanGitHub('org/map',{...opts,fetcher});await atPkg.promise;
+    if(['overlap','refused','truncated'].includes(mode))await atStage.promise;
+    if(mode==='refused'){await assert.rejects(result,{name:'RateLimitError'});hold.resolve();}
+    else{
+      hold.resolve();const world=await result;
+      assert.deepEqual(world.files.map(f=>f.path).sort(),mode==='truncated'?['cmd/cmd.go','pkg/pkg.go']:['cmd/cmd.go','pkg/pkg.go','staging/src/stage.go']);
+      assert.equal(world.repo.tree_sampled,true);assert.match(world.warnings.join(' '),/lower bounds/);
+    }
+    assert.equal(overlapped,['overlap','refused','truncated'].includes(mode),mode);
+    assert.equal(calls.filter(u=>u===P+'/git/trees/'+staging).length,1,mode);
+    assert.ok(!calls.includes(P+'/git/trees/main'));
+    if(mode==='refused')assert.equal(calls.filter(u=>u.startsWith('https://raw.')).length,0);
+  }
+});
+
+test('one pinned root manifest is a genuine budgeted file, overlaps listing and never blocks source reads',{timeout:5000},async()=>{
+  clearWorldCache();
+  const areas=['base','platform','editor','workbench'],code={'package.json':'{"name":"project"}'};
+  for(const area of areas)for(let n=0;n<25;n++){
+    code['src/vs/'+area+'/unit'+n+'.ts']=areas.filter(a=>a!==area).flatMap(a=>[n,(n+1)%25,(n+2)%25].map(i=>"import '../"+a+'/unit'+i+".js';")).join('\n');
+  }
+  const row=p=>({type:'blob',mode:'100644',path:p,sha:gitID(raw(code[p])),size:raw(code[p]).length}),src=blob(2);
+  const enter=Promise.withResolvers(),release=Promise.withResolvers(),more=Promise.withResolvers(),finishTree=Promise.withResolvers(),seen=[];
+  let treeReturned=false;const early='https://raw.githubusercontent.com/org/map/'+SHA+'/package.json';
+  const fetcher=async(url,opts)=>{
+    if(url===P)return Response.json({private:false,name:'map',size:100000,default_branch:'main'});
+    if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[row('package.json'),{path:'src',type:'tree',mode:'040000',sha:src}]});
+    if(url===P+'/git/trees/'+src+'?recursive=1'){
+      await finishTree.promise;treeReturned=true;
+      return Response.json({sha:src,tree:Object.keys(code).slice(1).map(p=>({...row(p),path:p.slice(4)}))});
+    }
+    const prefix='https://raw.githubusercontent.com/org/map/'+SHA+'/';
+    assert.ok(url.startsWith(prefix));assert.equal(opts.headers.Authorization,undefined);seen.push(url);
+    if(url===early){assert.equal(treeReturned,false);enter.resolve();await release.promise;}
+    else{assert.equal(treeReturned,true);more.resolve();}
+    return new Response(raw(code[url.slice(prefix.length)]));
+  };
+  const result=scanGitHub('org/map',{core,fetcher});await enter.promise;finishTree.resolve();await more.promise;release.resolve();
+  const world=await result;
+  assert.equal(seen.length,80);assert.equal(new Set(seen).size,80);
+  const paths=new Set(world.files.map(v=>v.path));assert.equal(paths.size,80);assert.ok(paths.has('package.json'));
+  assert.ok(world.files.reduce((n,v)=>n+v.bytes,0)<=LIMITS.bytes);
+  assert.ok(world.files.reduce((n,v)=>n+v.imports.length,0)>=150);
+  for(const area of areas){const n=[...paths].filter(p=>p.startsWith('src/vs/'+area+'/')).length;assert.ok(n>=18&&n<=20,area+': '+n);}
+});
+
+test('an early entry is never retried on refusal or integrity failure',async()=>{
+  for(const status of [429,200]){
+    clearWorldCache();const body=raw('module example.org/project'),calls=[],src=blob(3);
+    const fetcher=async(url,opts)=>{
+      calls.push(url);
+      if(url===P)return Response.json({private:false,name:'map',size:100000,default_branch:'main'});
+      if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+      if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'go.mod',size:body.length,mode:'100644',type:'blob',sha:blob(1)},{path:'src',sha:src,mode:'040000',type:'tree'}]});
+      if(url===P+'/git/trees/'+src+'?recursive=1')return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+      if(url.endsWith('/go.mod'))return status===429?new Response(null,{status,headers:{'retry-after':'10'}}):new Response(body);
+      throw Error('unexpected '+url);
+    };
+    await assert.rejects(scanGitHub('org/map',{core,fetcher}),status===429?{name:'RateLimitError'}:/did not match its pinned tree entry/);
+    assert.equal(calls.filter(u=>u.startsWith('https://raw.')).length,1);
+  }
+});
+
+test('only a small full root entry on an ordinary anonymous large scan gets an early slot',async()=>{
+  for(const mode of ['ordinary','token','ref','few-files','low-quota','oversize','symlink','missing-sha','makefile','makefile-oversize','makefile-small-budget']){
+    clearWorldCache();const src=blob(4),big=32*1024+1,make=mode.startsWith('makefile'),name=make?'Makefile':'package.json';
+    const reg=make?'# build entry\n'.padEnd(mode==='makefile-oversize'?LIMITS.perFile+1:82501,' '):mode==='oversize'?'x'.repeat(big):'{"name":"map"}',impl='export const a=1';
+    let treeDone=false,seedEarly=false;const calls=[];
+    const row=(path,text)=>({path,type:'blob',mode:'100644',size:raw(text).length,sha:gitID(raw(text))});
+    const root=row(name,reg);if(mode==='symlink')root.mode='120000';if(mode==='missing-sha')delete root.sha;
+    const fetcher=async(url,opts)=>{
+      calls.push(url);
+      if(url===P)return Response.json({name:'map',private:false,default_branch:'main',size:200000});
+      if(url.startsWith(P+'/commits?'))return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+      if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[root,{path:'src',type:'tree',mode:'040000',sha:src}]},
+        mode==='low-quota'?{headers:{'x-ratelimit-remaining':'1'}}:{});
+      if(url===P+'/git/trees/'+src+'?recursive=1'){await Promise.resolve();treeDone=true;return Response.json({sha:src,tree:[row('app.ts',impl)]});}
+      if(url.endsWith('/'+name)){seedEarly=!treeDone;assert.equal(opts.headers.Authorization,undefined);return new Response(raw(reg));}
+      if(url.endsWith('/src/app.ts'))return new Response(raw(impl));
+      throw Error('unexpected '+url);
+    };
+    const result=scanGitHub('org/map',{core,fetcher,token:mode==='token'?'test':'',ref:mode==='ref'?'stable':null,
+      limits:mode==='few-files'?{files:12}:mode==='makefile-small-budget'?{bytes:512*1024}:{}});
+    if(mode==='missing-sha')await assert.rejects(result,/invalid file entry/);else await result;
+    assert.equal(seedEarly,mode==='ordinary'||mode==='makefile',mode);
+    assert.ok(calls.filter(url=>url.endsWith('/'+name)).length<=1);
+  }
+});
+
+test('an early Go module still resolves real imports during an exhaustive bounded survey',async()=>{
+  clearWorldCache();const src=blob(5),body={'go.mod':'module example.org/map\n','src/api/api.go':'package api\nfunc Run(){}',
+    'src/cmd/main.go':'package main\nimport "example.org/map/src/api"\nfunc main(){api.Run()}'};
+  const row=(p,base='')=>({path:p.slice(base.length),type:'blob',mode:'100644',size:raw(body[p]).length,sha:gitID(raw(body[p]))});
+  const urls=[];const fetcher=async url=>{
+    urls.push(url);
+    if(url===P)return Response.json({name:'map',private:false,default_branch:'main',size:200000});
+    if(url.startsWith(P+'/commits?'))return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[row('go.mod'),{path:'src',type:'tree',mode:'040000',sha:src}]});
+    if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:Object.keys(body).slice(1).map(p=>row(p,'src/'))});
+    const f=url.slice(('https://raw.githubusercontent.com/org/map/'+SHA+'/').length);
+    assert.ok(Object.hasOwn(body,f));return new Response(raw(body[f]));
+  };
+  const world=await scanGitHub('org/map',{core,fetcher});assert.deepEqual(world.files.find(r=>r.path==='src/cmd/main.go').imports,['src/api/api.go']);
+  assert.equal(urls.filter(u=>u.endsWith('/go.mod')).length,1);assert.equal(world.files.length,3);
+});
+
+test('a late systems-layout root samples implementation districts before deep driver trees', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const roots=['arch','block','drivers','fs','include','init','kernel','mm','net','security','lib'];
+  const first=['fs','include','init','kernel','mm','net'];
+  const rootShas=new Map(roots.map((name,i)=>[name,blob(i+100)]));
+  const nested='e'.repeat(40),code='int main(void) { return 0; }\n';
+  const files=Object.fromEntries(roots.flatMap(root=>Array.from({length:25},(_,i)=>[root+'/unit'+i+'.c',code])));
+  const row=(path,body)=>({path,sha:gitID(raw(body)),size:raw(body).length,type:'blob',mode:'100644'});
+  const tree=(sha,rows)=>Response.json({sha,tree:rows});
+  const net=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE){
+      t.mock.timers.tick(5200);
+      return tree(TREE,roots.map(path=>({path,sha:rootShas.get(path),type:'tree',mode:'040000'})));
+    }
+    for(const [root,sha] of rootShas){
+      if(url===P+'/git/trees/'+sha){
+        if(root==='net')t.mock.timers.tick(1050);
+        return tree(sha,[...Object.entries(files).filter(([p])=>p.startsWith(root+'/')).map(([p,b])=>row(p.slice(root.length+1),b)),...(root==='drivers'?[{path:'base',sha:nested,type:'tree',mode:'040000'}]:[])]);
+      }
+    }
+    if(url===P+'/git/trees/'+nested+'?recursive=1')return tree(nested,[]);
+  }});
+  const world=await scanGitHub('org/map',{core,fetcher:net.fetcher});
+  const groups=new Set(world.files.map(file=>file.path.split('/')[0]));
+  for(const root of first)assert.ok(groups.has(root),root+' must survive the late tree window');
+  assert.equal(world.files.length,80);
+  assert.equal(net.calls.filter(x=>x.includes('/git/trees/')).length,7,'a late broad first wave is already sufficient');
+  assert.ok(!net.calls.some(x=>x.includes(nested)));
+  assert.ok(world.repo.tree_sampled);
+});
+
+test('systems survey preserves the timeout warning and does not cache interrupted siblings', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const names=['fs','include','init','kernel','mm','net'],refs=new Map(names.map((name,i)=>[name,blob(200+i)]));
+  const ready=Promise.withResolvers();
+  const code='int x;\n',files=Object.fromEntries(names.slice(0,4).flatMap(root=>Array.from({length:25},(_,i)=>[root+'/a'+i+'.c',code])));
+  const net=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE){
+      return Response.json({tree:names.map(path=>({path,sha:refs.get(path),type:'tree',mode:'040000'}))});
+    }
+    for(const root of names.slice(0,4))if(url===P+'/git/trees/'+refs.get(root)){
+      return Response.json({tree:Object.keys(files).filter(p=>p.startsWith(root+'/')).map(p=>({path:p.slice(root.length+1),sha:gitID(raw(code)),size:raw(code).length,type:'blob',mode:'100644'}))});
+    }
+  }});
+  let waiting=0;
+  const delayed=async(url,opts)=>{
+    if(names.slice(4).some(root=>url===P+'/git/trees/'+refs.get(root))){
+      if(++waiting===2)ready.resolve();
+      return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+    }
+    return net.fetcher(url,opts);
+  };
+  const pending=scanGitHub('org/map',{core,fetcher:delayed});
+  await ready.promise;
+  // Let the four completed responses be ingested before the cutoff.
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(6501);
+  const world=await pending;
+  assert.equal(world.files.length,80);
+  assert.ok(world.warnings.some(w=>w.includes('time budget')));
+  // Rebuild with all roots available. The previous partial map must not be reused.
+  const secondFetcher=async(url,opts)=>{
+    if(names.slice(4).some(root=>url===P+'/git/trees/'+refs.get(root)))return Response.json({tree:[]});
+    return net.fetcher(url,opts);
+  };
+  const before=net.calls.length,second=await scanGitHub('org/map',{core,fetcher:secondFetcher});
+  assert.ok(net.calls.length-before>2);
+  assert.ok(!second.warnings.some(w=>w.includes('time budget')));
 });

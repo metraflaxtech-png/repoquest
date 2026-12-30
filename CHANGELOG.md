@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2
+
+- Give districts their own biomes, buildings distinct silhouettes, and file roles eight different guardians. Add terrain detail, ambient movement and clearer victory effects.
+- Spread large browser scans across major source areas and prioritize imports into the mapped districts.
+- Show live scan steps, reveal and focus the session token on quota errors, and keep the retry countdown visible.
+- Guide first-time players, keep mobile controls clear, and open one of twenty famous repositories at random. Add social sharing previews and repository-specific page titles.
+- Put the playable demo up front in all five READMEs and refresh the recorded gallery and release tour.
+
 ## 1.3.1
 
 - Rank implementation files before declarations and keep useful verified maps when slow requests exhaust the browser scan budget.

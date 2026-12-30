@@ -49,3 +49,24 @@
 .token-row input{min-width:0;flex:1;border:1px solid #547162;background:#fffdf5;color:var(--ink);padding:.45rem;font: .85rem var(--mono)}
 #token-policy{margin:.35rem 0 0}#scan-progress{width:100%;height:.7rem;margin-top:.5rem;accent-color:var(--green)}
 #scan-progress[hidden]{display:none!important}.feedback{flex-wrap:wrap}.feedback p{overflow-wrap:anywhere}
+
+/* Keep the work beside the input rather than behind the first-screen preview. */
+.scan-work{max-width:100%;margin:.7rem 0;padding:.8rem 1rem .6rem;background:#eaf0de;border:1px solid #99ac91;border-left:4px solid var(--green)}
+.work-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.work-head .eyebrow{margin:0;color:var(--green)}.work-head h2{font-size:1.55rem;margin:.1rem 0;letter-spacing:-.035em}
+.meter{position:relative;overflow:hidden;margin:.5rem 0;background:#c7d5bc;height:.55rem;border:1px solid #859a7f}
+#scan-progress{display:block;width:100%;height:100%;margin:0;appearance:none;border:0;background:transparent}
+#scan-progress::-webkit-progress-bar{background:transparent}#scan-progress::-webkit-progress-value{background:var(--green)}
+#scan-progress::-moz-progress-bar{background:var(--green)}
+.meter:after{content:"";position:absolute;inset:0 auto 0 0;width:24%;background:repeating-linear-gradient(110deg,#618367 0 5px,transparent 5px 10px);animation:survey-sweep 1.6s linear infinite}
+@keyframes survey-sweep{from{transform:translateX(-100%)}to{transform:translateX(430%)}}
+#scan-steps{display:flex;flex-wrap:wrap;gap:.1rem 1rem;list-style:none;margin:0;padding:0;color:#4d6153;font: .72rem/1.6 var(--mono)}
+#scan-steps[hidden]{display:none}#scan-steps li[aria-current]{color:#154737;font-weight:bold;text-decoration:underline;text-underline-offset:.18em}
+#scan-detail{font-size:.82rem;color:var(--ink);margin:.3rem 0 0;overflow-wrap:anywhere}
+#random-repo{color:var(--green);background:transparent;border:1px dashed #638069;padding:.4rem .65rem;border-radius:2px;font:650 .78rem/1.2 var(--mono)}
+#random-repo:hover{background:#dce8c4}#random-repo:disabled{cursor:wait;opacity:.65}
+.motion,.secondary,#cancel,#random-repo,.examples a,.toolrow select,.nav nav a,.toolrow a,.scan-token summary{min-height:44px}
+.nav nav a,.toolrow a{display:inline-flex;align-items:center}.scan-token summary{align-content:center;padding:.7rem 0}
+.token-row input{min-height:44px;font-size:1rem}#retry-scan{margin:.35rem 0 0;font-variant-numeric:tabular-nums}
+#retry-scan:disabled{color:#435447;border-color:#708374;cursor:not-allowed;opacity:1}
+@media(prefers-reduced-motion:reduce){.meter:after{animation:none;display:none}}

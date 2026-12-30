@@ -1,12 +1,12 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center">RepoQuest</h1>
+<h1 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="768" alt="RepoQuest：探索 Click 的地图，挑战守护者"></a></h1>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="在 RepoQuest 中探索真实代码仓库"></a></p>
+<p align="center"><strong>把代码仓库变成能逛的像素世界：文件是建筑，导入关系是道路。</strong></p>
 
-<p align="center"><strong>把代码仓库变成像素冒险，在浏览器里边走边读代码。</strong></p>
+<h2 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">在线试玩</a></h2>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">试玩</a> · <a href="#quickstart">快速上手</a> · <a href="#gallery">地图集</a> · <a href="CHANGELOG.md">更新日志</a></p>
+<p align="center"><a href="#quickstart">快速上手</a> · <a href="#gallery">地图集</a> · <a href="CHANGELOG.md">更新日志</a></p>
 
 ### 试试你的仓库
 
@@ -61,7 +61,7 @@
 
 <p align="center"><strong>Click 中真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对三种不同的问题后获胜"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">观看 v1.3 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">观看 v1.3.2 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
 
 <a id="quickstart"></a>
 
@@ -112,7 +112,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 工作原理
 
 1. **扫描：**读取公开 GitHub 仓库或本地检出的文件，不运行项目代码。
-2. **排序：**优先保留入口和源码包，再纳入测试、文档及其他符合条件的文件；大文件按有限的开头片段建图。
+2. **排序：**优先保留入口和实现代码。浏览器扫描大型仓库时，会将样本分散到主要源码区域，并沿已解析的导入关系选取文件；大文件可按有限的开头片段建图。
 3. **布局：**把目录变成区域、文件变成建筑，已解析的导入关系变成道路。
 4. **绘制：**漫游地图、拜访看守人、挑战首领，并将地图保存为一个 HTML 文件。
 

@@ -43,3 +43,15 @@ The seven `*.core.json.gz` fixtures are bounded **package slices**, not whole-re
 The ordinary Click tree replay also covers the 173,671-byte `src/click/core.py` (blob `661cbb7b008bd99a91d25630087f734af999409f`). Its bounded prefix includes the import of `help_option` from `.decorators`. The production output preserves the original file size and separately records the observed complete-line bytes.
 
 The VS Code browser regression combines the base/common slice with `vscode.mixed.json.gz` from the same pin. The supplement contains every declaration path under src/typings and src/vscode-dts, boot entry points, and bounded samples from the editor, platform and workbench districts. It records original IDs and sizes; implementation projections contain observed imports, while declaration projections are blank. The transport test synthesizes GitHub-shaped listings and verifies the projected bytes, exercising both recursive and shallow discovery. This is a mixed slice, not a copy of the entire tree. Regenerate it with `python tests/fixtures/recorded-scans/record_vscode.py /path/to/vscode.git --prefetch`.
+
+The separate `vscode.spread.json.gz` cross-section tests breadth and link density
+together. It contains the paths, original blob IDs, original byte lengths and
+projected relative module specifiers from **whole directories** in the four
+core districts at the same VS Code pin (including the previously dominant
+observable and contribution folders). The directory selection is fixed in
+`record_spread.py`, independently of which files the scanner picks. It is not
+an entire upstream checkout or a live network timing. To regenerate, run
+`python tests/fixtures/recorded-scans/record_spread.py vscode-19d8695.tar.gz`
+with the upstream Git archive for the exact commit. The recorder checks the
+archive's commit annotation and includes its licence. The transport replay
+verifies projected bytes using their own IDs, not the original Git blob IDs.

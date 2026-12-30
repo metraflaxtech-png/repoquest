@@ -59,10 +59,10 @@
     }
   },
   "intro": {
-    "schema_version": 1,
+    "schema_version": 2,
     "repo": "pallets/click",
     "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
-    "source_html_sha256": "1a57311f14aaa2d0499903f6c490f2ba5f8507a73cab3a6add5228061f00b3f3",
+    "source_html_sha256": "d925075373630c3293109aead9cfc3f1f24e7ead96674199e079eea368d033d2",
     "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
     "viewport": {
       "width": 1280,
@@ -77,34 +77,41 @@
     "seconds": 8.0,
     "events": [
       {
-        "phase": "paste",
+        "phase": "preview",
         "start": 0,
         "frames": 10,
+        "repo": "metraflaxtech-png/repoquest",
+        "commit": "738df62d1988b6516fd09567cfff207db0d07061"
+      },
+      {
+        "phase": "paste",
+        "start": 10,
+        "frames": 8,
         "repo": "pallets/click"
       },
       {
         "phase": "world",
-        "start": 10,
-        "frames": 10,
+        "start": 18,
+        "frames": 6,
         "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
         "readout": "fb0a8e1a \u00b7 2 regions. Showing 80 of 219 eligible files. Browser limits applied; use the local CLI for a larger map (up to 1,000 files). No history in browser scans. Large source files show facts from a bounded prefix. Browser request budget omitted eligible files; use the local CLI for a larger map."
       },
       {
         "phase": "walk",
-        "start": 20,
+        "start": 24,
         "frames": 10,
         "moved": true
       },
       {
         "phase": "keeper",
-        "start": 30,
-        "frames": 12,
-        "dialogue": "\u201cLook inside this lodge for function measure_table and function iter_rows. Follow the import to src/click/_base_utils.py. To see who imports this file, open src/click/__init__.py.\u201d"
+        "start": 34,
+        "frames": 11,
+        "dialogue": "\u201cLook inside this lodge for class Sentinel and function __repr__. To see who imports this file, open src/click/core.py.\u201d"
       },
       {
         "phase": "guardian-1",
-        "start": 42,
-        "frames": 9,
+        "start": 45,
+        "frames": 8,
         "path": "src/click/core.py",
         "prompt": "Which file does this one import on the map?",
         "choices": [
@@ -117,8 +124,8 @@
       },
       {
         "phase": "guardian-2",
-        "start": 51,
-        "frames": 9,
+        "start": 53,
+        "frames": 8,
         "path": "src/click/core.py",
         "prompt": "Which file imports this one on the map?",
         "choices": [
@@ -131,7 +138,7 @@
       },
       {
         "phase": "guardian-3",
-        "start": 60,
+        "start": 61,
         "frames": 10,
         "path": "src/click/core.py",
         "prompt": "Which declaration is recorded in this file?",
@@ -145,20 +152,31 @@
       },
       {
         "phase": "victory",
-        "start": 70,
-        "frames": 10,
-        "heading": "Victory \u00b7 Cinderwing",
+        "start": 71,
+        "frames": 9,
+        "heading": "Victory \u00b7 Mossback colossus",
         "score": "25 XP \u00b7 1/7 quests"
       }
     ],
     "replay": "offline GitHub responses derived from the pinned public Git tree",
     "requests": 83,
-    "scanned_html_sha256": "e9cfafa253344af1e1795b07d540d8d0f2c24f37fc80a3291e2d0538bde2789b",
+    "scanned_html_sha256": "df112be38819da753ab365b4963ade5c2485328551b9f30ec95fe124fff3bd8c",
     "scanned_files": 80,
     "decoded_frames": 80,
-    "distinct": 80,
-    "bytes": 1229361,
-    "gif_sha256": "2e089f5f50b742c95718a64a6b49c5ecb2a19d278b8a86cede2bba042536ea46"
+    "distinct": 68,
+    "bytes": 959628,
+    "gif_sha256": "42bd4490181e20d4fd4b3ec07079ab4dca92fd443e0175694bef7cac23a0cdf3"
+  },
+  "social_preview": {
+    "source": "media/repoquest.webp",
+    "frame": 108,
+    "crop": [
+      0,
+      48,
+      768,
+      318
+    ],
+    "source_commit": "738df62d1988b6516fd09567cfff207db0d07061"
   },
   "hero_worlds": [
     "repoquest",
@@ -180,72 +198,74 @@
   ],
   "chapter_seconds": 10,
   "source_html_sha256": {
-    "repoquest": "d049ce7518032af5bf3ca94e285b5de9d262481887d93b045976062f98382163",
-    "branchweft": "c338e7dca83101c4642d8f38b21ce92858a50768d2fa0e9bb7603684f6b7609d",
-    "click": "1a57311f14aaa2d0499903f6c490f2ba5f8507a73cab3a6add5228061f00b3f3",
-    "giget": "1e71719e286f1bb5732a1517da3444df35c7335d0866649add7f4105be519661",
-    "lsd": "d2e828d10a6c8ffa3906869f4322a15fe98db937f7bdbb0dcfbb78bf7a30e62a",
-    "color": "ca80ebf4052a55c3c5afefb093100cca4b0b6499a8a655eb402b961964ee4262",
-    "pipenv": "a4c5d2fe4b723a994b678036fd8f037118a64376fe2b5342677573c038b3369e",
-    "pytest-xdist": "faa31cbc34d303c7e4daf2730db828b13b90db21da286f612d87a6c7d6c4e816"
+    "repoquest": "d012a6a5d6ae1198d7db6c171102a7923257cf6845a3b9638d9ef51f89c75c73",
+    "branchweft": "347a158b3a86fb3d348a3b17f75951f54484c4d22b7d3b40a4737b8385a8867a",
+    "click": "d925075373630c3293109aead9cfc3f1f24e7ead96674199e079eea368d033d2",
+    "giget": "c9f98e6a480ec8f55e094cb9e52400fa1f70395406ef38219a9c984b906941f3",
+    "lsd": "74fd8d7a4135d0fc8887a961f940dde2b5f534feb8493176f178e1420de8471d",
+    "color": "38d97c0d635ddf1b1560b95c297fa0a711aa0f165c7f9c9f07a1e4391d245df5",
+    "pipenv": "0d617752284abb0230dfeacbd9d3b3b0638b805c8f8c20cb134ed419152e1a23",
+    "pytest-xdist": "d694b31f22eb678ecdec92c43ea007109ff2c2d39c8a92720331f3c1225fed0c"
   },
   "runtime_files_sha256": {
     "runtime/dialogue.mjs": "f34d5898806904a90f66b20270e0d93ad7232e4aa81201824b97e406c2b6cb51",
-    "runtime/engine.css": "7eaa01cc165390d75d7db83a67dc7a17dcd1f7aa40c07e054f5a61d3b2fdcec8",
+    "runtime/engine.css": "44852193f8d63ba20c24b589618273a31475c80c619575b2793adaea969f257e",
     "runtime/expedition.mjs": "87da6cf886ff159501276354e367e01d494208e100e442a68bb60c9c1512abf2",
-    "runtime/game.mjs": "86b4fc7a04fd0c9f56fc1dd10066f3d8d0dfec1018be750da2009378f157879c",
-    "runtime/guardians.mjs": "ccded77bca1b36d955bbdc170f23eb9f1ab8fdd5f1005bd6dee9508cbcef0488",
-    "runtime/layout.mjs": "5942d5ca7ceeb8d937db2fc669367d65fecbb74d68c7e77ee4d8bb9c98c274b2",
-    "runtime/render.mjs": "fabc92566e0848d5182a6bba68895604e8c4647f9131487c2c73470356d4ad9c",
-    "runtime/shared.mjs": "5cd7ce076afd1668d20b43608fcc704118e5357d985f93633b81d05683c81d7e",
-    "runtime/styles.mjs": "1837c746accb00bb51002668f372e10d2a821cc61fb85ab76c728b928f2da384",
+    "runtime/game.mjs": "0d4544b9998d3e426c80bc18f6fce74fa177665f4afe2157cb7f1a085cd31694",
+    "runtime/guardians.mjs": "8e00b5cdac7ef2be2bfc878b67864dccbffdf11922f7097c76aeefd95d4fa7b9",
+    "runtime/layout.mjs": "fd96078edcd525747de711c3aaa12a7188dd30ef5596bc44b6e052648451faaf",
+    "runtime/render.mjs": "54b287886f5726ee2b7036f3ea7341783389ee535536742cadcd5de2cf352bee",
+    "runtime/shared.mjs": "f7bd4e0b72ceb66b0967b5c49bfb775de0dc17afaf7ed2e410144ada0e60167b",
+    "runtime/styles.mjs": "79014180c3df6f451d1d683d8da83bc4d35cf734abbc3575e2a8cd7ac9bca534",
     "template.html": "f4a0cb603b41080bbd470f69057505beac3282dabad215bc33ec04a240bf0f8f"
   },
   "bytes": {
-    "media/boss.webp": 109938,
-    "media/branchweft.webp": 501718,
-    "media/click.webp": 483788,
-    "media/color.webp": 171196,
-    "media/demo.gif": 1229361,
-    "media/giget.webp": 521610,
-    "media/lsd.webp": 562084,
-    "media/pipenv.webp": 456198,
-    "media/pytest-xdist.webp": 302504,
-    "media/repoquest.webp": 395032,
-    "release/demo.gif": 1229361,
-    "release/demo.mp4": 2009918,
-    "release/demo.webm": 2016050,
-    "worlds/branchweft/card.png": 61855,
-    "worlds/click/card.png": 64220,
-    "worlds/color/card.png": 60003,
-    "worlds/giget/card.png": 62398,
-    "worlds/lsd/card.png": 63405,
-    "worlds/pipenv/card.png": 64581,
-    "worlds/pytest-xdist/card.png": 64864,
-    "worlds/repoquest/card.png": 64671
+    "media/boss.webp": 94378,
+    "media/branchweft.webp": 523586,
+    "media/click.webp": 533898,
+    "media/color.webp": 162384,
+    "media/demo.gif": 959628,
+    "media/giget.webp": 501562,
+    "media/lsd.webp": 592428,
+    "media/pipenv.webp": 475976,
+    "media/pytest-xdist.webp": 326922,
+    "media/repoquest.webp": 396974,
+    "release/demo.gif": 959628,
+    "release/demo.mp4": 1881165,
+    "release/demo.webm": 1956892,
+    "web/social-preview.png": 34896,
+    "worlds/branchweft/card.png": 65257,
+    "worlds/click/card.png": 68626,
+    "worlds/color/card.png": 60590,
+    "worlds/giget/card.png": 64548,
+    "worlds/lsd/card.png": 66650,
+    "worlds/pipenv/card.png": 65124,
+    "worlds/pytest-xdist/card.png": 68517,
+    "worlds/repoquest/card.png": 67285
   },
   "sha256": {
-    "media/boss.webp": "9aa72172233d2db45ef60811b899118552bfba3ba73d77b90ed4cabb4bdc6c7f",
-    "media/branchweft.webp": "770069af0f48f704d3c35f4e4aff424814038da143b8a883de49863f45701ac3",
-    "media/click.webp": "d7ede9d189122fad364a48918dad56826921de1d0da2755379002088f8c68015",
-    "media/color.webp": "3caf3789bd0abcfd25a650ab89aefe2b5dffe48db360198e494784a6e854d9b9",
-    "media/demo.gif": "2e089f5f50b742c95718a64a6b49c5ecb2a19d278b8a86cede2bba042536ea46",
-    "media/giget.webp": "f42f92ebfe7654835dc021d61b019cfa62706faaeb963383ef99b1db7f75d94b",
-    "media/lsd.webp": "69d7f63d37ca250d171d1cd0a0207da4c120af42b94e698997226cf2bbb69b61",
-    "media/pipenv.webp": "d3ffc33b64fb1217172b0e71f033f200143dedd91ed608f0d08abf64f1df7de6",
-    "media/pytest-xdist.webp": "418b588a1ca123034571bbdb4c9dc206e5cc209c0d20de3b4272b400e65a33cb",
-    "media/repoquest.webp": "c3c17047440dc6fddbe1ba6738b3d60ab78ab73c7c32060326ab2be182b142f3",
-    "release/demo.gif": "2e089f5f50b742c95718a64a6b49c5ecb2a19d278b8a86cede2bba042536ea46",
-    "release/demo.mp4": "983db56ae6873a51ca9e38ca5366638dd932858a9d8f2b75e0697691dd441c80",
-    "release/demo.webm": "36dc1759ff9988f98dd5265fd91641db25aaca2e18e4c961e1a3bbfdcd694993",
-    "worlds/branchweft/card.png": "6085fcd0cce928676cf037d012348eca8c3a77e27bb6b0b60f43d0affc4c00b6",
-    "worlds/click/card.png": "e031227f6858712817d5e3eba220f470a833eefa9ad08f27bf0ad8bc9bf25f50",
-    "worlds/color/card.png": "6ea9e5edd804a412f006d59a71c09c288e3090d98d78405719c2490569c34716",
-    "worlds/giget/card.png": "fd1fc7dc1ab2ce6a99ecab98cade5046da4aebb5b3da1b891a03afdcff56925b",
-    "worlds/lsd/card.png": "c3a87f0e36137be5531fda9730cb098de9ed79fecd415ffbd2373e9f0a4e5517",
-    "worlds/pipenv/card.png": "09cf9bef7a82e2b14c498b66d861f485fb9ce717ce670ac31fa513fa07ac3630",
-    "worlds/pytest-xdist/card.png": "d97e67abd6287dd0d3f973179c192f24fac3ff95956bf89ab8f1c4b1c5ce86b4",
-    "worlds/repoquest/card.png": "edf6d8f2de54de1088b65e4197ea57272ef6b763db885ee81014eb42df32f24d"
+    "media/boss.webp": "3c113143774949b10361549d350c0cd5d527c8cf94a2bb9749a3912c1e30597e",
+    "media/branchweft.webp": "7bcbb816e0198afe6eb97e96912ff412ce17fe686f24fe5a8c910fcccbd15eed",
+    "media/click.webp": "06fc90a972c838be87dce5c35ec57aed61e4822843b12394cf75867c5a617591",
+    "media/color.webp": "e42cb23a8f078a9b2cf929f0cb6edb5dc6b502ad0886ef951fc0666e4c842f41",
+    "media/demo.gif": "42bd4490181e20d4fd4b3ec07079ab4dca92fd443e0175694bef7cac23a0cdf3",
+    "media/giget.webp": "c22c267755ad35560e4b2a45c9bf4e8f5c2f90c68d6fd8489d1fb908ce89a6ae",
+    "media/lsd.webp": "aab670f11256038537312a5dc18b2dcb90560664ba5f3215645c38ea6cfb9897",
+    "media/pipenv.webp": "f51f13e1875114590d625b1a2d0d3a651133d339b85ab58ac7ff343f8e64371d",
+    "media/pytest-xdist.webp": "b0125faa662087035fd41d7792cd0ec7b170488cb13e84bc8f7543a16fef9232",
+    "media/repoquest.webp": "d2103fbbc8501f4f6fda0225d2abe9a80370a2bb8929914db8febfc74ed59d12",
+    "release/demo.gif": "42bd4490181e20d4fd4b3ec07079ab4dca92fd443e0175694bef7cac23a0cdf3",
+    "release/demo.mp4": "f9a72288ab838e162d8dd9d50c878c25ce4afb501f296c00c2b18b46efedbda9",
+    "release/demo.webm": "b1e6b6cd219196c2d27675015cd4351c32d9cdd41597c059b5288b22a654c67b",
+    "web/social-preview.png": "64d801ce2f8db2f1c0d145cd8bac77cbf08c76f81ed15f4bd875061d163b53a3",
+    "worlds/branchweft/card.png": "cb37085dff647ba8f342b2219fa6620c172e491ddec0da2e2adc2597fa25be73",
+    "worlds/click/card.png": "ebd5164e9b2184cee44ff5bcf8c693619b0f540dc3d212b8d6ab3a53037ebef4",
+    "worlds/color/card.png": "739d3298a5d18f8331e17c08b6a6ad272c5829ce41ff827cd262fd872bc05b6e",
+    "worlds/giget/card.png": "f8e04dc5ef196aa9890706a18d68963100b711af8f328eb59eaf1eb18ece1aef",
+    "worlds/lsd/card.png": "1d65d74619f03721ba9ceb16be9a4f53ea8bfe487a04c8d6f88822c5e90e11fd",
+    "worlds/pipenv/card.png": "a8af8d38cd06f341fc8b88ffef4e63d46c598106f7ac83f272c2c3707c270da8",
+    "worlds/pytest-xdist/card.png": "abd951521c58a4ccafa9f4544258c708f27b1f50191fd2514a4ab62ef840628b",
+    "worlds/repoquest/card.png": "33cb24d18bd1d0a00c692e2e0f11369516cd705978a47c9cca527a5f59630d73"
   },
   "images": {
     "media/boss.webp": {
@@ -253,8 +273,8 @@
         768,
         432
       ],
-      "frames": 180,
-      "distinct": 132,
+      "frames": 170,
+      "distinct": 124,
       "seconds": 14.999
     },
     "worlds/repoquest/card.png": {
@@ -401,13 +421,22 @@
       "distinct": 120,
       "seconds": 12.0
     },
+    "web/social-preview.png": {
+      "size": [
+        1200,
+        630
+      ],
+      "frames": 1,
+      "distinct": 1,
+      "seconds": 0.0
+    },
     "media/demo.gif": {
       "size": [
         768,
         432
       ],
       "frames": 80,
-      "distinct": 80,
+      "distinct": 68,
       "seconds": 8.0
     }
   },
@@ -434,7 +463,7 @@
   "boss_receipt": {
     "slug": "click",
     "source_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
-    "source_html_sha256": "1a57311f14aaa2d0499903f6c490f2ba5f8507a73cab3a6add5228061f00b3f3",
+    "source_html_sha256": "d925075373630c3293109aead9cfc3f1f24e7ead96674199e079eea368d033d2",
     "path": "src/click/core.py",
     "guardian_quest_target": "src/click/core.py",
     "rounds": [
@@ -621,7 +650,7 @@
       768,
       432
     ],
-    "sha256": "9aa72172233d2db45ef60811b899118552bfba3ba73d77b90ed4cabb4bdc6c7f"
+    "sha256": "3c113143774949b10361549d350c0cd5d527c8cf94a2bb9749a3912c1e30597e"
   },
   "click_road_witness": {
     "origin": "src/click/__init__.py",
@@ -630,7 +659,7 @@
     "selected_files": 80,
     "eligible_files": 219
   },
-  "runtime_sha256": "efd8497b646220da0b23cc1e6221941b50b9e0cb069940755f696ba772a41a4c",
+  "runtime_sha256": "dd032e766530d614ce52fce931397be0568a96f5459299744f00cf3ca2f78477",
   "source_commits": {
     "repoquest": "738df62d1988b6516fd09567cfff207db0d07061",
     "branchweft": "41793c68bdce3014418cc651a5c68e8bec60ff6b",

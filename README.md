@@ -1,12 +1,12 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center">RepoQuest</h1>
+<h1 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="768" alt="RepoQuest: walk through Click and challenge a guardian"></a></h1>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="Explore and play a real repository in RepoQuest"></a></p>
+<p align="center"><strong>Explore a codebase as a pixel-art world: files are buildings and imports are roads.</strong></p>
 
-<p align="center"><strong>Turn a codebase into a pixel-art quest you can play in your browser.</strong></p>
+<h2 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">Try it live</a></h2>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">Play a demo</a> · <a href="#quickstart">Quickstart</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="#quickstart">Quickstart</a> · <a href="#gallery">Gallery</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 ### Try your repo
 
@@ -61,7 +61,7 @@ Pick a world to play. These eight maps are already built, so opening one doesn�
 
 <p align="center"><strong>A real guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">Watch the v1.3 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">Watch the v1.3.2 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
 
 <a id="quickstart"></a>
 
@@ -112,7 +112,7 @@ Open a new session in the target project and ask: **Turn this repo into a quest.
 ## How it works
 
 1. **Scan.** Read a public GitHub tree or a local checkout as data; never execute its code.
-2. **Rank.** Keep entry points and source packages first, then tests, docs and other eligible files. Large files can be mapped from a bounded prefix.
+2. **Rank.** Keep entry points and implementation files first. On large browser scans, spread the sample across major source areas and follow resolved imports; large files may use a bounded prefix.
 3. **Layout.** Turn folders into districts, files into buildings and resolved imports into roads.
 4. **Render.** Walk the map, meet keepers, challenge guardians and save a standalone HTML world.
 

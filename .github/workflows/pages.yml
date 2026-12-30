@@ -39,7 +39,9 @@ jobs:
           test -x "$CHROME"
           python web/check_page.py "$RUNNER_TEMP/site" --browser "$CHROME"
           python web/check_share.py "$RUNNER_TEMP/site" --browser "$CHROME"
+          python web/check_tour_worker.py "$RUNNER_TEMP/site" --browser "$CHROME"
           python web/check_transport_page.py "$RUNNER_TEMP/site" --browser "$CHROME"
+          python tests/integration/check_game_controls.py "$RUNNER_TEMP/site" --browser "$CHROME"
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:

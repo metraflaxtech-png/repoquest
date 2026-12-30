@@ -1,12 +1,12 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center">RepoQuest</h1>
+<h1 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="768" alt="RepoQuest：探索 Click 的地圖，挑戰守護者"></a></h1>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="在 RepoQuest 中探索真實程式碼儲存庫"></a></p>
+<p align="center"><strong>把程式碼儲存庫變成能逛的像素世界：檔案是建築，匯入關係是道路。</strong></p>
 
-<p align="center"><strong>把程式碼儲存庫變成像素冒險，在瀏覽器裡邊走邊讀程式碼。</strong></p>
+<h2 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">線上試玩</a></h2>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">試玩</a> · <a href="#quickstart">快速上手</a> · <a href="#gallery">地圖集</a> · <a href="CHANGELOG.md">更新紀錄</a></p>
+<p align="center"><a href="#quickstart">快速上手</a> · <a href="#gallery">地圖集</a> · <a href="CHANGELOG.md">更新紀錄</a></p>
 
 ### 試試你的儲存庫
 
@@ -61,7 +61,7 @@
 
 <p align="center"><strong>Click 中實際的頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對三種不同的題目後獲勝"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">觀看 v1.3 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">觀看 v1.3.2 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
 
 <a id="quickstart"></a>
 
@@ -112,7 +112,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 運作方式
 
 1. **掃描：**讀取公開 GitHub 儲存庫或本機檢出的檔案，不執行專案程式碼。
-2. **排序：**優先保留入口與原始碼套件，再納入測試、文件及其他符合條件的檔案；大檔案使用有限的開頭片段建圖。
+2. **排序：**優先保留入口與實作程式碼。瀏覽器掃描大型儲存庫時，會將樣本分散到主要原始碼區域，並沿已解析的匯入關係選取檔案；大檔案可使用有限的開頭片段建圖。
 3. **配置：**將目錄變成區域、檔案變成建築，已解析的匯入關係變成道路。
 4. **繪製：**漫遊地圖、拜訪守門人、挑戰頭目，並將地圖儲存成一個 HTML 檔案。
 

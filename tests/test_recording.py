@@ -20,7 +20,8 @@ class RecordingTests(unittest.TestCase):
         return intro.answer_for(self.world, 'lib/0.py', self.prompt, opts)
 
     def test_intro_follows_real_actions_and_lasts_eight_seconds(self):
-        self.assertEqual(list(intro.PHASES), ['paste', 'world', 'walk', 'keeper', 'fight', 'victory'])
+        self.assertEqual(list(intro.PHASES), ['preview', 'paste', 'world', 'walk', 'keeper', 'fight', 'victory'])
+        self.assertEqual(intro.PHASES['preview'], intro.FPS)
         self.assertEqual(sum(intro.PHASES.values()), 8 * intro.FPS)
 
     def test_one_of_four_real_same_repo_answers(self):

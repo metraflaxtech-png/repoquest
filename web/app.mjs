@@ -1,16 +1,34 @@
-import {coverageNote,displayTarget,LIMIT_WARNING,parseRepo,sharedTarget} from './repository.mjs';
+import {coverageNote,displayTarget,LIMIT_WARNING,parseRepo,randomRepository,sharedTarget} from './repository.mjs';
 import {scanPublicWorld} from './scan-client.mjs';
 import {readSessionToken,saveSessionToken} from './session-token.mjs';
 import {standalone} from './export.mjs';
-import assets from './runtime/pack.mjs';
 import featured from './runtime/hero.mjs';
-import {previewLoop} from './preview.mjs';
+import {previewLoop,workerTour} from './preview.mjs';
 const $=id=>document.getElementById(id);
 const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
 const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
 const showcase=$('showcase'),enter=$('enter-preview');
 let job=null,controller=null,currentWorld=null,stopPreview=null,retryTarget=null,retryTimer=null,invalidInput=false;
 const progressBar=$('scan-progress'),tokenField=$('scan-token'),retryButton=$('retry-scan');
+const work=$('scan-work'),heading=$('scan-heading'),detail=$('scan-detail'),steps=$('scan-steps'),randomButton=$('random-repo');
+const publicPage=document.querySelector('meta[property="og:url"]');
+const homeTitle=document.title,publicHome=publicPage.content,phases=['tree','rank','fetch','build'];
+const phaseNames=['Reading tree','Ranking files','Reading source files','Drawing regions'];
+function nameWorld(repository){
+  // Crawlers on static Pages get the atlas card. Browsers get the validated world name.
+  const name=repository?repository+' · RepoQuest':homeTitle;
+  document.title=name;
+  const url=new URL(publicHome);if(repository)url.searchParams.set('repo',repository);
+  publicPage.content=url.href;
+  document.querySelector('meta[property="og:title"]').content=name;
+  document.querySelector('meta[name="twitter:title"]').content=name;
+}
+let previewVersion=0;
+async function gameRuntime(){
+  if(!window.RepoQuest)await import('./runtime/engine.js');
+  if(!window.RepoQuest?.mount)throw Error('The game runtime did not load. Reload this page or open a prebuilt world.');
+  return window.RepoQuest;
+}
 let tokenStorage=null;
 try{tokenStorage=window.sessionStorage;}catch{}
 tokenField.value=readSessionToken(tokenStorage);
@@ -18,69 +36,104 @@ if(tokenField.value)tokenField.closest('details').open=true;
 $('clear-token').addEventListener('click',()=>{tokenField.value='';saveSessionToken(tokenStorage,'');});
 function resetRetry(){if(retryTimer!==null)clearTimeout(retryTimer);retryTimer=null;retryButton.hidden=true;retryTarget=null;}
 function reportProgress(message,{phase,done,total}={}){
-  status.textContent=message;
-  if(phase==='tree')progressBar.removeAttribute('value');
+  const index=phases.indexOf(phase);
+  const label=index<0?'Opening world':phaseNames[index];
+  if(heading.textContent!==label)heading.textContent=label;
+  steps.hidden=index<0;
+  [...steps.children].forEach((step,i)=>{
+    if(i===index)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');
+  });
+  detail.textContent=message;
+  progressBar.setAttribute('aria-valuetext',message);
+  if(index<1)progressBar.removeAttribute('value');
   else if(phase==='rank')progressBar.value=1;
   else if(phase==='fetch')progressBar.value=2+(total>0?Math.min(1,done/total):0);
   else if(phase==='build')progressBar.value=done===4?4:3;
 }
 function offerRetry(value,target,retryAt){
-  tokenField.closest('details').open=true;
-  retryTarget={value,target};retryButton.hidden=false;
+  const panel=tokenField.closest('details');
+  panel.open=true;retryTarget={value,target};retryButton.hidden=false;
   const tick=()=>{
-    const wait=Number.isFinite(retryAt)?Math.max(0,retryAt-Date.now()):0;
-    retryButton.disabled=wait>0;
-    retryButton.textContent=wait?'Retry in '+Math.ceil(wait/60000)+' min':'Retry scan';
-    if(wait>0)retryTimer=setTimeout(tick,Math.min(wait,15000));
+    const seconds=Number.isFinite(retryAt)?Math.max(0,Math.ceil((retryAt-Date.now())/1000)):0;
+    retryButton.disabled=seconds>0;
+    retryButton.textContent=seconds?'Retry in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Retry scan';
+    if(seconds)retryTimer=setTimeout(tick,Math.min(1000,Math.max(1,retryAt-Date.now())));
   };tick();
+  tokenField.focus({preventScroll:true});
+  panel.scrollIntoView({block:'center',behavior:'instant'});
 }
 retryButton.addEventListener('click',()=>{if(retryTarget&&!retryButton.disabled)openWorld(retryTarget.value,retryTarget.target);});
 
-function mount(world,palette,lore=null,scanNotesInHeader=false){
+function mount(world,palette,lore=null,scanNotesInHeader=false,deferInitialPaint=false){
   const host=document.createElement('div');
   // Build first. A failed replacement must not take away the player's world.
-  const next=window.RepoQuest.mount({world,theme:palette,root:host,lore,scanNotesInHeader});
+  const next=window.RepoQuest.mount({world,theme:palette,root:host,lore,scanNotesInHeader,deferInitialPaint});
   closeWorld();replace(game,host);controller=next;currentWorld=world;
 }
 function showSession(){
   // Game chrome is hidden on the landing page. Its stylesheet can download
   // without blocking that first paint, then apply when the visitor enters.
   $('world-style').media='all';
+  // Warm the offline export only for players, never on the atlas landing page.
+  import('./runtime/pack.mjs').catch(()=>{});
   showcase.hidden=true;session.hidden=false;
   (controller.canvas||title).focus({preventScroll:true});session.scrollIntoView({block:'start'});
 }
 function feature(){
-  if(!featured||!window.RepoQuest?.mount){showcase.hidden=true;return;}
-  try{
-    const {world,lore,theme:palette}=featured;
-    mount(world,palette,lore);theme.value=palette;
-    $('preview-name').textContent=world.repo.name;
-    $('preview-meta').textContent=' · '+world.files.length+' mapped files';
-    enter.setAttribute('aria-label','Play this world: '+world.repo.name);
-    enter.disabled=false;$('preview-motion').disabled=false;showcase.removeAttribute('aria-busy');
-    showcase.hidden=false;
-    stopPreview=previewLoop({controller,canvas:$('preview-scene'),button:$('preview-motion'),viewport:showcase,doc:document,win:window});
-  }catch{closeWorld()}
+  if(!featured){showcase.hidden=true;return;}
+  const version=++previewVersion,{world,theme:initialTheme}=featured,motion=$('preview-motion');
+  theme.value=initialTheme;
+  $('preview-name').textContent=world.repo.name;
+  $('preview-meta').textContent=' · '+world.files.length+' mapped files';
+  enter.setAttribute('aria-label','Play this world: '+world.repo.name);
+  enter.disabled=motion.disabled=true;showcase.setAttribute('aria-busy','true');showcase.hidden=false;
+  function start(painter,onFail){
+    if(version!==previewVersion){painter.endTour();return;}
+    stopPreview=previewLoop({controller:painter,canvas:$('preview-scene'),button:motion,viewport:showcase,
+      doc:document,win:window,palette:()=>theme.value,paletteInput:theme,onFrame:()=>{
+        if(version!==previewVersion)return;
+        enter.disabled=motion.disabled=false;showcase.removeAttribute('aria-busy');
+      },onFail});
+  }
+  async function fallback(){
+    if(version!==previewVersion)return;
+    try{
+      const runtime=await gameRuntime();if(version!==previewVersion)return;
+      const off=document.createElement('canvas');off.width=384;off.height=216;
+      const draw=runtime.tourRenderer({world,theme:initialTheme,canvas:off});
+      start({seekTour:draw,endTour(){}},()=>{if(version===previewVersion)showcase.hidden=true;});
+    }catch{if(version===previewVersion)showcase.hidden=true;}
+  }
+  try{start(workerTour({world,theme:initialTheme,win:window}),fallback);}catch{fallback();}
 }
-enter.addEventListener('click',()=>{
-  if(!stopPreview||!controller)return;
-  stopPreview();stopPreview=null;title.textContent=currentWorld.repo.name;
-  readout.textContent='Prebuilt world · '+currentWorld.repo.commit.slice(0,8)+' · '+currentWorld.files.length+' mapped files.';
-  showSession();
+enter.addEventListener('click',async()=>{
+  if(!featured||!stopPreview||job)return;
+  const version=previewVersion;enter.disabled=true;
+  try{
+    await gameRuntime();if(version!==previewVersion||job)return;
+    const {world,lore}=featured;
+    mount(world,theme.value,lore);title.textContent=world.repo.name;
+    readout.textContent='Prebuilt world · '+world.repo.commit.slice(0,8)+' · '+world.files.length+' mapped files.';
+    nameWorld(world.repo.github?.repository);showSession();
+  }catch(error){if(version===previewVersion)status.textContent=error.message;}
+  finally{if(version===previewVersion)enter.disabled=false;}
 });
 
-$('download').addEventListener('click',()=>{
+$('download').addEventListener('click',async()=>{
   if(!currentWorld)return;
   try{
-    const html=standalone(currentWorld,controller?.getState().theme||theme.value,assets);
+    const world=currentWorld,palette=controller?.getState().theme||theme.value;
+    const {default:assets}=await import('./runtime/pack.mjs');
+    const html=standalone(world,palette,assets);
     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-    const anchor=document.createElement('a');anchor.download=currentWorld.repo.name+'-quest.html';
+    const anchor=document.createElement('a');anchor.download=world.repo.name+'-quest.html';
     anchor.href=url;document.body.append(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }catch{status.textContent='The offline file could not be prepared. Use the local CLI.'}
 });
 function replace(node,...items){while(node.firstChild)node.removeChild(node.firstChild);node.append(...items)}
 function closeWorld(){
+  previewVersion++;
   try { if(stopPreview)stopPreview(); } finally {
     stopPreview=null;controller?.destroy();controller=null;currentWorld=null;replace(game);
     showcase.hidden=true;session.hidden=true;
@@ -96,7 +149,7 @@ function setRoute(repository,revision,scope={},file=null){
   }
   history.replaceState(null,'',url);
 }
-$('close').addEventListener('click',()=>{job?.abort();setRoute(null);closeWorld();feature();status.textContent='World closed.';input.focus()});
+$('close').addEventListener('click',()=>{job?.abort();setRoute(null);nameWorld(null);closeWorld();feature();status.textContent='World closed.';input.focus()});
 theme.addEventListener('change',()=>controller?.setTheme(theme.value));
 cancel.addEventListener('click',()=>job?.abort());
 function enterShared(target){
@@ -104,18 +157,23 @@ function enterShared(target){
   if(target?.file && !controller.fastTravel(target.file))
     status.textContent='This file is not on the map. The rest of the world is ready to explore.';
 }
-async function openWorld(value, target=null){
+async function openWorld(value, target=null, picked=false){
   if(job)return;
   resetRetry();
   let parsed;
   try{parsed=parseRepo(target?.inputValue||target?.repository||value);}
   catch(error){status.textContent=error.message;invalidInput=true;return;}
-  invalidInput=false;job=new AbortController();launch.disabled=true;cancel.hidden=false;progressBar.hidden=false;progressBar.removeAttribute('value');
+  invalidInput=false;job=new AbortController();launch.disabled=randomButton.disabled=true;
+  status.textContent='';work.hidden=false;cancel.hidden=false;progressBar.hidden=false;
+  reportProgress(target&&!target.fresh?'Checking the prebuilt shelf…':'Starting the repository scan…');
+  work.scrollIntoView({block:'nearest',behavior:'instant'});
   try {
-    if(!window.RepoQuest?.mount)throw Error('The game runtime did not load. Reload this page or open a prebuilt world.');
+    // Load local rendering code alongside the repository request, not before it.
+    const runtimeReady=gameRuntime().then(()=>null,error=>error);
+    async function ensureRuntime(){const error=await runtimeReady;if(error)throw error;
+      if(job.signal.aborted)throw new DOMException('Cancelled','AbortError');}
     const {owner,repo}=parsed, repository=owner+'/'+repo;
     if(target && !target.fresh){
-      status.textContent='Opening shared world…';
       const entries=await shelfReady;
       if(job.signal.aborted)throw new DOMException('Cancelled','AbortError');
       const item=entries.find(row=>row.repo.toLowerCase()===repository.toLowerCase() && (!target.revision||row.commit.toLowerCase()===target.revision));
@@ -126,35 +184,44 @@ async function openWorld(value, target=null){
         if(info?.github?.repository!==item.repo || info.github.kind!=='gallery' || info.commit!==item.commit ||
            info.name!==item.title || saved.world.files?.length!==item.files)
           throw Error('The saved world did not match the gallery. Use Build world for a fresh scan.');
-        if(job.signal.aborted)throw new DOMException('Cancelled','AbortError');
+        await ensureRuntime();
         mount(saved.world,saved.theme,saved.lore);theme.value=saved.theme;title.textContent=info.name;
         readout.textContent='Prebuilt world · '+info.commit.slice(0,8)+' · '+item.files+' mapped files. Build again below to scan the latest revision.';
-        status.textContent='Shared world ready.';enterShared(target);return;
+        if(picked){
+          const url=new URL(location.origin+location.pathname);
+          url.searchParams.set('repo',repository);history.replaceState(null,'',url);
+        }
+        nameWorld(repository);status.textContent='Shared world ready.';enterShared(target);return;
       }
     }
     let scope={repository,ref:null,path:null};
     const token=tokenField.value.trim();saveSessionToken(tokenStorage,token);
     const scanned=await scanPublicWorld(target?.inputValue||target?.repository||value,{signal:job.signal,revision:target?.revision||null,
       ref:target?.ref||null,path:target?.path||null,token,progress:reportProgress,resolved:value=>{scope=value}});
-    const github={repository,kind:'scan',...(scope.ref?{sourceRef:scope.ref}:{}),...(scope.path?{sourcePath:scope.path}:{})};
+    const canonical=scope.repository||repository;
+    const github={repository:canonical,kind:'scan',...(scope.ref?{sourceRef:scope.ref}:{}),...(scope.path?{sourcePath:scope.path}:{})};
     const world={...scanned,repo:{...scanned.repo,github}};
+    await ensureRuntime();
     try{mount(world,theme.value,null,true)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
     readout.textContent=world.repo.commit.slice(0,8)+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+coverageNote(world.repo)+' No history in browser scans.';
     const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==LIMIT_WARNING);
     if(warnings.length)readout.textContent += ' '+warnings.join(' ');
-    setRoute(repository,world.repo.commit,scope,target?.file);
+    setRoute(canonical,world.repo.commit,scope,target?.file);nameWorld(canonical);
     status.textContent='World ready. Use the arrow keys or touch controls to walk.';enterShared(target);
   }catch(err){
     status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.';
+    // Collapse the loading panel before positioning the field and countdown.
+    work.hidden=true;
     if(!job.signal.aborted&&err.name==='RateLimitError')offerRetry(value,target,err.retryAt);
-  }finally{job=null;launch.disabled=false;cancel.hidden=true;progressBar.hidden=true}
+  }finally{job=null;launch.disabled=randomButton.disabled=false;work.hidden=true;cancel.hidden=true;progressBar.hidden=true}
 }
 // A pasted file, issue or pull-request URL cannot describe a repository
 // tree. Show the same validation hint immediately without starting a worker.
 input.addEventListener('input',()=>{
   if(job)return;
   const value=input.value.trim();
+  if(retryTarget&&retryTarget.value!==input.value)resetRetry();
   if(/^https:\/\/github\.com\/[^/]+\/[^/]+\/[^/]+/i.test(value)){
     try{parseRepo(value);}
     catch(error){status.textContent=error.message;invalidInput=true;return;}
@@ -162,6 +229,11 @@ input.addEventListener('input',()=>{
   if(invalidInput){status.textContent='';invalidInput=false;}
 });
 form.addEventListener('submit',event=>{event.preventDefault();openWorld(input.value)});
+randomButton.addEventListener('click',()=>{
+  if(job)return;
+  const repository=randomRepository(input.value.trim());
+  input.value=repository;openWorld(repository,{repository},true);
+});
 function el(tag,cls,text){
   const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
 }
@@ -186,7 +258,7 @@ async function gallery(){
 const shelfReady=gallery();
 try{
   const target=sharedTarget(location.search);
-  if(target){showcase.hidden=true;input.value=target.inputValue||displayTarget(target);openWorld(input.value,target);}
+  if(target){nameWorld(target.repository);showcase.hidden=true;input.value=target.inputValue||displayTarget(target);openWorld(input.value,target);}
   else feature();
 }catch(error){feature();status.textContent=error.message;}
 

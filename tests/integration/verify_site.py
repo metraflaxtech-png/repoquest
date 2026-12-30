@@ -18,10 +18,10 @@ def check_assets(root):
         raise ValueError("expected a single versioned site asset namespace")
     folder = root / folders.pop()
     required = {"app.mjs", "site.css", "mark.svg",
-                "runtime/engine.js", "runtime/engine.css"}
+                "runtime/engine.css", "runtime/hero.mjs", "preview-worker.mjs"}
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
-    assets = required | {"github.mjs", "scan.mjs", "scan-facts.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/pack.mjs", "runtime/hero.mjs"}
+    assets = required | {"github.mjs", "scan.mjs", "scan-facts.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/engine.js", "runtime/pack.mjs"}
     digest = hashlib.sha256()
     for asset in sorted(assets):
         src = folder / asset
@@ -31,7 +31,10 @@ def check_assets(root):
         digest.update(hashlib.sha256(src.read_bytes()).digest())
         if src.suffix != ".mjs":
             continue
-        for spec in re.findall(r"^\s*import(?:[^\n;]*?\sfrom)?\s+['\"]([^'\"]+)['\"]", src.read_text("utf-8"), re.M):
+        code = src.read_text("utf-8")
+        imports = re.findall(r"^\s*import(?:[^\n;]*?\sfrom)?\s+['\"]([^'\"]+)['\"]", code, re.M)
+        imports += re.findall(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)", code)
+        for spec in imports:
             target = (src.parent / spec).resolve()
             if not spec.startswith("./") or folder.resolve() not in target.parents or not target.is_file():
                 raise ValueError("unresolved or mixed-version module import: " + spec)

@@ -37,7 +37,7 @@ function costume(s){
 // Colors remain distinct in the Night palette instead of turning grey.
 const LANGUAGE_STYLES={
   Python:['#344b77','#567da6','#efc671','gable'], JavaScript:['#8a6337','#cda848','#ffe18a','shed'],
-  TypeScript:['#315d88','#4c99bf','#a5d9dd','stepped'], Go:['#27686f','#52a9a9','#b0d9c8','terrace'],
+  TypeScript:['#315e7c','#498eab','#9ed7cf','stepped'], Go:['#27686f','#52a9a9','#b0d9c8','terrace'],
   Rust:['#753f36','#b45d44','#efad76','saw'], Java:['#7d4242','#bf5d52','#eeb58d','cupola'],
   Ruby:['#884052','#c86d82','#f3b5b4','hip'], PHP:['#59517f','#897fb4','#c1b6df','arched'],
   C:['#455777','#819bb7','#bad4dd','flat'], 'C++':['#3d667c','#6a96b2','#d4dce1','cross'],
@@ -56,6 +56,25 @@ const LANGUAGE_STYLES={
   Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
   CMake:['#4b6b67','#a0836b','#d0c799','cross']
 };
+// The trees, rocks and settlement materials come from the language mix of
+// the files actually mapped. Two projects with the same mix share a landscape;
+// names and hosts aren't used as shortcuts. Biomes still follow folder roles.
+const HABITATS={
+  highland:{name:'Highland',tree:'fir',turf:'#889f83',shadow:'#658574',leaf:'#365e57',crown:'#578268',tip:'#a2b88a',rock:'#8599a0',stone:'#b2b9ac',timber:'#6c6961'},
+  orchard:{name:'Amber',tree:'fruit',turf:'#b8b066',shadow:'#929451',leaf:'#58703f',crown:'#87a554',tip:'#c1cf6c',rock:'#b5a378',stone:'#e9cb9b',timber:'#975d45'},
+  upland:{name:'Copper',tree:'juniper',turf:'#ad9e76',shadow:'#8f8967',leaf:'#3b6a65',crown:'#689486',tip:'#a6c5a4',rock:'#ad8372',stone:'#d4b194',timber:'#875b4d'},
+  marsh:{name:'River',tree:'willow',turf:'#8cae86',shadow:'#719383',leaf:'#346e63',crown:'#5c9a77',tip:'#a1c598',rock:'#88a29a',stone:'#c5c2a1',timber:'#716248'}
+};
+function habitat(files){
+  const votes={highland:0,orchard:0,upland:0,marsh:0};
+  for(const f of files){
+    if(/^(?:Python|Ruby|Lua|Elixir|Haskell)$/.test(f.language))votes.highland++;
+    if(/^(?:TypeScript|JavaScript|CSS|HTML|Vue|Svelte|Dart|PHP)$/.test(f.language))votes.orchard++;
+    if(/^(?:Rust|C|C[+][+]|C#|Zig|Swift|Scala)$/.test(f.language))votes.upland++;
+    if(/^(?:Go|Java|Kotlin|SQL|R|Julia)$/.test(f.language))votes.marsh++;
+  }
+  return HABITATS[Object.keys(votes).reduce((a,b)=>votes[a]>=votes[b]?a:b)];
+}
 const UNKNOWN_STYLE=['#665345','#a68d72','#dfc58e','gable'];
 // A prefix tells us how much code we read, not how large the file is.
 // Use the tree's measured blob size for outsized landmarks; ordinary
@@ -76,4 +95,4 @@ function structure(f){
   return 'house';
 }
 
-export { largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
+export { habitat, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };

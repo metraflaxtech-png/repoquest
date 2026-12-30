@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 const get=(p)=>readFileSync(new URL(p,import.meta.url),'utf8');
 import {makeAtlas, roadRadius} from '../skills/repoquest/assets/runtime/layout.mjs';
-import {building, civic, tourCaption} from '../skills/repoquest/assets/runtime/render.mjs';
+import {building, civic, tourCaption, render, mapPaint} from '../skills/repoquest/assets/runtime/render.mjs';
 import {pal} from '../skills/repoquest/assets/runtime/shared.mjs';
 const palette=pal('overworld');
 const fixture=(paths,edges={})=>({repo:{name:'region sampler',commit:null},
@@ -25,6 +25,17 @@ function plate(draw,mask=false) {
   draw(ctx);return Buffer.from(pixels.buffer);
 }
 
+test('large browser worlds draw named nested source districts with genuine paths and distinct biomes',()=>{
+  const paths=['src/vs/base/main.py','src/vs/platform/configure.py','src/vs/editor/entry.py','src/vs/workbench/window.py','README.md'];
+  const w=fixture(paths);w.regions=[...paths.slice(0,4).map(path=>({name:path.slice(0,path.lastIndexOf('/')),paths:[path]})),{name:'.',paths:['README.md']}];
+  const a=makeAtlas(w),keys=a.regions.map(r=>r.key);
+  assert.deepEqual(keys,['.','src/vs/base','src/vs/editor','src/vs/platform','src/vs/workbench']);
+  assert.equal(a.lookup.get(paths[0]).r.key,'src/vs/base');
+  assert.equal(a.lookup.get(paths[1]).r.bio,3);assert.equal(a.lookup.get(paths[2]).r.bio,4);
+  assert.equal(a.start.r.key,'src/vs/base');
+  assert.equal(a.objects.length,paths.length);
+});
+
 test('folder roles have six distinct landmark silhouettes even without color',()=>{
   const a=makeAtlas(fixture(['src/main.py','tests/abc.py','docs/guide.py',
     'config/configure.py','assets/asset.py','.github/workflows/check.py']));
@@ -36,6 +47,31 @@ test('folder roles have six distinct landmark silhouettes even without color',()
     assert.ok(mask.some(n=>n!==0));prints.add(mask.toString('base64'));
   }
   assert.equal(prints.size,6);
+});
+
+test('software canvas fallback paints every district and only the observed import trail',()=>{
+  const folders=['src','tests','docs','config','assets','.github','vendor'];
+  const paths=folders.flatMap(folder=>[`${folder}/main.py`,`${folder}/support.py`,`${folder}/notes.py`]);
+  const from='src/main.py',to='docs/support.py',w=fixture(paths,{[from]:[to]});
+  for(const file of w.files)file.todos=1;
+  w.history={contributors:[{name:'A',commits:3}],deleted:[{path:'old.py',subject:'Remove old file'}]};
+  w.cycles=[['src/main.py','src/support.py']];
+  const a=makeAtlas(w);
+  function recorder(){const fills=[],labels=[],trails=[];let points=[];
+    const c={canvas:{width:384,height:216},globalAlpha:1,fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));fills.push([this.fillStyle,x,y,w,h]);},
+      fillText(text){labels.push(String(text));},measureText(text){return {width:String(text).length*5}},
+      save(){},restore(){},setTransform(){},translate(){},beginPath(){points=[]},rect(){},clip(){},setLineDash(){},moveTo(x,y){points.push([x,y])},lineTo(x,y){points.push([x,y])},stroke(){trails.push(points.slice());}};
+    return {c,fills,labels,trails};}
+  for(const region of a.regions){
+    const o=region.homes[0],state={a,player:{x:o.x,y:o.y+8,dir:'down',walk:false},theme:'overworld',p:pal('overworld'),
+      hintObj:o,routeOrigin:region.key==='src'?a.lookup.get(from):null,chests:new Set(),beaten:new Set(),still:false};
+    const first=recorder();render({...state,c:first.c},0);assert.ok(first.fills.length>100,region.key);
+    const animated=recorder();render({...state,c:animated.c},1.1);assert.notDeepEqual(animated.fills,first.fills,region.key);
+    const night=recorder();render({...state,c:night.c,theme:'night',p:pal('night')},0);assert.notDeepEqual(night.fills,first.fills);
+    if(region.key==='src'){assert.equal(first.trails.length,1);assert.ok(first.trails[0].length>=2)}
+    else assert.equal(first.trails.length,0);
+    const chart=recorder();mapPaint(chart.c,a,0,0,72,48,state.p,state.player);assert.ok(chart.fills.length>=a.regions.length+a.bridges.length+3);
+  }
 });
 
 test('shared street segments count real edges, not the number of nearby buildings',()=>{
@@ -131,4 +167,50 @@ test('canvas underscores stay visible in scaled labels and centered captions',as
   assert.deepEqual(strokes,[[97,26,2,1],[100,26,2,1]]);
   c.textAlign='right';canvasText(c,'x_y',50,30);
   assert.deepEqual(strokes.at(-1),[38,31,5,1]);
+});
+
+test('terrain follows folder purpose; the code mix, not the repo name, selects its landscape',()=>{
+  const paths=['src/main.py','tests/case.py','docs/guide.py','config/env.py','legacy/old.py','vendor/copy.py'];
+  const world=fixture(paths),a=makeAtlas(world);
+  assert.deepEqual(paths.map(p=>a.lookup.get(p).r.bio),[0,1,2,3,6,6]);
+  assert.ok(a.start.entry);assert.equal(a.objects.filter(o=>o.entry).length,1);
+  const change=(name,language)=>makeAtlas({...world,repo:{name},files:world.files.map(f=>({...f,language}))});
+  const alpine=change('web-framework','Python'),orchard=change('web-framework','TypeScript');
+  assert.equal(alpine.start.r.landscape.tree,'fir');assert.equal(orchard.start.r.landscape.tree,'fruit');
+  assert.deepEqual(alpine.start.r.landscape,change('other project','Python').start.r.landscape);
+  // Same dimensions, seed, roof palette and anchor: the local entry keep is
+  // genuinely a different footprint, even with a monochrome pixel mask.
+  const o={...a.start,x:50,y:74};
+  const shape=r=>plate(c=>building(c,{...o,r},0,palette,false),true);
+  assert.ok(!shape(alpine.start.r).equals(shape(orchard.start.r)));
+  for(const theme of ['overworld','night','autumn']){
+    const p=pal(theme);assert.deepEqual(p.grass.length,p.grassDark.length);
+    assert.equal(new Set([0,1,2,3,4,5,6].map(i=>p.grass[i])).size,7);
+  }
+});
+
+test('eight guardian jobs have different painted silhouettes regardless of path hash or size',async()=>{
+  const {creature}=await import('../skills/repoquest/assets/runtime/render.mjs');
+  const {guardian}=await import('../skills/repoquest/assets/runtime/guardians.mjs');
+  const cases=[['src/cli.py','Cinderwing'],['src/views/page.py','Prism moth'],
+    ['src/http/client.py','Tide basilisk'],['config/build.py','Kiln tortoise'],
+    ['docs/guide.py','Folio owl'],['tests/test_core.py','Frost hare'],
+    ['src/parser.py','Copper millipede'],['src/kernel.py','Mossback colossus']];
+  const a=makeAtlas(fixture(cases.map(([path])=>path))),masks=new Set();
+  for(const [path,name] of cases){
+    const o={...a.lookup.get(path),s:42};
+    assert.equal(guardian(o).name,name);assert.equal(guardian({...o,s:7}).name,name);
+    const print=plate(c=>creature(c,o,50,78,2,0),true);
+    assert.ok(print.some(v=>v!==0));
+    masks.add(print.toString('base64'));
+  }
+  assert.equal(masks.size,8);
+});
+
+test('player idle breath moves the upper silhouette but leaves the feet planted',async()=>{
+  const {person}=await import('../skills/repoquest/assets/runtime/render.mjs');
+  const pose=t=>plate(c=>person(c,50,74,'down',0,null,t));
+  const a=pose(0),b=pose(1.5);
+  assert.ok(!a.equals(b));
+  assert.deepEqual(a.subarray(70*100*4),b.subarray(70*100*4));
 });

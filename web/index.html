@@ -8,8 +8,19 @@
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e6">
 <meta name="description" content="Walk through your codebase as a pixel-art quest. Paste a public GitHub repository or open a prebuilt world.">
 <title>RepoQuest · The codebase field atlas</title>
+<meta property="og:type" content="website"><meta property="og:site_name" content="RepoQuest">
+<meta property="og:title" content="RepoQuest · The codebase field atlas">
+<meta property="og:description" content="Turn a public GitHub repository into a playable pixel-art world. Follow its imports, find hidden TODOs and challenge the guardians.">
+<meta property="og:url" content="https://metraflaxtech-png.github.io/repoquest/">
+<meta property="og:image" content="https://metraflaxtech-png.github.io/repoquest/social-preview.png">
+<meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="A playable pixel-art map of the RepoQuest repository.">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="RepoQuest · The codebase field atlas">
+<meta name="twitter:description" content="Walk a public GitHub codebase as a pixel-art world, from its first file to its hidden TODOs.">
+<meta name="twitter:image" content="https://metraflaxtech-png.github.io/repoquest/social-preview.png">
+<meta name="twitter:image:alt" content="A playable pixel-art map of the RepoQuest repository.">
 <link rel="icon" href="./mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css">
-<link id="world-style" rel="stylesheet" href="./runtime/engine.css" media="print"><script defer src="./runtime/engine.js"></script>
+<link rel="modulepreload" href="./runtime/hero.mjs">
+<link id="world-style" rel="stylesheet" href="./runtime/engine.css" media="print"><link rel="modulepreload" href="./preview-worker.mjs">
 <script type="module" src="./app.mjs"></script>
 </head><body>
 <a class="skip" href="#repository">Skip to world builder</a>
@@ -33,16 +44,22 @@
 <label for="repository">Paste any GitHub repo</label>
 <div class="input-row"><input id="repository" name="repository" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="4096" placeholder="owner/repo or GitHub URL" aria-describedby="limits">
 <button class="primary" type="submit" id="launch">Build world <span aria-hidden="true">→</span></button></div>
+<section class="scan-work" id="scan-work" aria-labelledby="scan-heading" hidden>
+<div class="work-head"><div><p class="eyebrow">FIELD SURVEY</p><h2 id="scan-heading" aria-live="polite">Opening world</h2></div><button id="cancel" type="button" hidden>Cancel scan</button></div>
+<div class="meter"><progress id="scan-progress" aria-label="World build progress" max="4" hidden></progress></div>
+<ol id="scan-steps" aria-label="Build steps"><li>Tree</li><li>Rank</li><li>Read</li><li>Draw</li></ol>
+<p id="scan-detail"></p>
+</section>
 <nav class="examples" aria-label="Example repositories"><span>Try a world</span>
-<a href="?repo=pallets/click">Click</a><a href="?repo=expressjs/express">Express</a><a href="?repo=BurntSushi/ripgrep">ripgrep</a><a href="?repo=psf/requests">Requests</a></nav>
+<a href="?repo=pallets/click">Click</a><a href="?repo=expressjs/express">Express</a><a href="?repo=BurntSushi/ripgrep">ripgrep</a><a href="?repo=psf/requests">Requests</a><button type="button" id="random-repo">Random famous repo</button></nav>
 <div class="toolrow"><label class="theme-label" for="theme">Palette</label><select id="theme"><option value="overworld">Overworld</option><option value="night">Night</option><option value="autumn">Autumn</option></select><span class="divider"></span><a href="#gallery">Play a prebuilt world ↓</a></div>
 <p id="limits" class="fine">The browser maps up to 80 files from one pinned public revision (128 KiB per file or prefix, 2 MiB total). Large repositories use a bounded tree sample. History is not fetched.</p>
 <details class="scan-token"><summary>Optional GitHub token</summary>
 <label for="scan-token">Personal access token</label><div class="token-row"><input id="scan-token" type="password" autocomplete="off" spellcheck="false" maxlength="512" aria-describedby="token-policy"><button type="button" class="secondary" id="clear-token">Clear token</button></div>
 <p id="token-policy" class="fine">Stored only in this browser session and never sent anywhere except api.github.com. Public repositories only.</p>
+<button id="retry-scan" type="button" class="secondary" hidden>Retry scan</button>
 </details>
-<progress id="scan-progress" aria-label="World build progress" max="4" hidden></progress>
-<div class="feedback"><p id="status" role="status" aria-live="polite"></p><button id="cancel" type="button" hidden>Cancel scan</button><button id="retry-scan" type="button" class="secondary" hidden>Retry scan</button></div>
+<div class="feedback"><p id="status" role="status" aria-live="polite"></p></div>
 </form></div>
 </section>
 <section id="gallery" class="gallery" aria-labelledby="shelf"><div class="section-head"><div><p class="eyebrow">THE MAP ROOM</p><h2 id="shelf">World shelf</h2></div><p>Real repositories, ready to explore.<br>No GitHub scan needed.</p></div>

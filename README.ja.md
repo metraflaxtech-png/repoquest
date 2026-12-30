@@ -1,12 +1,12 @@
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-<h1 align="center">RepoQuest</h1>
+<h1 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="768" alt="RepoQuest：Click のマップを歩いて守護者に挑む"></a></h1>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/"><img src="media/demo.gif" width="640" alt="RepoQuest で実際のリポジトリを探索する様子"></a></p>
+<p align="center"><strong>コードベースをドット絵の世界として探索できます。ファイルが建物に、インポートが道になります。</strong></p>
 
-<p align="center"><strong>コードベースを、ブラウザーで遊べるドット絵の冒険マップに。</strong></p>
+<h2 align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">ブラウザーで遊ぶ</a></h2>
 
-<p align="center"><a href="https://metraflaxtech-png.github.io/repoquest/">デモで遊ぶ</a> · <a href="#quickstart">クイックスタート</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
+<p align="center"><a href="#quickstart">クイックスタート</a> · <a href="#gallery">ギャラリー</a> · <a href="CHANGELOG.md">変更履歴</a></p>
 
 ### 自分のリポジトリで試す
 
@@ -61,7 +61,7 @@
 
 <p align="center"><strong>Click で実際の番人に挑戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、異なる3問に正解して勝利"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">v1.3 のツアーを見る（MP4）</a> · <a href="#demo">手元でデモを動かす</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">v1.3.2 のツアーを見る（MP4）</a> · <a href="#demo">手元でデモを動かす</a></p>
 
 <a id="quickstart"></a>
 
@@ -112,7 +112,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 仕組み
 
 1. **スキャン：**公開 GitHub リポジトリやローカルのチェックアウトをデータとして読み込む。コードは実行しない。
-2. **優先順位付け：**入口や主要なソースパッケージを優先し、テスト、文書などを続ける。大きなファイルは上限以内の先頭部分から地図に載せる。
+2. **優先順位付け：**入口と実装ファイルを優先する。ブラウザーで大きなリポジトリを読むときは、主要なソース領域にサンプルを分散し、解決済みのインポート関係をたどる。大きなファイルは上限以内の先頭部分から地図に載せられる。
 3. **配置：**フォルダーを地区に、ファイルを建物に、解決できたインポートを道路に変換する。
 4. **描画：**地図を歩き、住人と話し、番人に挑戦する。世界は単一の HTML に保存できる。
 

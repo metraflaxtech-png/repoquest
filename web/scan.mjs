@@ -29,7 +29,7 @@ export function readText(bytes,partial=false) {
     bytes=bytes.subarray(0,completeBytes(bytes));
   }return decoder.decode(bytes).replace(/\r\n?/g,'\n')}catch{return null}
 }
-export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024,fileSizes=new Map(),partialFiles=new Set()}={}) {
+export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024,fileSizes=new Map(),partialFiles=new Set(),preparedFacts=new Map()}={}) {
   for(const [n,hard] of [[maxFiles,1000],[maxBytes,12*1024*1024],[perFile,128*1024]])
     if(!Number.isSafeInteger(n)||n<0||n>hard)throw Error('scan limit exceeds supported bounds');
   if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
@@ -47,7 +47,7 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
     if(files.length>=maxFiles||(partial&&(!canSamplePrefix(p)||!bytes.length))||bytes.length>maxBytes-used){truncated=true;continue}
     used+=bytes.length;
     const txt=readText(bytes,partial);if(txt===null)continue;
-    const lang=eligible(p),facts=lex(txt,lang);source.set(p,facts);plan.observe(p,lang,facts);
+    const lang=eligible(p),facts=preparedFacts.get(p)??lex(txt,lang);source.set(p,facts);plan.observe(p,lang,facts);
     const row={path:p,language:lang,bytes:size,lines:(txt.match(/\n/g)||[]).length+Number(Boolean(txt)&&!txt.endsWith('\n')),imports:[],imported_by:[],todos:facts.todos,symbols:symbols(facts.mask,lang)};
     if(partial)row.scanned_bytes=completeBytes(bytes);
     const summary=headerSummary(txt,lang), names=explicitExports(facts.clean,facts.mask,lang);

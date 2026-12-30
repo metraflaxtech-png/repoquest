@@ -9,8 +9,54 @@ const GUARDIANS=[
     '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
   {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
     '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
+,
+  {name:'Kiln tortoise',ink:'#3e323c',shadow:'#77504c',body:'#bb7954',light:'#f6bc75',spark:'#fff2af',sky:'#463841',rows:[
+    '...........ihhi.........','...........ibbi.........','......iii.iilli.........','....iihhhihhhhhii.......',
+    '...ihbbblbbbhbbbhi......','..ihbbblbbbhhbbbbbi.....','.ihhbhlbbblbbbhbbbbi....',
+    '.ibbilbbbbibbbbhbbbi.ii.','ihbblbbbblbbbbblbbbiihhi','illllbbbblbbbbllllbbhhei',
+    '.iblhbbblbhbbblhbbbbbbi.','..iiilllllllllliilllii..','...iblbi......iblbi.....',
+    '..ihbbhi.....ihbbhi.....']},
+  {name:'Folio owl',ink:'#302b40',shadow:'#68516a',body:'#be8b79',light:'#f4d6a2',spark:'#ffe782',sky:'#433646',rows:[
+    '...ii...........ii...','...ihi.........ihi...','...ibhii.....iihbi...','....ibhhii.iihhbi....',
+    '....ihhhhhhbhhhhi....','...ihbbeehbbheebhi...','...ihbiiihhbhiiihi...',
+    '...ibhhhhblblhhhbi...','...ibblblbblblbbbi...','..ihbbllibblillbbhi..',
+    '.ihbblibbihibbblbbhi.','ihbblibbblhlbbbilbbhi','ibblibbbblhlbbbilbbbi',
+    '.ibiiihhbblbbhhiiibi.','..ii..ibbblbbbi...i..','......iibblbbii......',
+    '.....ihhi...ihhi.....']},
+  {name:'Frost hare',ink:'#324752',shadow:'#6f92a4',body:'#bacfc9',light:'#f6f2d7',spark:'#f3bb73',sky:'#344954',rows:[
+    '.......ii......ii.....','......ihbi....ihbi....','......ihbbi..ihbi.....','......ihbli.ihbbi.....',
+    '.......ibblihbbi......','........ibhhbbi.......','......iihhhbbbii......',
+    '.....ihhhhbbbehbi.....','....ihhhhbbbbbbhhi....','..iihhhhbbblblhhhi....',
+    '.ihhhbbbbbblllbi......','ihhhhbbbbbbllllbi.....','ibbbhbblbbbllblbi.....',
+    '.illbbbiilllbbllbi....','..ibblbi....ibllbi....','..ihbbhii...ihhhhi....']},
+  {name:'Copper millipede',ink:'#463747',shadow:'#88595a',body:'#c68759',light:'#efcc8e',spark:'#b6e8ca',sky:'#463744',rows:[
+    '......h.................','.....hi....ih...........','.....bi...ihi...........',
+    '...iihhhhhibi...........','..ihhebhbehbli..........','.ihhbbbhhbbbbi..........',
+    '.ihbblllllbbbi..........','..illihhhlibbbi.........','.....ibhhblihbbi........',
+    '....iblbhlbihbbbi.......','..hhbibbhbbiihhbbi......','...ii.ilbblbibhhbbi.....',
+    '.....hilibblbiihhbbi....','......hiiibbbliibbblbi..','.........iiliiibbbbilhi.',
+    '........hi..hi.iilii.ihi','...............hi..hi...']},
+  {name:'Mossback colossus',ink:'#2d4042',shadow:'#536f69',body:'#94a18b',light:'#cbd698',spark:'#ffe6a3',sky:'#304548',rows:[
+    '.......hii..h........','......ihhiiihi.......','.....ihhhhhbbi.......','.....ibhebebbi.......',
+    '.....ibblillbi.......','...iiibbbllbbiii.....','..ihhhihhhhihhhbi....',
+    '.ihhbbibhhbibbblbi...','ihbbblibbbblbbbblbi..','ibbbliiblhblibblbbi..',
+    'illbbiibblblilliibi..','.iblbi.ibbblli.ibbbi.','..iii.iibbilii..iii..',
+    '.....ibbbi.ibbi......','.....ibbli.iblli.....','....ihbblbiibbbli....',
+    '....illllliilllli....']}
 ];
-const guardian=o=>GUARDIANS[o.s%GUARDIANS.length];
+function guardian(o){
+  const p=o.f.path.toLowerCase(),base=p.split('/').pop(),role=o.role;
+  // Use the job recorded by the path before a generic size-based castle.
+  // A large test or parser doesn't turn into the same golem as a large engine.
+  if(role==='lab'||/(?:^|[./_-])(?:tests?|specs?|__tests__|benchmarks?)(?:[./_-]|$)/.test(p))return GUARDIANS[5];
+  if(role==='library'||/^(?:Markdown|Text)$/.test(o.f.language)||/(?:^|\/)(?:docs?|documentation|guides?)(?:\/|$)/.test(p))return GUARDIANS[4];
+  if(role==='forge'||/^(?:Config|Make|Docker|JSON|YAML|TOML|CMake)$/.test(o.f.language)||/(?:^|[./_-])(?:build|config|workflow|setup)(?:[./_-]|$)/.test(p))return GUARDIANS[3];
+  if(/(?:pars(?:e|er|ing)|compil(?:e|er)|tokeni[sz]|codec|serializ|grammar|syntax|lexer|tokenizer|decode|encode)/.test(base))return GUARDIANS[6];
+  if(role==='market'||/(?:^|[./_-])(?:http|network|routes?|router|urls?|clients?|requests?|proxy|transport)(?:[./_-]|$)/.test(p))return GUARDIANS[2];
+  if(/(?:^|[./_-])(?:ui|views?|widgets?|templates?|render(?:er)?|components?|pages?)(?:[./_-]|$)/.test(p))return GUARDIANS[1];
+  if(role==='tower'||/^(?:main|cli|index|app|__main__|entry|server)\.[^.]+$/.test(base))return GUARDIANS[0];
+  return GUARDIANS[7];
+}
 function bossQuestions(a,o,latest){
   const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
   const names=x=>list(x.symbols).map(v=>v&&v.name),exportsOf=x=>list(x.exports);

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {eligible,scan} from './scan.mjs';
+import {compare,eligible,scan} from './scan.mjs';
+import {validPath} from './repository.mjs';
 const encoder=new TextEncoder(), commit='0123456789abcdef0123456789abcdef01234567';
 const fixture=new Map(Object.entries({
   'main.py':'\ufefffrom py import service\r\nfrom py import leaf\n# TODO: entry point\n',
@@ -49,6 +50,21 @@ test('world matches Python: 10 import families, BOM, lines, Unicode sort, exclus
   assert.deepEqual(got.files.find(r=>r.path==='program.py').imports,['src/proj/hidden.py']);
   assert(got.cycles.some(c=>c.join('|')==='py/leaf.py|py/service.py'));
   assert.equal(got.history,null);assert.equal(got.files.some(r=>r.path==='bad.txt'),false);
+});
+test('paths use code-point order and limits for ASCII, BMP and astral names',()=>{
+  const chars=['A','Z','é','夜','\uD7FF','\uE000','\uFFFF','𐀀','🗺','\u{10FFFF}'];
+  for(const a of chars)for(const b of chars){
+    assert.equal(Math.sign(compare('src/shared/'+a,'src/shared/'+b)),Math.sign(a.codePointAt(0)-b.codePointAt(0)));
+  }
+  for(const ch of ['x','夜','𐀀']){
+    const dir=ch.repeat(255),long=Array(4).fill(dir).join('/');
+    assert.ok(validPath(dir+'/x.js'));
+    assert.equal(validPath(dir+ch+'/x.js'),false);
+    assert.equal(eligible([dir,dir,dir,dir.slice(0,-ch.length)+'.js'].join('/')),null);
+    const exact=long.slice(0,-3*ch.length)+'.js';
+    assert.equal(eligible(exact),'JavaScript');
+    assert.equal(eligible('x/'+exact),null);
+  }
 });
 test('UTF-8 fixture JSON is independent of the Python stdin locale',()=>{
   const data=new Map([['examples/夜.txt',encoder.encode('one')],['examples/𐀀.txt',encoder.encode('two')]]);

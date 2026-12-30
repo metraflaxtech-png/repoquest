@@ -15,7 +15,7 @@ FPS = 10
 SIZE = (768, 432)
 VIEWPORT = {'width': 1280, 'height': 720}
 # 8 seconds. These are held shots of actual user actions, not a speed claim.
-PHASES = {'paste': 10, 'world': 10, 'walk': 10, 'keeper': 12, 'fight': 28, 'victory': 10}
+PHASES = {'preview': 10, 'paste': 8, 'world': 6, 'walk': 10, 'keeper': 11, 'fight': 26, 'victory': 9}
 PROMPTS = {
     'Which file does this one import on the map?': 'imports',
     'Which file imports this one on the map?': 'imported_by',
@@ -151,6 +151,7 @@ def capture(site, frames, click_checkout, browser_path=None):
     """Serve the staged site and exact local Git objects; never contact live GitHub."""
     from playwright.sync_api import sync_playwright
     from PIL import Image
+    import base64
     import io
 
     site = site.resolve()
@@ -182,23 +183,60 @@ def capture(site, frames, click_checkout, browser_path=None):
             page.on('pageerror', lambda err: errors.append(str(err)))
             page.goto(base)
             page.locator('.card').first.wait_for()
-            def shot(count):
+            def shot(count, canvas=None, clip=None):
                 nonlocal n
                 for _ in range(count):
-                    with Image.open(io.BytesIO(page.screenshot(animations='allow'))) as frame:
-                        frame.convert('RGB').resize(SIZE, Image.Resampling.LANCZOS).save(frames / f'{n:05d}.png')
+                    if canvas is None:
+                        raw = page.screenshot(animations='allow', clip=clip)
+                        resample = Image.Resampling.LANCZOS
+                    else:
+                        # Read the real displayed framebuffer at 10 Hz instead
+                        # of shrinking the whole browser into a thumbnail.
+                        page.wait_for_timeout(1000 / FPS)
+                        data = canvas.evaluate("c=>c.toDataURL('image/png')")
+                        raw = base64.b64decode(data.split(',', 1)[1], validate=True)
+                        resample = Image.Resampling.NEAREST
+                    with Image.open(io.BytesIO(raw)) as frame:
+                        if canvas is not None and frame.size != (384, 216):
+                            raise ValueError('unexpected game framebuffer dimensions')
+                        frame.convert('RGB').resize(SIZE, resample).save(frames / f'{n:05d}.png')
                     n += 1
-            def phase(label, count, **facts):
-                events.append(dict(phase=label, start=n, frames=count, **facts)); shot(count)
+            def phase(label, count, canvas=None, **facts):
+                events.append(dict(phase=label, start=n, frames=count, **facts))
+                shot(count, canvas)
+
+            # Lead with the stage’s own featured map: one second of artwork
+            # before the form, no title slide and no separate illustration.
+            hero = page.locator('#preview-scene')
+            hero.wait_for()
+            page.wait_for_function("""() => {
+                const canvas=document.querySelector('#preview-scene'), ctx=canvas.getContext('2d');
+                const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                return new Set(new Uint32Array(pixels.buffer).filter((_, i) => i % 211 === 0)).size > 8;
+            }""")
+            featured = next(r for r in json.loads((site / 'gallery.json').read_text('utf-8')) if r['slug']=='repoquest')
+            if page.locator('#preview-name').inner_text() != featured['title']:
+                raise ValueError('the opening map does not match the featured repository')
+            phase('preview', PHASES['preview'], hero, repo=featured['repo'], commit=featured['commit'])
             # The form itself is visible and uses the actual pasted repository.
             field = page.locator('#repository')
             field.evaluate("e=>e.scrollIntoView({block:'center'})")
-            shot(2)
+            # Keep a real, legible slice of the preview and input row in
+            # the form shot; screenshot cropping changes no UI or facts.
+            form = page.locator('#scan-form').bounding_box()
+            input_box = field.bounding_box()
+            if form is None or input_box is None:
+                raise ValueError('the real repository form is not visible')
+            fw, fh = 960, 540
+            clip = {'width': fw, 'height': fh,
+                    'x': max(0, min(VIEWPORT['width']-fw, form['x']+form['width']/2-fw/2)),
+                    'y': max(0, min(VIEWPORT['height']-fh, input_box['y']+input_box['height']+70-fh))}
+            shot(2, clip=clip)
             field.fill(row['repo'])
             if field.input_value() != row['repo']:
                 raise ValueError('paste was not reflected in the real form')
-            events.append({'phase':'paste', 'start':0, 'frames':PHASES['paste'], 'repo':row['repo']})
-            shot(PHASES['paste'] - 2)
+            events.append({'phase':'paste', 'start':n - 2, 'frames':PHASES['paste'], 'repo':row['repo']})
+            shot(PHASES['paste'] - 2, clip=clip)
             page.locator('#launch').click()
             page.locator('#game .rq-scene').wait_for()
             if page.locator('#playing').inner_text().casefold() != row['title'].casefold():
@@ -221,7 +259,7 @@ def capture(site, frames, click_checkout, browser_path=None):
             if world['repo']['commit'] != row['commit'] or not world['files']:
                 raise ValueError('browser export is not the pinned scanned world')
             page.locator('#play').evaluate("e=>e.scrollIntoView({block:'start'})")
-            phase('world', PHASES['world'], commit=row['commit'], readout=readout)
+            phase('world', PHASES['world'], page.locator('#game .rq-scene'), commit=row['commit'], readout=readout)
             page.locator('#game .rq').evaluate("e=>e.scrollIntoView({block:'start'})")
             canvas = page.locator('#game .rq-scene')
             mini = page.locator('#game .rq-mini')
@@ -231,13 +269,13 @@ def capture(site, frames, click_checkout, browser_path=None):
             page.keyboard.down('ArrowDown')
             try:
                 page.wait_for_function("s=>document.querySelector('#game .rq-mini').toDataURL()!==s", arg=before, timeout=3000)
-                shot(5)
+                shot(5, canvas)
             finally:
                 page.keyboard.up('ArrowDown')
             after = mini.evaluate('c=>c.toDataURL()')
             if after == before: raise ValueError('player did not walk')
             events.append({'phase': 'walk', 'start': start, 'frames': PHASES['walk'], 'moved': True})
-            shot(PHASES['walk'] - 5)
+            shot(PHASES['walk'] - 5, canvas)
             page.keyboard.press('e')
             talk = page.get_by_role('button', name='Talk to keeper', exact=True)
             if not talk.is_visible():
@@ -270,13 +308,13 @@ def capture(site, frames, click_checkout, browser_path=None):
                 if kind in seen: raise ValueError('same guardian question type repeated')
                 seen.append(kind)
                 phase('guardian-' + str(i), duration if i < rounds else PHASES['fight'] - duration * (rounds - 1),
-                      path=path, prompt=prompt, choices=opts, verified_answer=answer)
+                      canvas, path=path, prompt=prompt, choices=opts, verified_answer=answer)
                 matched = [j for j, value in enumerate(opts) if value == answer]
                 choices.nth(matched[0]).click()
             page.locator('#game [data-rq-action="boss-continue"]').wait_for()
             if not page.locator('#game .rq-content h3').inner_text().startswith('Victory'):
                 raise ValueError('real guardian was not defeated')
-            phase('victory', PHASES['victory'], heading=page.locator('#game .rq-content h3').inner_text(),
+            phase('victory', PHASES['victory'], canvas, heading=page.locator('#game .rq-content h3').inner_text(),
                   score=page.locator('#game .rq-score').inner_text())
             if unexpected or errors:
                 raise ValueError('unexpected request or page error: ' + str((unexpected, errors))[:500])
@@ -284,7 +322,7 @@ def capture(site, frames, click_checkout, browser_path=None):
         finally:
             browser.close()
     if n != sum(PHASES.values()): raise ValueError('incorrect intro frame count')
-    return dict(schema_version=1, repo=row['repo'], commit=row['commit'], source_html_sha256=world_hash,
+    return dict(schema_version=2, repo=row['repo'], commit=row['commit'], source_html_sha256=world_hash,
                 renderer=renderer, viewport=VIEWPORT, size=SIZE, fps=FPS, frames=n, seconds=n/FPS, events=events,
                 replay='offline GitHub responses derived from the pinned public Git tree', requests=len(pinned.requests),
                 scanned_html_sha256=digest(scanned_raw), scanned_files=len(world['files']))
@@ -299,7 +337,7 @@ def record(site, target, click_checkout, browser_path=None):
     with tempfile.TemporaryDirectory(prefix='rq-intro-') as tmp:
         folder = Path(tmp); frames = folder / 'frames'; frames.mkdir()
         receipt = capture(site, frames, click_checkout, browser_path)
-        for colors in (256, 192, 128):
+        for colors in (256, 192, 128, 96, 64):
             out = folder / f'intro-{colors}.gif'
             subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-n',
                             '-filter_complex_threads', '1', '-framerate', str(FPS), '-i', str(frames / '%05d.png'),
@@ -312,7 +350,7 @@ def record(site, target, click_checkout, browser_path=None):
                     clip.seek(i)
                     rgb = clip.convert('RGB'); rgb.load()
                     distinct.add(digest(rgb.tobytes())); seconds += clip.info.get('duration', 0) / 1000
-            if 6 <= seconds <= 10 and abs(seconds - receipt['seconds']) < .04 and count >= 40 and len(distinct) >= 30 and out.stat().st_size < 3 * 1024**2:
+            if 6 <= seconds <= 10 and abs(seconds - receipt['seconds']) < .04 and count >= 40 and len(distinct) >= 30 and out.stat().st_size < 2_000_000:
                 with target.open('xb') as dest, out.open('rb') as source: shutil.copyfileobj(source, dest)
                 receipt.update(decoded_frames=count, distinct=len(distinct), bytes=target.stat().st_size,
                                gif_sha256=digest(target.read_bytes()))

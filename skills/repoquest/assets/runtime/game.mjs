@@ -7,10 +7,26 @@ import { observedLines, HISTORY_REDACTION, keeperNotes } from './dialogue.mjs';
 import { mapPaint, render } from './render.mjs';
 import { journal, publicSource, soundscape } from './expedition.mjs';
 
-function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}={}){
-  if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
-  const source=publicSource(world.repo);
-  const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+// Shared by the hosted atlas and downloaded worlds. Store only a dismissal flag,
+// never a repository name; a blocked store must not prevent offline play.
+const welcomeKey='repoquest:walking-tips:1';
+let welcomeSeen=false;
+function readWelcome(){
+  if(welcomeSeen)return true;
+  for(const store of ['localStorage','sessionStorage']){
+    try{if(window[store].getItem(welcomeKey)==='1')return true;}catch{}
+  }
+  return false;
+}
+function saveWelcome(){
+  welcomeSeen=true;
+  for(const store of ['localStorage','sessionStorage']){
+    try{window[store].setItem(welcomeKey,'1');return;}catch{}
+  }
+}
+
+function biomeName(r){return r.bio===0&&r.landscape?.name?r.landscape.name+' '+BIOMES[r.bio]:BIOMES[r.bio];}
+function tourChallenges(a,world){
   const latestSubject=new Map();
   for(const v of list(world.history&&world.history.last_changed)){
     if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
@@ -22,17 +38,92 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     const rows=bossQuestions(a,o,latestSubject);
     if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
   }
+  return {latestSubject,challenges};
+}
+// One set of camera poses drives the live game, exports and the worker postcard.
+function tourPose(s,seconds){
+  const {a,player}=s;
+  const t=((Number(seconds)||0)%12+12)%12,entry=a.start,giant=a.giant,route=list(entry.f.imports).map(p=>a.lookup.get(p)).find(Boolean)||a.objects.find(o=>o.r!==entry.r)||a.hub;
+  const finale=a.guardians.has(giant)?giant:[...a.guardians][0]||giant;
+  const phase=t<3?0:t<5?1:t<7.5?2:t<10?3:4;
+  const o=phase<3?entry:phase===3?route:finale;s.speaking=phase===2?o:null;const n=npcPos(o);s.tourMessage=null;player.walk=false;s.routeOrigin=null;
+  if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
+  if(phase===1){Object.assign(player,{x:o.x,y:o.y+14,dir:'up',walk:false});s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+observedLines(o.f)+'  /  '+list(o.f.imports).length+' resolved imports'};}
+  if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
+    const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).tourQuote};}
+  if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
+  if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
+    const count=o.f.lines+' '+(o.f.lines===1?'line':'lines');
+    s.tourMessage={head:'05  /  '+(a.guardians.has(o)?guardian(o).name.toUpperCase():'FILE LODGE')+' · '+leaf(o.f.path),
+      body:o.f.scanned_bytes!=null?'Partial scan: '+count+' in the recorded prefix.':(o===giant&&!largeLodge(o.f)?'Largest lodge by recorded lines: ':'Recorded size: ')+count+'.'};}
+  return {t,o};
+}
+function tourRenderer({world,theme='overworld',canvas}){
+  const a=makeAtlas(world);tourChallenges(a,world);
+  const start=a.start||{x:0,y:0},player={x:start.x,y:start.y+16,dir:'down',walk:false};
+  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
+    hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:false,tourMessage:null};
+  if(!s.c)throw Error('Canvas unavailable');
+  return (seconds,still=false,palette=theme)=>{
+    if(s.theme!==palette&&owns(THEMES,palette)){s.theme=palette;s.p=pal(palette);}
+    s.still=still;
+    const pose=a.start?tourPose(s,seconds):{o:null,t:0};
+    s.hintObj=pose.o;render(s,pose.t);return canvas;
+  };
+}
+function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,deferInitialPaint=false}={}){
+  if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
+  const source=publicSource(world.repo);
+  const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
+  const {latestSubject,challenges}=tourChallenges(a,world);
   const shell=el('section','rq');shell.dataset.theme=theme;shell.setAttribute('aria-label','RepoQuest playable atlas');replace(root,shell);
   const top=el('header','rq-top'),brand=el('div','rq-brand'),mark=el('span','rq-seal','✦'),nameplate=el('div'),eyebrow=el('div','rq-kicker','REPOQUEST  /  FIELD ATLAS'),name=el('h2','rq-name',world.repo.name||'Untitled repository');
   nameplate.append(eyebrow,name);brand.append(mark,nameplate);const score=el('div','rq-score');top.append(brand,score);shell.append(top);
+  const listeners=[];
+  function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
   const grid=el('div','rq-grid'),left=el('div','rq-main'),stage=el('div','rq-stage'),canvas=el('canvas','rq-scene');
-  canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Playable map. Use arrow keys or WASD to move, E to inspect. All files and actions also appear in the field guide.');
+  canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Playable map. Use arrow keys, WASD, or tap the ground to move. E to inspect, slash to search. Meet keepers and defeat guardians in the field guide.');
   const regionLabel=el('div','rq-region'),regionEye=el('small',null,'CURRENT DISTRICT'),regionText=el('span');regionLabel.append(regionEye,regionText);
-  const mini=el('canvas','rq-mini');mini.width=72;mini.height=48;mini.setAttribute('aria-label','Overview map and current position');mini.setAttribute('role','img');
+  const mini=el('canvas','rq-mini');mini.width=72;mini.height=48;
   const mapButton=btn('',e=>chooseDistrict(e),'rq-map-button');mapButton.setAttribute('aria-label','District map: choose a destination');
   mini.setAttribute('aria-hidden','true');mapButton.append(mini);
-  const hint=el('div','rq-start-hint','Walk: arrows, stick or click · Inspect: E');
-  stage.append(canvas,regionLabel,mapButton,hint);left.append(stage);
+  // Put the HUD outside the drawing surface: even at a map edge the player's
+  // sprite, paths, and tap destinations stay unobstructed.
+  const mapbar=el('div','rq-mapbar');mapbar.append(regionLabel,mapButton);stage.append(canvas);left.append(mapbar,stage);
+  const tip='Use arrow keys or tap the ground to move. Talk to keepers and defeat guardians.';
+  const hint=el('div','rq-start-hint'),tipBody=el('div'),dismiss=btn('Got it',()=>closeWelcome(true),'rq-dismiss');
+  tipBody.append(el('strong','','First steps'),el('span','',tip));dismiss.setAttribute('aria-label','Dismiss first steps');
+  hint.hidden=true;hint.append(tipBody,dismiss);top.append(hint);
+  let tipDone=!a.start||readWelcome(),tipVisible=false,tipLast=null,remaining=5000,tipObserver=null;
+  // The homepage mounts a world for its decorative tour. Don't use up a
+  // first visit during that tour, in a hidden tab, or below the viewport.
+  if(!tipDone&&window.IntersectionObserver){
+    tipObserver=new window.IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.target===top){tipVisible=entry.isIntersecting;if(!tipVisible)tipLast=null;}
+    });tipObserver.observe(top);
+  }
+  if(!tipDone&&document.addEventListener)on(document,'visibilitychange',()=>{tipLast=null;});
+  function closeWelcome(restoreFocus=false){
+    tipDone=true;hint.hidden=true;saveWelcome();tipObserver?.disconnect();
+    if(restoreFocus)canvas.focus({preventScroll:true});
+  }
+  function headerOnScreen(){
+    if(tipObserver)return tipVisible;
+    if(!top.getBoundingClientRect)return true;
+    const b=top.getBoundingClientRect();
+    return b.width>0&&b.height>0&&b.bottom>0&&b.top<window.innerHeight;
+  }
+  function welcomeFrame(ts){
+    if(tipDone)return;
+    if(document.hidden||touring||!headerOnScreen()){tipLast=null;return;}
+    if(hint.hidden){
+      if(readWelcome()){tipDone=true;tipObserver?.disconnect();return;}
+      hint.hidden=false;say(tip);
+    }
+    if(tipLast!==null&&document.activeElement!==dismiss)remaining-=ts-tipLast;
+    tipLast=ts;
+    if(remaining<=0&&document.activeElement!==dismiss)closeWelcome();
+  }
   const controls=el('div','rq-controls'),keyhint=el('span','rq-keys','WASD / ↑↓←→  Walk'), inspect=btn('Inspect  [E]',interact,'rq-action'),maphint=el('span','rq-where','');
   const audio=soundscape(),speaker=btn('Sound off',async()=>{
     speaker.disabled=true;const enabled=await audio.toggle();speaker.disabled=false;
@@ -40,13 +131,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   },'rq-action');speaker.setAttribute('aria-label','Game sound');speaker.setAttribute('aria-pressed','false');
   controls.append(keyhint,inspect,speaker,maphint);left.append(controls);
   const pad=el('div','rq-pad');pad.setAttribute('aria-label','Walking controls');
-  const keys=new Set(),listeners=[];
-  function on(target,type,fn,opts){target.addEventListener(type,fn,opts);listeners.push(()=>target.removeEventListener(type,fn,opts));}
+  const keys=new Set();
   for(const [key,letter,ar] of [['up','↑','north'],['left','←','west'],['down','↓','south'],['right','→','east']]){
     const b=btn(letter,()=>{},'rq-pad-'+key);b.setAttribute('aria-label','Walk '+ar);pad.append(b);
-    on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();keys.add(key);b.setPointerCapture(e.pointerId);});
+    on(b,'pointerdown',e=>{e.preventDefault();if(!a.start||s.encounter)return;endTour();walkQueue=[];move(key,3);refreshPosition();paint();keys.add(key);b.setPointerCapture(e.pointerId);});
     const release=()=>keys.delete(key);on(b,'pointerup',release);on(b,'lostpointercapture',release);on(b,'pointercancel',release);
-    on(b,'click',e=>{if(e.detail===0&&a.start){move(key,9);refreshPosition();paint();}});
+    on(b,'click',e=>{if(e.detail===0&&a.start&&!s.encounter){endTour();walkQueue=[];move(key,9);refreshPosition();paint();}});
   }
   const stick=el('div','rq-stick'),nub=el('span','rq-stick-nub');
   stick.setAttribute('aria-hidden','true');stick.append(nub);pad.append(stick);
@@ -87,8 +177,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   if(source)addCopy(foot,'Copy link',source.share);
   foot.append(shareBtn);shell.append(foot);
   const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches),tourMessage:null};
-  let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0;
+  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const compact=window.matchMedia?.('(pointer: coarse), (max-width: 760px)');
+  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
+  let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0,restoreGuideFocus=false;
+  if(motion?.addEventListener)on(motion,'change',e=>{s.still=e.matches;paint();});
+  if(compact?.addEventListener)on(compact,'change',e=>{s.guideBattle=e.matches;paint();});
   let completed=false,query='';const visited=new Set(),talked=new Set(),read=new Set(),routes=new Set(),extraQuest=new Set();
   const districts=new Set();let walkQueue=[];
   const save=journal(world,a,{visited,talked,read,routes,districts,beaten:s.beaten,chests:s.chests,extra:extraQuest});
@@ -113,7 +207,12 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   function syncScore(keepView=false){save();const won=qs.filter(q=>q.done()).length;score.textContent=won*25+' XP  ·  '+won+'/'+qs.length+' quests';if(!completed&&won&&won===qs.length){completed=true;if(!keepView)view='complete';tab='Field guide';setTabs();say('Atlas complete. Save your share card.');return true;}return false;}
   function setTabs(){for(const [k,b] of tabBtns)b.setAttribute('aria-pressed',String(k===tab));}
   function switchTab(t){if(touring)endTour();if(s.encounter){s.encounter=null;view='file';paint();}tab=t;setTabs();panel();if(t==='Search'){const input=content.querySelector('input');if(input)input.focus();}}
-  function heading(k,h,text){if(k)content.append(el('div','rq-kicker',k));content.append(el('h3','',h));if(text)content.append(el('p','rq-copy',text));}
+  function heading(k,h,text){
+    if(k)content.append(el('div','rq-kicker',k));
+    const heading=el('h3','',h);heading.tabIndex=-1;content.append(heading);
+    if(text)content.append(el('p','rq-copy',text));
+    if(restoreGuideFocus)heading.focus({preventScroll:true});
+  }
   function action(label,callback,secondary=false){const b=btn(label,callback,secondary?'rq-rowbtn':'rq-primary');content.append(b);return b;}
   function facts(pairs){const dl=el('dl','rq-facts');for(const [k,v] of pairs){dl.append(el('dt','',k),el('dd','',v));}content.append(dl);}
   function inspectFile(o,mode='file'){if(!o)return;s.encounter=null;visited.add(o.f.path);s.routeOrigin=o;inspected=o;selection=o;view=mode;tab='Field guide';setTabs();syncScore();panel();}
@@ -159,7 +258,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   }
   function panel(){
     s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;
-    panelVersion++;replace(content);
+    panelVersion++;restoreGuideFocus=!!document.activeElement&&content.contains(document.activeElement);replace(content);content.scrollTop=0;
     if(tab==='Search'){searchPanel();return;}
     if(tab==='Quests'){heading('EXPEDITION NOTES','Quest log',qs.length?'Each completed objective earns 25 XP. Select a route to travel.':'No file-based quests in an empty scan.');
       facts([['Districts visited',districts.size+' / '+a.regions.length],['Keepers met',talked.size+' / '+a.objects.length],['Guardians beaten',s.beaten.size+' / '+a.guardians.size]]);
@@ -204,7 +303,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         }
         if(completed)action('Save completion card ↓',downloadCard,true);
         const next=action(completed?'View completed atlas':'Back to file',()=>{if(s.encounter!==b)return;s.encounter=null;view=completed?'complete':'file';panel();paint();canvas.focus();});
-        next.dataset.rqAction='boss-continue';next.focus({preventScroll:true});return;
+        next.dataset.rqAction='boss-continue';next.focus({preventScroll:!s.guideBattle});return;
       }
       const q=b.question,born=panelVersion;
       content.append(el('div','rq-kicker','RUNE '+(b.round+1)+' OF '+b.questions.length),el('p','rq-dialogue',q.prompt));
@@ -217,10 +316,10 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;group.append(button);return button;});
       let target=buttons[Math.max(0,q.options.indexOf(b.selected))];
       action('Read file facts',()=>{if(panelVersion===born)leaveBoss(b);},true);
-      target.focus({preventScroll:true});return;
+      target.focus({preventScroll:!s.guideBattle});return;
     }
     if(view==='chest'){heading('FIELD CACHE','TODO chest',path);facts([[f.scanned_bytes!=null?'TODO / FIXME markers in prefix':'TODO / FIXME markers',String(f.todos)]]);content.append(el('p','rq-copy','The scan counts markers. Their comment text is not copied into the chest.'));action('Back to file',back,true);return;}
-    heading('FILE LODGE  /  '+BIOMES[o.r.bio].toUpperCase(),leaf(path),path);
+    heading('FILE LODGE  /  '+biomeName(o.r).toUpperCase(),leaf(path),path);
     facts([['Language',f.language||'Text'],[f.scanned_bytes!=null?'Lines in prefix':'Lines',String(f.lines)],['Imports / used by',list(f.imports).length+' / '+list(f.imported_by).length],[f.scanned_bytes!=null?'TODO markers in prefix':'TODO markers',String(f.todos||0)]]);
     const fileUrl=source&&source.file(path);
     if(fileUrl){
@@ -276,7 +375,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     if(r){for(const o of r.homes){const distance=Math.hypot(player.x-o.x,player.y-o.y-6);if(distance<min){nearObj=o;min=distance;}}}
     let relDist=14;for(const o of a.relics){const distance=Math.hypot(player.x-o.x,player.y-o.y);if(distance<relDist){nearRelic=o;relDist=distance;}}
     s.hintObj=nearRelic?null:nearObj;
-    const loc=r?title(r.key)+' / '+BIOMES[r.bio]:a.start?'Bridge crossing':'Uncharted waters';
+    const loc=r?title(r.key)+' / '+biomeName(r):a.start?'Bridge crossing':'Uncharted waters';
     if(lastPlace!==loc){regionText.textContent=loc;lastPlace=loc;}
     inspect.disabled=!nearObj&&!nearRelic;
     inspect.textContent=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
@@ -304,7 +403,9 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     if(kind==='portal'){extraQuest.add('cycle:'+path);fastTravel(a.cycles.get(path));return;}
     if(kind==='boss'){openBoss(o);return;}inspectFile(o,kind);}}
   const dirs={ArrowUp:'up',w:'up',ArrowLeft:'left',a:'left',ArrowDown:'down',s:'down',ArrowRight:'right',d:'right'};
-  on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  on(window,'keydown',e=>{if(!shell.contains(e.target)&&!(e.target===document.body&&document.getElementById('game')===root))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Escape'&&!s.encounter&&side.contains(e.target)){e.preventDefault();canvas.focus();return;}
+    if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;
     if(s.encounter){if(k==='Escape'){e.preventDefault();leaveBoss(s.encounter);}
       else if(/^[1-4]$/.test(k)){e.preventDefault();if(!e.repeat)answerBoss(s.encounter,s.encounter.question.options[Number(k)-1]);}
       else if(owns(dirs,k)||k==='e')e.preventDefault();return;}
@@ -314,6 +415,9 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   on(window,'blur',()=>{keys.clear();walkQueue=[];if(stickPointer!==null)releaseStick();});on(shell,'focusout',e=>{if(!shell.contains(e.relatedTarget))keys.clear();});
   on(canvas,'pointerdown',e=>{canvas.focus({preventScroll:true});const b=canvas.getBoundingClientRect();if(!b.width)return;
     let sx=(e.clientX-b.left)*canvas.width/b.width,sy=(e.clientY-b.top)*canvas.height/b.height;
+    // Compact encounters use the large field-guide controls; tapping the
+    // world must never select an invisible or undersized answer.
+    if(s.encounter&&s.guideBattle)return;
     if(s.encounter){sx-=Math.floor((canvas.width-W)/2);sy-=Math.floor((canvas.height-H)/2);}
     if(s.encounter){const index=Math.floor((sy-97)/19);
       if(sx>=147&&sx<360&&index>=0&&index<4&&sy-(97+19*index)<18)answerBoss(s.encounter,s.encounter.question.options[index]);return;}
@@ -328,8 +432,16 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   });
   function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
   on(swatch,'change',()=>setTheme(swatch.value));
-  function paint(){render(s,clock);mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);}
-  function tick(ts){if(dead)return;const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
+  let minimapX=null,minimapY=null,minimapTheme=null;
+  function paint(){render(s,clock);
+    // The chart has no ambient animation. Redraw only when its mark or
+    // palette changes, rather than repainting every district on every idle frame.
+    if(player.x!==minimapX||player.y!==minimapY||s.theme!==minimapTheme){
+      mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);
+      minimapX=player.x;minimapY=player.y;minimapTheme=s.theme;
+    }
+  }
+  function tick(ts){if(dead)return;welcomeFrame(ts);const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
     if(keys.size&&a.start){walkQueue=[];const d=[...keys].pop();move(d,dt*70);refreshPosition();}
     else if(walkQueue.length&&!s.encounter){let distance=dt*72;while(distance>0&&walkQueue.length){
       const dest=walkQueue[0],dx=dest.x-player.x,dy=dest.y-player.y;
@@ -341,28 +453,16 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
       distance-=amount;
     }refreshPosition();}
     audio.tick(player.walk);
-    if(!document.hidden)paint();}raf=requestAnimationFrame(tick);}
+    if(!document.hidden&&(!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
   function endTour(){if(!touring)return;touring=false;Object.assign(player,savedTour.player);s.routeOrigin=savedTour.route;clock=savedTour.clock;s.tourMessage=null;s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;refreshPosition();paint();}
   function seekTour(seconds){if(!a.start){paint();return canvas;}if(!touring){walkQueue=[];savedTour={player:{...player},route:s.routeOrigin,clock};keys.clear();touring=true;}
-    const t=((Number(seconds)||0)%12+12)%12,entry=a.start,giant=a.giant,route=list(entry.f.imports).map(p=>a.lookup.get(p)).find(Boolean)||a.objects.find(o=>o.r!==entry.r)||a.hub;
-    const finale=a.guardians.has(giant)?giant:[...a.guardians][0]||giant;
-    const phase=t<3?0:t<5?1:t<7.5?2:t<10?3:4;
-    const o=phase<3?entry:phase===3?route:finale;s.speaking=phase===2?o:null;const n=npcPos(o);s.tourMessage=null;player.walk=false;s.routeOrigin=null;
-    if(phase===0){player.x=o.x+Math.min(44,Math.max(0,o.x-o.r.x-24))*(1-t/3);player.y=o.y+17;player.dir='left';player.walk=true;s.tourMessage={head:'01  /  ARRIVAL · '+title(o.r.key),body:'Walk the main street to '+leaf(o.f.path)};}
-    if(phase===1){stand(o,14);s.tourMessage={head:'02  /  FILE LODGE · '+o.f.path,body:(o.f.language||'Text')+'  /  '+observedLines(o.f)+'  /  '+list(o.f.imports).length+' resolved imports'};}
-    if(phase===2){player.x=Math.min(n.x-5,o.x+(t-5)*21);player.y=o.y+16;player.dir='right';player.walk=player.x<n.x-5;
-      const symbol=list(o.f.symbols)[0];s.tourMessage={head:'03  /  KEEPER · '+(symbol?symbol.name:leaf(o.f.path)),body:keeperNotes(a,o).tourQuote};}
-    if(phase===3){player.x=o.x-(10-t)*7;player.y=o.y+17;player.dir='right';player.walk=true;s.routeOrigin=entry;s.tourMessage={head:'04  /  WAYFINDER · '+title(o.r.key),body:'Destination: '+o.f.path};}
-    if(phase===4){player.x=o.x-o.half-9+Math.max(3,(12-t)*12);player.y=o.y+17;player.dir='left';player.walk=t<11.7;
-      const count=o.f.lines+' '+(o.f.lines===1?'line':'lines');
-      s.tourMessage={head:'05  /  '+(a.guardians.has(o)?guardian(o).name.toUpperCase():'FILE LODGE')+' · '+leaf(o.f.path),
-        body:o.f.scanned_bytes!=null?'Partial scan: '+count+' in the recorded prefix.':(o===giant&&!largeLodge(o.f)?'Largest lodge by recorded lines: ':'Recorded size: ')+count+'.'};}
-    clock=t;refreshPosition();s.hintObj=o;paint();return canvas;
+    const pose=tourPose(s,seconds);
+    clock=pose.t;refreshPosition();s.hintObj=pose.o;paint();return canvas;
   }
   function captureFrameAt(elapsed=0){
     const out=el('canvas');out.width=W;out.height=H;
     const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
-    render({...s,c:out.getContext('2d')},t);return out;
+    render({...s,c:out.getContext('2d'),guideBattle:false},t);return out;
   }
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -374,7 +474,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
     const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
     render(scene,0.8);c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
-    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
+    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+biomeName(region):'COASTAL CROSSING',56).toUpperCase(),63,429,518);
     rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
     const numbers=[[talked.size+' / '+a.objects.length,'KEEPERS MET'],[districts.size+' / '+a.regions.length,'DISTRICTS VISITED'],[s.beaten.size+' / '+a.guardians.size,'GUARDIANS BEATEN'],[qs.filter(q=>q.done()).length+' / '+qs.length,'QUESTS']];
     numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';canvasText(c,v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';canvasText(c,k,xx,y+18);});
@@ -387,14 +487,17 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   // Reframe rather than crop a fixed 16:9 image. Keep pixel dimensions
   // bounded, while battle art and exported postcards retain their native grid.
   let observer=null;
-  if(root.id==='game'&&typeof ResizeObserver!=='undefined'){
+  if(typeof ResizeObserver!=='undefined'){
     observer=new ResizeObserver(entries=>{
       const {width,height}=entries[0].contentRect;if(!width||!height)return;
-      const unit=Math.min(width/W,height/H),cw=Math.round(width/unit),ch=Math.round(height/unit);
+      // A portrait screen shows a closer view of the same world, not tiny
+      // scaled-down actors. Point and touch share the resulting camera.
+      const targetWidth=s.guideBattle&&width<=600&&width<height*1.4?272:W;
+      const unit=Math.min(width/targetWidth,height/H),cw=Math.round(width/unit),ch=Math.round(height/unit);
       if(cw!==canvas.width||ch!==canvas.height){canvas.width=cw;canvas.height=ch;paint();}
     });observer.observe(stage);
   }
-  function destroy(){if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
+  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
   const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
     getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
       boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,
@@ -402,7 +505,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
         questionType:s.encounter.question.type,inputMode:'choice',
         hit:s.encounter.phase==='victory'||s.encounter.phase==='hit',cleared:s.beaten.has(s.encounter.o.f.path),xpAwarded:s.encounter.xp}:null,
       districtsVisited:districts.size,keepersMet:talked.size,guardiansBeaten:s.beaten.size,guardiansTotal:a.guardians.size,allSeals:allSeals(),filesVisited:visited.size,quests:qs.length,questsDone:qs.filter(q=>q.done()).length,xp:qs.filter(q=>q.done()).length*25,completed})};
-  syncScore();refreshPosition();panel();paint();raf=requestAnimationFrame(tick);return api;
+  syncScore();refreshPosition();panel();if(!deferInitialPaint)paint();raf=requestAnimationFrame(tick);return api;
 }
 
-export { mount };
+export { mount, tourRenderer };
