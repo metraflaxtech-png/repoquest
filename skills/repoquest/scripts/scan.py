@@ -562,15 +562,30 @@ def scan_repo(path, name=None, history=True, commit=None, max_files=MAX_FILES, p
     return world
 
 
+_MACOS_ROOT = Path("/")
+
+
 def _check_output(path):
+    path = Path(path).absolute()
+    # macOS exposes its own /var and /tmp through fixed root-level aliases.
+    # Rewrite only those exact links; never resolve user-controlled ancestors.
+    # Keep this check in sync with build.py (both scripts run in isolation).
+    if sys.platform == "darwin":
+        for name in ("var", "tmp"):
+            alias = _MACOS_ROOT / name
+            if path == alias or alias in path.parents:
+                target = _MACOS_ROOT / "private" / name
+                if alias.is_symlink() and os.readlink(alias) in ("private/" + name, str(target)):
+                    path = target / path.relative_to(alias)
+                break
     if any(p.is_symlink() for p in (path,*path.parents)):
         raise ValueError('refusing a symlink output path')
+    return path
 
 
 def save_world(output, data):
     """Publish a new JSON or accept identical bytes, never replace existing data."""
-    output=Path(output).absolute()
-    _check_output(output)
+    output=_check_output(output)
     def same():
         _check_output(output)
         flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)|getattr(os,'O_BINARY',0)
@@ -614,7 +629,7 @@ def main(argv=None):
     a=p.parse_args(argv)
     try:
         if a.output:
-            _check_output(a.output.absolute())
+            a.output=_check_output(a.output)
             try: a.exclude.append(a.output.resolve().relative_to(Path(a.path).resolve()).as_posix())
             except ValueError: pass
         world=scan_repo(a.path,name=a.name,history=not a.no_history,commit=a.commit,

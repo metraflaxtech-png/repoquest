@@ -193,17 +193,38 @@ def render(world, theme="overworld", lore=None, assets=ASSETS):
                   (assets / "template.html").read_text("utf-8"))
 
 
+_MACOS_ROOT = Path("/")
+
+
+def _check_output(path):
+    path = Path(path).absolute()
+    # macOS exposes its own /var and /tmp through fixed root-level aliases.
+    # Rewrite only those exact links; never resolve user-controlled ancestors.
+    # Keep this check in sync with scan.py (both scripts run in isolation).
+    if sys.platform == "darwin":
+        for name in ("var", "tmp"):
+            alias = _MACOS_ROOT / name
+            if path == alias or alias in path.parents:
+                target = _MACOS_ROOT / "private" / name
+                if alias.is_symlink() and os.readlink(alias) in ("private/" + name, str(target)):
+                    path = target / path.relative_to(alias)
+                break
+    if any(p.is_symlink() for p in (path, *path.parents)):
+        raise ValueError("refusing a symlink output path")
+    return path
+
+
 def save_html(output, data):
     output = Path(output)
     if output.suffix.lower() not in (".html", ".htm"):
         raise ValueError("use an .html or .htm output path")
-    if any(p.is_symlink() for p in (output, *output.parents)):
-        raise ValueError("refusing a symlink output path")
+    output = _check_output(output)
     encoded = data.encode("utf-8")
 
     def same_existing():
         # Never reopen an existing output for writing. Even an edit between
         # this comparison and return stays untouched.
+        _check_output(output)
         if output.is_symlink() or not output.is_file():
             raise ValueError("existing output is not a regular file")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)

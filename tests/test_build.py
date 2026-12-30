@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from html.parser import HTMLParser
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,9 @@ SKILL = ROOT / "skills/repoquest"
 spec = importlib.util.spec_from_file_location("rq_build", SKILL / "scripts/build.py")
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
+scan_spec = importlib.util.spec_from_file_location("rq_scan", SKILL / "scripts/scan.py")
+scan = importlib.util.module_from_spec(scan_spec)
+scan_spec.loader.exec_module(scan)
 
 
 def fixture():
@@ -143,6 +147,130 @@ class BuildTests(unittest.TestCase):
                     build.save_html(out, "not mine")
             self.assertEqual(out.read_bytes(), b"mine")
             self.assertEqual(list(out.parent.iterdir()), [out])
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX symlinks")
+    def test_macos_system_output_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in ("var", "tmp"):
+                real = root / "private" / name
+                real.mkdir(parents=True)
+                target = "private/var" if name == "var" else str(real)
+                alias = root / name
+                alias.symlink_to(target, target_is_directory=True)
+                for module, save, suffix, data in (
+                    (build, build.save_html, ".html", "hello"),
+                    (scan, scan.save_world, ".json", b'{}'),
+                ):
+                    out = alias / ("world" + suffix)
+                    canonical = real / out.name
+                    with self.subTest(name=name, suffix=suffix), patch.object(
+                            module, "_MACOS_ROOT", root, create=True), patch.object(
+                                sys, "platform", "darwin"):
+                        with patch.object(os, "link", wraps=os.link) as link:
+                            save(out, data)
+                            self.assertEqual(link.call_args.args[1], canonical)
+                        first = canonical.stat()
+                        save(out, data)
+                        self.assertEqual((canonical.stat().st_ino, canonical.stat().st_mtime_ns),
+                                         (first.st_ino, first.st_mtime_ns))
+                        self.assertEqual(canonical.read_bytes(),
+                                         data.encode() if isinstance(data, str) else data)
+                        with self.assertRaisesRegex(ValueError, "exists and differs"):
+                            save(out, "other" if isinstance(data, str) else b"other")
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX symlinks")
+    def test_macos_alias_does_not_admit_user_redirects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            real = root / "private" / "var"
+            real.mkdir(parents=True)
+            outside = root / "outside"
+            outside.mkdir()
+            (root / "var").symlink_to("private/var", target_is_directory=True)
+            (root / "tmp").symlink_to(outside, target_is_directory=True)
+            (real / "redirect").symlink_to(outside, target_is_directory=True)
+            # Even the approved readlink value is insufficient if the
+            # canonical destination itself has a symlink in its ancestry.
+            fake_root = root / "fake"
+            fake_root.mkdir()
+            (fake_root / "var").symlink_to("private/var", target_is_directory=True)
+            (fake_root / "private").symlink_to(root / "private", target_is_directory=True)
+            for module, save, suffix, data in (
+                (build, build.save_html, ".html", "hello"),
+                (scan, scan.save_world, ".json", b'{}'),
+            ):
+                leaf = "world" + suffix
+                original = outside / leaf
+                original.write_bytes(b"original")
+                (real / leaf).symlink_to(original)
+                with patch.object(module, "_MACOS_ROOT", root, create=True):
+                    for platform, output in (
+                        ("darwin", root / "var" / leaf),
+                        ("darwin", root / "var" / "redirect" / leaf),
+                        ("darwin", root / "var" / "redirect" / ".." / ("new" + suffix)),
+                        ("darwin", root / "tmp" / ("new" + suffix)),
+                        ("linux", root / "var" / ("new" + suffix)),
+                    ):
+                        with self.subTest(platform=platform, output=output), patch.object(
+                                sys, "platform", platform), self.assertRaisesRegex(
+                                    ValueError, "refusing a symlink output path"):
+                            save(output, data)
+                self.assertEqual(original.read_bytes(), b"original")
+                self.assertFalse((root / ("new" + suffix)).exists())
+                self.assertFalse((outside / ("new" + suffix)).exists())
+                self.assertFalse((real / ("new" + suffix)).exists())
+                with patch.object(module, "_MACOS_ROOT", fake_root, create=True), patch.object(
+                        sys, "platform", "darwin"), self.assertRaisesRegex(
+                            ValueError, "refusing a symlink output path"):
+                    save(fake_root / "var" / ("new" + suffix), data)
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX symlinks")
+    def test_macos_alias_is_not_retraversed_when_publishing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            real = root / "private" / "var"
+            real.mkdir(parents=True)
+            outside = root / "outside"
+            outside.mkdir()
+            alias = root / "var"
+            real_link = os.link
+            for module, save, suffix, data in (
+                (build, build.save_html, ".html", "hello"),
+                (scan, scan.save_world, ".json", b'{}'),
+            ):
+                alias.symlink_to("private/var", target_is_directory=True)
+                def redirect_and_publish(source, dest):
+                    alias.unlink()
+                    alias.symlink_to(outside, target_is_directory=True)
+                    return real_link(source, dest)
+                leaf = "world" + suffix
+                with patch.object(module, "_MACOS_ROOT", root, create=True), patch.object(
+                        sys, "platform", "darwin"), patch.object(
+                            os, "link", side_effect=redirect_and_publish):
+                    save(alias / leaf, data)
+                self.assertTrue((real / leaf).is_file())
+                self.assertFalse((outside / leaf).exists())
+                alias.unlink()
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX symlinks")
+    def test_scanner_cli_alias_excludes_own_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / "private" / "var" / "source"
+            source.mkdir(parents=True)
+            (root / "var").symlink_to("private/var", target_is_directory=True)
+            (source / "main.py").write_text("pass\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q", "--template=", str(source)], check=True)
+            output = root / "var" / "source" / "saved.json"
+            args = [str(source), "--no-history", "-o", str(output)]
+            with patch.object(scan, "_MACOS_ROOT", root, create=True), patch.object(
+                    sys, "platform", "darwin"):
+                self.assertEqual(scan.main(args), 0)
+                before = output.read_bytes()
+                self.assertEqual(scan.main(args), 0)
+            self.assertEqual(output.read_bytes(), before)
+            self.assertEqual([row["path"] for row in json.loads(before)["files"]], ["main.py"])
 
     def test_real_cli_build_and_repeat(self):
         with tempfile.TemporaryDirectory() as d:
