@@ -65,8 +65,8 @@ def main():
         if not sep or slug not in by_slug or slug in sources or not path:
             parser.error("Each --source must map a distinct listed slug to a checkout.")
         sources[slug] = Path(path).resolve()
-    if args.cards and len(sources) < 6:
-        parser.error("A Pages-ready gallery requires all six pinned example sources.")
+    if args.cards and set(sources) != set(by_slug):
+        parser.error("A Pages-ready gallery requires every registered source.")
     if args.output.exists():
         parser.error("Choose a new output directory.")
     for slug, checkout in sources.items():
@@ -95,6 +95,8 @@ def main():
                 checkout = export_snapshot(checkout, entry["commit"], Path(tmp) / slug)
             command = [sys.executable, "-I", str(SCRIPTS / "scan.py"), str(checkout),
                        "--name", entry["title"], "--commit", entry["commit"], "-o", str(data)]
+            if entry.get("max_files") is not None:
+                command.extend(["--max-files", str(entry["max_files"])])
             if plain_snapshot:
                 command.append("--no-history")
             subprocess.run(command, check=True)

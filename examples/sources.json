@@ -18,6 +18,16 @@
     "theme": "overworld"
   },
   {
+    "title": "Click",
+    "slug": "click",
+    "repo": "pallets/click",
+    "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "license": "BSD-3-Clause",
+    "license_path": "LICENSE.txt",
+    "theme": "autumn",
+    "max_files": 80
+  },
+  {
     "title": "Giget",
     "slug": "giget",
     "repo": "unjs/giget",

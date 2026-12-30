@@ -3,7 +3,7 @@
 The [MIT license](LICENSE) covers the RepoQuest code and its original procedural
 pixel art. It does not relicense any project you scan. A playable world contains
 an index of paths, symbols, counts and relationships, not a copy of the
-scanned source. With local history enabled it may also include contributor
+scanned source. A world may include a short, filtered file-header or module-docstring summary, if found. With local history enabled it may also include contributor
 names, deleted paths and commit subjects.
 
 Running RepoQuest uses the Python standard library and your browser's built-in
@@ -38,3 +38,4 @@ The [input register](examples/sources.json) feeds the offline gallery builder.
 | gookit/color | [b028d68fa41a](https://github.com/gookit/color/tree/b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc) | [MIT](https://github.com/gookit/color/blob/b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc/LICENSE) |
 | pypa/pipenv | [a42928b23e8e](https://github.com/pypa/pipenv/tree/a42928b23e8edaa7c45122162ca3bb06467e8572) | [MIT](https://github.com/pypa/pipenv/blob/a42928b23e8edaa7c45122162ca3bb06467e8572/LICENSE) |
 | pytest-dev/pytest-xdist | [a0764f3e6c86](https://github.com/pytest-dev/pytest-xdist/tree/a0764f3e6c86183a5549b040295ba0e8b326e087) | [MIT](https://github.com/pytest-dev/pytest-xdist/blob/a0764f3e6c86183a5549b040295ba0e8b326e087/LICENSE) |
+| pallets/click | [fb0a8e1a6283](https://github.com/pallets/click/tree/fb0a8e1a6283e5267478120a6cc0a01909fff3b0) | [BSD-3-Clause](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/LICENSE.txt) |
