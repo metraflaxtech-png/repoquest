@@ -97,6 +97,8 @@ def main():
                        "--name", entry["title"], "--commit", entry["commit"], "-o", str(data)]
             if entry.get("max_files") is not None:
                 command.extend(["--max-files", str(entry["max_files"])])
+            if entry.get("max_bytes") is not None:
+                command.extend(["--max-bytes", str(entry["max_bytes"])])
             if plain_snapshot:
                 command.append("--no-history")
             subprocess.run(command, check=True)

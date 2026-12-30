@@ -25,7 +25,8 @@
     "license": "BSD-3-Clause",
     "license_path": "LICENSE.txt",
     "theme": "autumn",
-    "max_files": 80
+    "max_files": 80,
+    "max_bytes": 2097152
   },
   {
     "title": "Giget",
