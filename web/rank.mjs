@@ -1,3 +1,4 @@
+import {ImportRoots} from './import-roots.mjs';
 // Prioritize small, evidence-backed core samples within the browser’s file and byte limits.
 import { wordset, directory, resolvedImports, lex, eligible, compare } from './scan-facts.mjs';
 
@@ -30,7 +31,7 @@ function priority(parts,file,name,lang){
 // local imports, and draw remaining paths round-robin within each priority.
 export function readPlan(paths,name,sampling){
   const lexical=[...paths].sort(compare), tree=new Set(lexical), live=new Set(lexical), seeds=[], ordered=[], nextTargets=[];
-  const eligibleTargets=new Set(), promoted=new Set(), treeDirs=new Map(), modules=new Map(), hints=new Map();
+  const eligibleTargets=new Set(), promoted=new Set(), treeDirs=new Map(), roots=new ImportRoots(tree), hints=new Map();
   const key=String(name).trim().toLowerCase();
   if(sampling){
     const groups=Array.from({length:6},()=>new Map());
@@ -89,10 +90,8 @@ export function readPlan(paths,name,sampling){
     observe(p,lang,facts){
       pending.delete(p);
       if(!sampling||!live.size)return;
-      if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
-        for(const line of facts.clean){const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(directory(p),m[1]);break}}
-      }
-      const hits=resolvedImports(p,lang,facts,tree,treeDirs,hints,modules);
+      roots.observe(p,facts.clean);
+      const hits=resolvedImports(p,lang,facts,tree,treeDirs,hints,roots);
       for(const target of [...hits].sort(compare)){
         if(live.has(target)&&eligibleTargets.has(target)&&!promoted.has(target)){
           promoted.add(target);nextTargets.push(target);
@@ -162,9 +161,9 @@ function directoryRole(area,name){
   if(area==='.'||sourceRoots.has(root)||root===name||systems.has(root))return 1;
   return ancillary.has(root)?3:2;
 }
-export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
+export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,sizeOf=()=>0){
   const name=repo.toLowerCase().replace(/\.(?:js|ts|rs|py|go)$/,'');
-  const tree=new Set(paths),rows=[],areas=new Map(),counts=new Map(),dirs=new Map(),modules=new Map(),hints=new Map(),byPath=new Map();
+  const tree=new Set(paths),rows=[],areas=new Map(),counts=new Map(),dirs=new Map(),imports=new ImportRoots(tree),hints=new Map(),byPath=new Map();
   function inc(map,key,delta){map.set(key,(map.get(key)||0)+delta)}
   function append(map,key,path){if(!map.has(key))map.set(key,[]);map.get(key).push(path)}
   const roots=new Set([...tree].map(p=>p.split('/',1)[0])),kernel=roots.has('kernel')&&roots.has('mm');
@@ -178,18 +177,30 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
     for(let i=first+1;i<=parts.length;i++)folders.push(parts.slice(0,i).join('/'));
     // Strong source roots and ordinary top-level subsystem directories compete
     // in one pool; tests, declarations and documentation are fallback only.
+    const generatedGo=lang==='Go'&&(/^(?:zz_generated[._]|generated[._])|[_.](?:generated|gen|pb)\.go$/.test(file)||file==='doc.go');
     const tooling=/(?:^|\/)(?:(?:gulp|grunt)file\.[cm]?js|[^/]+\.config(?:[.][^/]*)?)$/i.test(path);
-    const tier=a.tier<=1?(role===3||tooling?1:0):a.tier;
-    const r={path,lang,tier,area,role,folders,seed:seedRank(parts,file,area,name),depth:parts.length,votes:0,chosen:false};
+    const tier=generatedGo?5:a.tier<=1?(role===3||tooling?1:0):a.tier;
+    // A substantial implementation is a better starting point than a
+    // one-line wrapper. Sizes only guide reads; they never become roads.
+    const weight=(roots.has('packages')||tree.has('go.mod')&&roots.has('pkg'))&&
+      ['Go','TypeScript','JavaScript'].includes(lang)?Math.floor(Math.log2(1+Math.min(45000,sizeOf(path))/1800)):0;
+    const basename=file.slice(0,-3);
+    const gather=lang==='Go'&&tree.has('go.mod')&&roots.has('pkg')?
+      (/^(?:import(?:s|_.*)|install|plugins|registry|register|scheme)$/.test(basename)?9:
+       /^(?:server|controller|config|options|scheduler|factory|client|runtime)$/.test(basename)?4:0):0;
+    const defs=lang==='Go'&&/^(?:types|interface|register|constants|features|config)\.go$/.test(file)?2:0;
+    const moduleStub=file==='go.mod'&&path!=='go.mod'&&!tree.has('go.mod');
+    const r={weight,defs,path,lang,tier:moduleStub?3:tier,area,role,folders,seed:seedRank(parts,file,area,name)+gather,depth:parts.length,votes:0,chosen:false};
     if(tier===0)inc(areas,area,1);
     rows.push(r);byPath.set(path,r);
     if(lang==='Go')append(dirs,directory(path),path);
     const java=/(?:^|\/)src\/main\/java\/(.+)\.java$/.exec(path);
     if(java)append(hints,'Java:'+java[1].replace(/\//g,'.'),path);
   }
+  const connected=roots.has('packages')||tree.has('go.mod')&&roots.has('pkg');
   const majors=[...areas].sort(([a,x],[b,y])=>directoryRole(a,name)-directoryRole(b,name)||
     Math.min(y,100)-Math.min(x,100)||compare(a,b)).slice(0,Math.max(4,Math.min(16,Math.floor(capacity/4)))).map(([k])=>k);
-  const major=new Set(majors);let picked=0;
+  const major=new Set(majors);let picked=0,metaRead=0;
   // Some monorepos have parallel implementation families (for example
   // programs, libraries and staged modules), each with dozens of children.
   // Cap the family as well when at least three substantial families compete.
@@ -199,7 +210,7 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
   const useFamilies=families.size>=3;
   // Index each static queue once; observed incoming references are the only
   // dynamic priority inside it. Equal candidates keep their lexical order.
-  rows.sort((a,b)=>a.tier-b.tier||b.seed-a.seed||a.depth-b.depth||compare(a.path,b.path));
+  rows.sort((a,b)=>a.tier-b.tier||b.seed-a.seed||b.weight-a.weight||a.depth-b.depth||compare(a.path,b.path));
   const buckets=new Map();
   for(const row of rows){
     if(!buckets.has(row.area))buckets.set(row.area,{rows:[],nominated:new Set(),cursor:0});
@@ -213,12 +224,14 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
       const n=counts.get(area)||0,m=major.has(area),family=area.split('/')[0];
       const familyPressure=useFamilies&&families.has(family)?Math.max(0,(familyCounts.get(family)||0)-quota+1):0;
       function consider(r){
-        if(r.chosen||wRank&&r.tier>wRank[0])return null;
+        if(r.chosen||r.metadata&&metaRead>=8||wRank&&r.tier>wRank[0])return null;
         if(!fits(r.path)){r.chosen=true;return null;}
         let nested=0;
         for(let i=1;i<r.folders.length;i++)nested+=Math.max(0,(counts.get(r.folders[i])||0)-quota+1);
-        const rank=[r.tier,r.path==='go.mod'?0:1,familyPressure,Math.max(0,n-quota+1),nested,m&&n===0?0:1,m&&n<3?0:1,
-          -Math.min(r.votes,128),m?0:1,n,r.role,-r.seed,r.depth,r.index];
+        const rank=!connected?[r.tier,r.path==='go.mod'?0:r.metadata?1:2,familyPressure,Math.max(0,n-quota+1),nested,
+          m&&n===0?0:1,m&&n<3?0:1,-Math.min(r.votes,128),m?0:1,n,r.role,-r.seed,r.depth,r.index]:[r.tier,r.path==='go.mod'?0:r.metadata?1:2,m&&n===0?0:1,
+          connected&&r.votes>=2?(tree.has('go.mod')?0:-Math.min(8,r.votes)):1,familyPressure,Math.max(0,n-quota+1),nested,connected&&r.votes?0:1,m&&n<3?0:1,
+          -Math.min(r.votes,128),r.votes?-r.defs:0,connected&&r.votes?-r.weight:0,m?0:1,n,r.role,-r.seed,-r.weight,r.depth,r.index];
         if(better(rank,wRank)){winner=r;wRank=rank}
         return nested;
       }
@@ -239,23 +252,43 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null){
     return winner?select(winner):null;
   }
   function select(row){
-    picked++;inc(familyCounts,row.area.split('/')[0],1);row.chosen=true;for(const f of row.folders)inc(counts,f,1);
+    if(row.metadata)metaRead++;picked++;inc(familyCounts,row.area.split('/')[0],1);row.chosen=true;for(const f of row.folders)inc(counts,f,1);
     return row.path;
   }
-  if(seed!==null)select(byPath.get(seed));
+  // The transport can have started several pinned entries during the tree
+  // walk. Count them once, and never reserve a path outside the final tree.
+  for(const path of Array.isArray(seed)?seed:seed===null?[]:[seed]){
+    const row=byPath.get(path);if(row&&!row.chosen)select(row);
+  }
+  const sources=new Map(),seenHits=new Map(),requests=new Map();
+  function vote(path,r,facts){
+    const seen=seenHits.get(path);
+    const hits=resolvedImports(path,r.lang,facts,tree,dirs,hints,imports,null,p=>{
+      const v=byPath.get(p);if(!v||v.chosen||v.metadata||metaRead>=8||v.role===3)return;
+      // Don't spend rare file slots on every small tool's compiler config
+      // just because one wrapper imports an external dependency.
+      if(connected&&/\/(?:tsconfig|jsconfig)\.json$/.test(p)){
+        if(!requests.has(p))requests.set(p,new Set());requests.get(p).add(path);
+        if(requests.get(p).size<2)return;
+      }
+      v.metadata=true;v.tier=0;v.votes=1;buckets.get(v.area).nominated.add(v);
+    });
+    for(const p of hits){
+      const v=byPath.get(p);if(!v||v===r||v.chosen||seen?.has(p))continue;
+      v.votes++;seen?.add(p);buckets.get(v.area).nominated.add(v);
+    }
+  }
   return {
     planBatch(n){const out=[];while(out.length<n){const p=choose();if(p===null)break;out.push(p)}return out},
     finishBatch(){},
     reject(path){picked--;const r=byPath.get(path);inc(familyCounts,r.area.split('/')[0],-1);for(const f of r.folders)inc(counts,f,-1)},
     observeText(path,txt){
       const r=byPath.get(path),facts=lex(txt,r.lang);
-      if(path.split('/').at(-1)==='go.mod')for(const line of facts.clean){
-        const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(directory(path),m[1]);break}
+      if(imports.observe(path,facts.clean)){
+        for(const [q,f] of sources)vote(q,byPath.get(q),f);
       }
-      for(const p of resolvedImports(path,r.lang,facts,tree,dirs,hints,modules)){
-        const candidate=byPath.get(p);if(candidate&&candidate!==r&&!candidate.chosen){candidate.votes++;buckets.get(candidate.area).nominated.add(candidate);}
-      }
-      return facts;
+      if(['TypeScript','JavaScript','Go'].includes(r.lang)){sources.set(path,facts);seenHits.set(path,new Set())}
+      vote(path,r,facts);return facts;
     },
     *[Symbol.iterator](){for(let p;(p=choose())!==null;)yield p}
   };

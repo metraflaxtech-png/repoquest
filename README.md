@@ -12,6 +12,8 @@
 
 Open [Click’s world](https://metraflaxtech-png.github.io/repoquest/?repo=pallets/click). To map another public repo, use `?repo=owner/name`. Replace `owner/name` in this badge to share yours:
 
+For the famous-repo picker and Next.js, **Copy link** uses a repository-specific illustrated preview, for example [Next.js](https://metraflaxtech-png.github.io/repoquest/r/vercel/next.js/). Each world has its own native landscape and a roster of twelve guardian designs.
+
 [![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=metraflaxtech-png/repoquest)
 
 ```md
@@ -61,7 +63,7 @@ Pick a world to play. These eight maps are already built, so opening one doesn�
 
 <p align="center"><strong>A real guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">Watch the v1.3.2 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">Watch the v1.3.3 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
 
 <a id="quickstart"></a>
 

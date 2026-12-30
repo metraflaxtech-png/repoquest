@@ -89,16 +89,20 @@ function feature(){
   enter.disabled=motion.disabled=true;showcase.setAttribute('aria-busy','true');showcase.hidden=false;
   function start(painter,onFail){
     if(version!==previewVersion){painter.endTour();return;}
-    stopPreview=previewLoop({controller:painter,canvas:$('preview-scene'),button:motion,viewport:showcase,
+    try{stopPreview=previewLoop({controller:painter,canvas:$('preview-scene'),button:motion,viewport:showcase,
       doc:document,win:window,palette:()=>theme.value,paletteInput:theme,onFrame:()=>{
         if(version!==previewVersion)return;
         enter.disabled=motion.disabled=false;showcase.removeAttribute('aria-busy');
       },onFail});
+    }catch(error){painter.endTour();throw error;}
   }
   async function fallback(){
     if(version!==previewVersion)return;
     try{
       const runtime=await gameRuntime();if(version!==previewVersion)return;
+      // A canvas with a bitmaprenderer context cannot switch to 2D after
+      // worker failure. Replace the postcard only, preserving its attributes.
+      const postcard=$('preview-scene');postcard.replaceWith(postcard.cloneNode(false));
       const off=document.createElement('canvas');off.width=384;off.height=216;
       const draw=runtime.tourRenderer({world,theme:initialTheme,canvas:off});
       start({seekTour:draw,endTour(){}},()=>{if(version===previewVersion)showcase.hidden=true;});
@@ -163,6 +167,7 @@ async function openWorld(value, target=null, picked=false){
   let parsed;
   try{parsed=parseRepo(target?.inputValue||target?.repository||value);}
   catch(error){status.textContent=error.message;invalidInput=true;return;}
+  let surveyFrame=null,showSurvey=true;
   invalidInput=false;job=new AbortController();launch.disabled=randomButton.disabled=true;
   status.textContent='';work.hidden=false;cancel.hidden=false;progressBar.hidden=false;
   reportProgress(target&&!target.fresh?'Checking the prebuilt shelf…':'Starting the repository scan…');
@@ -196,13 +201,40 @@ async function openWorld(value, target=null, picked=false){
     }
     let scope={repository,ref:null,path:null};
     const token=tokenField.value.trim();saveSessionToken(tokenStorage,token);
-    const scanned=await scanPublicWorld(target?.inputValue||target?.repository||value,{signal:job.signal,revision:target?.revision||null,
-      ref:target?.ref||null,path:target?.path||null,token,progress:reportProgress,resolved:value=>{scope=value}});
+    const scanJob=job;
+    async function drawSurvey(partial,image){
+      // A single still, not another game. Never replace the player's session,
+      // write a journal or offer a share/export of a provisional graph.
+      const active=()=>showSurvey&&!scanJob.signal.aborted&&job===scanJob;
+      try{
+        if(!active())return;
+        const canvas=document.createElement('canvas');canvas.width=384;canvas.height=216;
+        canvas.setAttribute('aria-hidden','true');
+        if(image)canvas.getContext('2d').drawImage(image,0,0);
+        else{
+          if(await runtimeReady||!active())return;
+          window.RepoQuest.tourRenderer({world:partial,theme:theme.value,canvas})(0,true);
+        }
+        const figure=document.createElement('figure'),caption=document.createElement('figcaption');
+        caption.textContent='Survey preview · '+partial.files.length+' mapped files at '+partial.repo.commit.slice(0,8)+'. Reading remaining sources…';
+        figure.className='survey-preview';figure.append(canvas,caption);
+        const bounds=work.getBoundingClientRect(),watching=bounds.top<innerHeight&&bounds.bottom>0;
+        surveyFrame=figure;work.append(figure);
+        // Keep the frame and Cancel together when the player is watching this
+        // panel. Don't scroll somebody back who moved elsewhere during a scan.
+        if(watching)work.scrollIntoView({block:'nearest',behavior:'instant'});
+      }catch{/* An optional still must never break the verified playable result. */}finally{image?.close();}
+    }
+    const scanned=await scanPublicWorld(target?.inputValue||target?.repository||value,{signal:scanJob.signal,revision:target?.revision||null,
+      ref:target?.ref||null,path:target?.path||null,token,progress:reportProgress,resolved:value=>{scope=value},preview:drawSurvey,palette:theme.value});
+    showSurvey=false;
     const canonical=scope.repository||repository;
     const github={repository:canonical,kind:'scan',...(scope.ref?{sourceRef:scope.ref}:{}),...(scope.path?{sourcePath:scope.path}:{})};
     const world={...scanned,repo:{...scanned.repo,github}};
     await ensureRuntime();
-    try{mount(world,theme.value,null,true)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
+    // The game is built while detached. Paint once in the visible frame so
+    // first render does not rasterize a hidden canvas and then resize it.
+    try{mount(world,theme.value,null,true,true)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
     readout.textContent=world.repo.commit.slice(0,8)+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+coverageNote(world.repo)+' No history in browser scans.';
     const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==LIMIT_WARNING);
@@ -214,7 +246,7 @@ async function openWorld(value, target=null, picked=false){
     // Collapse the loading panel before positioning the field and countdown.
     work.hidden=true;
     if(!job.signal.aborted&&err.name==='RateLimitError')offerRetry(value,target,err.retryAt);
-  }finally{job=null;launch.disabled=randomButton.disabled=false;work.hidden=true;cancel.hidden=true;progressBar.hidden=true}
+  }finally{showSurvey=false;surveyFrame?.remove();job=null;launch.disabled=randomButton.disabled=false;work.hidden=true;cancel.hidden=true;progressBar.hidden=true}
 }
 // A pasted file, issue or pull-request URL cannot describe a repository
 // tree. Show the same validation hint immediately without starting a worker.

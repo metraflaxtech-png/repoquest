@@ -271,3 +271,6 @@ if __name__ == "__main__":
     parser.add_argument("--screenshots", type=Path, help="Save local images of loading and retry states")
     args = parser.parse_args()
     verify(args.site, args.browser, args.screenshots)
+    import asyncio
+    from check_survey_window import verify as verify_survey
+    asyncio.run(verify_survey(args.site, args.browser, timed=False))

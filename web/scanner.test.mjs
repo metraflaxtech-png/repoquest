@@ -125,3 +125,149 @@ test('reject inconsistent transport length metadata; never treat oversize data o
     assert.equal(scan({[path]:encoder.encode('too big')},{perFile:3}).files.length,0);
   }
 });
+
+test('literal aliases, monorepo exports and nested Go modules agree with the offline scanner',()=>{
+  const records=new Map(Object.entries({
+    'package.json': JSON.stringify({workspaces:{packages:['modules/*','!modules/old']}}),
+    'configs/tsconfig.base.json':'{"compilerOptions":{"baseUrl":"..","paths":{"@src/*":["missing/*","modules/app/src/*"],"@src/entry":["modules/app/special.ts"],}},}',
+    'modules/app/tsconfig.json':'{ /* local base */ "extends":"../../configs/tsconfig.base" }',
+    'modules/app/package.json':'{"name":"sample-app"}',
+    'modules/app/src/main.ts':[
+      "import '@src/entry';","export * from '@src/leaf';","const esm = import('@demo/ui');",
+      "const cjs = require('@demo/ui');","import '@demo/ui/sub/button';","import '@demo/ui/hidden';",
+      "import '@demo/ui/conditional';","import 'not-a-workspace';","import 'remote/leaf';",
+      "// import '@src/never';", "const example = \"require('@src/never')\";",
+    ].join('\n'),
+    'modules/app/special.ts':'','modules/app/src/entry.ts':'','modules/app/src/leaf.ts':'','modules/app/src/never.ts':'',
+    'modules/kit/package.json':JSON.stringify({name:'@demo/ui',exports:{'.':{import:'./entry.mjs',require:'./entry.cjs'},
+      './sub/*':'./lib/*.js','./hidden':null,'./conditional':{browser:'./a.js',default:'./b.js'}}}),
+    'modules/kit/entry.mjs':'','modules/kit/entry.cjs':'','modules/kit/lib/button.ts':'',
+    'modules/kit/hidden.ts':'','modules/kit/a.js':'','modules/kit/b.js':'',
+    'modules/old/package.json':'{"name":"not-a-workspace"}','modules/old/index.js':'',
+    'outside/package.json':'{"name":"remote"}','outside/leaf.js':'',
+    'go.mod':'module test.org/server\nrequire upstream.test/plugin v1.0.0\nreplace (\n upstream.test/plugin => ./local/plugin\n)',
+    'go.work':'go 1.22\nuse (\n .\n ./worker\n)',
+    'worker/go.mod':'module test.org/worker',
+    'worker/api/value.go':'package work\nconst (\n Active = 9\n)',
+    'worker/api/other.go':'package work\nconst Unused = 9',
+    'local/plugin/go.mod':'module upstream.test/plugin',
+    'local/plugin/feature/start.go':'package feature\nfunc Start() {}',
+    'local/plugin/feature/boot.go':'package feature\nfunc init() {}',
+    'local/plugin/feature/os_windows.go':'package feature\nfunc init() {}',
+    'local/plugin/feature/tags.go':'//go:build integration\npackage feature\nfunc init() {}',
+    'local/plugin/feature/unused.go':'package feature\nfunc Unused() {}',
+    'cmd/main.go':'package main\nimport (\n f "upstream.test/plugin/feature"\n w "test.org/worker/api"\n _ "remote.org/worker/api"\n)\nfunc main(){ f.Start(); _ = w.Active }',
+    'worker/bad.go':'package worker\nimport "test.org/server/local/plugin/feature"\nfunc main(){ feature.Start() }',
+  }).map(([p,s])=>[p,encoder.encode(s)]));
+  const world=scan(records);assert.deepEqual(world,pythonWorld(records));
+  const rows=Object.fromEntries(world.files.map(r=>[r.path,r.imports]));
+  assert.deepEqual(rows['modules/app/src/main.ts'],['modules/app/special.ts','modules/app/src/leaf.ts','modules/kit/entry.cjs','modules/kit/entry.mjs','modules/kit/lib/button.ts']);
+  assert.deepEqual(rows['cmd/main.go'],['local/plugin/feature/boot.go','local/plugin/feature/start.go','worker/api/value.go']);
+  assert.deepEqual(rows['worker/bad.go'],[]);
+});
+
+test('unread files can prevent a false fallback, but never appear as graph endpoints',()=>{
+  const files=new Map([['app.ts',encoder.encode("import './entry'")],['entry/index.ts',encoder.encode('')]]);
+  const world=scan(files,{knownPaths:['app.ts','entry.js','entry/index.ts']});
+  assert.deepEqual(world.files.find(r=>r.path==='app.ts').imports,[]);
+});
+
+test('ambiguous calls, invalid compiler roots and unverified replacement modules do not create roads',()=>{
+  const records=new Map(Object.entries({
+    'package.json':'{"workspaces":["packages/*"]}',
+    'packages/app/package.json':'{"name":"app"}',
+    'packages/app/tsconfig.json':'{"compilerOptions":{"baseUrl":"../../../outside","paths":{"alias":["local.ts"]}}}',
+    'packages/app/local.ts':'',
+    'packages/app/main.ts':[
+      "loader.require('kit/both');","loader . require('kit/both');",
+      "import('kit' + suffix);","const part=require('kit/both' + extension);",
+      "import 'kit/entry';","import 'alias';",
+    ].join('\n'),
+    'packages/kit/package.json':'{"name":"kit","exports":{".":"./both.js","./both":"./both.js","./entry":"./entry"}}',
+    'packages/kit/both.js':'','packages/kit/entry.js':'','packages/kit/entry/index.js':'',
+    'go.mod':'module demo.local\nrequire (\n missing.local v1.0.0\n present.local v1.0.0\n)\nreplace present.local => ./sub/partial\nreplace missing.local => ./sub/missing\nreplace unrequired.local => ./sub/existing\n',
+    'main.go':'package main\nimport (\n m "missing.local"\n u "unrequired.local"\n p "present.local"\n)\nfunc main(){m.Visit();u.Visit();p.Visit()}',
+    'sub/partial/use.go':'package partial\nfunc Visit() {}','sub/missing/module.go':'package missing\nfunc Visit() {}',
+    'sub/existing/go.mod':'module unrequired.local','sub/existing/module.go':'package existing\nfunc Visit() {}',
+  }).map(([p,s])=>[p,encoder.encode(s)]));
+  const world=scan(records);
+  const check=w=>{for(const p of ['packages/app/main.ts','main.go'])assert.deepEqual(w.files.find(r=>r.path===p).imports,[],p)};
+  check(world);check(pythonWorld(records));
+});
+
+test('only the selected Go version may use a local replacement',()=>{
+  const data={
+    'go.mod':'module app.test\nrequire (\n chosen.test v1.2.3\n moved.test v1.2.3\n)\nreplace (\n chosen.test => ./old\n chosen.test v1.2.3 => ./new\n moved.test => ./moved\n moved.test v1.2.3 => remote.test/revision v1.2.4\n)',
+    'main.go':'package main\nimport (\n a "chosen.test"\n b "moved.test"\n)\nfunc main(){a.Run();b.Run()}',
+    'old/go.mod':'module chosen.test','new/go.mod':'module chosen.test','moved/go.mod':'module moved.test',
+    'old/run.go':'package old\nfunc Run(){}','new/run.go':'package current\nfunc Run(){}','moved/run.go':'package moved\nfunc Run(){}',
+  };
+  const records=new Map(Object.entries(data).map(([p,s])=>[p,encoder.encode(s)]));
+  for(const w of [scan(records),pythonWorld(records)])assert.deepEqual(w.files.find(f=>f.path==='main.go').imports,['new/run.go']);
+});
+
+test('lexical shadows only hide uses in their own scope; inherited paths honor the effective base',()=>{
+  const records=new Map(Object.entries({
+    'package.json':'{"workspaces":["packages/*"]}',
+    'packages/kit/package.json':'{"name":"kit"}','packages/kit/hidden.js':'','packages/kit/real.js':'',
+    'packages/client/main.js':[
+      "const a=require('kit/real');",
+      "function load(require){return require('kit/hidden')}",
+      "const b=(require) => require('kit/hidden');",
+      "function stillReal(){ return require('kit/real'); }",
+    ].join('\n'),
+    'tsconfig.base.json':'{"compilerOptions":{"baseUrl":".","paths":{"target":["file.ts"]}}}',
+    'app/tsconfig.json':'{"extends":"../tsconfig.base","compilerOptions":{"baseUrl":"."}}',
+    'app/main.ts':"import 'target';",'app/file.ts':'','file.ts':'',
+    'go.mod':'module sample.test',
+    'lib/util/false.go':'package util\nfunc False(){}','lib/util/real.go':'package util\nfunc Real(){}',
+    'cmd/main.go':[
+      'package main','import "sample.test/lib/util"',
+      'func real(){ util.Real() }',
+      'func shadow(){ util := struct{False int}{0}; _=util.False }',
+      'func parameter(util struct{False int}) { _=util.False }',
+      'func remains(){ util.Real() }',
+    ].join('\n'),
+  }).map(([p,s])=>[p,encoder.encode(s)]));
+  for(const w of [scan(records),pythonWorld(records)]){
+    const roads=Object.fromEntries(w.files.map(r=>[r.path,r.imports]));
+    assert.deepEqual(roads['packages/client/main.js'],['packages/kit/real.js']);
+    assert.deepEqual(roads['app/main.ts'],['app/file.ts']);
+    assert.deepEqual(roads['cmd/main.go'],['lib/util/real.go']);
+  }
+});
+
+test('only a proven Node module factory retains same-file require semantics',()=>{
+  const data={
+    'main.mjs':"import { createRequire as make } from 'node:module';\nconst require = make(import.meta.url);\nrequire('./real.js');\nfunction f(require){require('./fake.js');}\n",
+    'other.mjs':"import {createRequire} from 'other';\nconst require=createRequire(import.meta.url);\nrequire('./fake.js');",
+    'real.js':'','fake.js':'',
+  };
+  const records=new Map(Object.entries(data).map(([p,s])=>[p,encoder.encode(s)]));
+  for(const w of [scan(records),pythonWorld(records)]){
+    assert.deepEqual(w.files.find(f=>f.path==='main.mjs').imports,['real.js']);
+    assert.deepEqual(w.files.find(f=>f.path==='other.mjs').imports,[]);
+  }
+});
+
+test('Go package qualifiers are not fields of other selector expressions',()=>{
+  const data={
+    'go.mod':'module sample.test',
+    'lib/util/false.go':'package util\nfunc False(){}',
+    'lib/util/real.go':'package util\nfunc Real() int{return 1}',
+    'lib/util/other.go':'package util\nfunc Other() int{return 2}',
+    'cmd/main.go':[
+      'package main','import "sample.test/lib/util"',
+      'func main(){',
+      '  _=util.Real()',
+      '  x:=struct{util struct{False int}}{}',
+      '  _=x.util.False',
+      '  _=x . util . False',
+      '  _=x.','    util.False',
+      '  _=util.','    Other()',
+      '}',
+    ].join('\n'),
+  };
+  const records=new Map(Object.entries(data).map(([p,s])=>[p,encoder.encode(s)]));
+  for(const w of [scan(records),pythonWorld(records)])assert.deepEqual(w.files.find(f=>f.path==='cmd/main.go').imports,['lib/util/other.go','lib/util/real.go']);
+});

@@ -31,6 +31,7 @@ assets/runtime/layout.mjs
 assets/runtime/guardians.mjs
 assets/runtime/dialogue.mjs
 assets/runtime/render.mjs
+assets/runtime/picks.mjs
 assets/runtime/expedition.mjs
 assets/runtime/game.mjs
 assets/runtime/engine.css

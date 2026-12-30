@@ -214,3 +214,55 @@ test('player idle breath moves the upper silhouette but leaves the feet planted'
   assert.ok(!a.equals(b));
   assert.deepEqual(a.subarray(70*100*4),b.subarray(70*100*4));
 });
+
+test('twelve bosses have original silhouettes, palettes and independently moving plates',async()=>{
+  const {GUARDIANS,assignGuardians,guardian}=await import('../skills/repoquest/assets/runtime/guardians.mjs');
+  const {creature}=await import('../skills/repoquest/assets/runtime/render.mjs');
+  const a=makeAtlas(fixture(Array.from({length:GUARDIANS.length+3},(_,i)=>'src/core'+String(i).padStart(2,'0')+'.py')));
+  function assign(order){assignGuardians(order);return a.objects.map(o=>guardian(o).name);}
+  const result=assign(a.objects);assert.deepEqual(assign([...a.objects].reverse()),result);
+  assert.equal(new Set(result.slice(0,GUARDIANS.length)).size,GUARDIANS.length);
+  assert.equal(new Set(GUARDIANS.map(g=>g.body)).size,GUARDIANS.length);
+  assert.equal(new Set(GUARDIANS.map(g=>g.gait)).size,GUARDIANS.length);
+  const outlines=new Set(),loops=new Set();
+  for(const species of GUARDIANS){
+    const o={...a.objects[0],s:17,species},poses=[],masks=[];
+    for(let i=0;i<8;i++){
+      const t=i*Math.PI/10;
+      poses.push(plate(c=>creature(c,o,50,78,2,t)).toString('base64'));
+      masks.push(plate(c=>creature(c,o,50,78,2,t),true).toString('base64'));
+    }
+    assert.ok(new Set(poses).size>=2,species.name+' needs a visible idle');
+    outlines.add(masks[0]);loops.add(poses.join(':'));
+  }
+  assert.equal(outlines.size,GUARDIANS.length);assert.equal(loops.size,GUARDIANS.length);
+});
+
+test('eight source structures select reproducible distinct environments and landmark footprints',async()=>{
+  const {habitat,provincePalette}=await import('../skills/repoquest/assets/runtime/styles.mjs');
+  const {worldLandmark}=await import('../skills/repoquest/assets/runtime/render.mjs');
+  const fixtures=[['TypeScript','packages/front/src/server/app-render/index.ts'],['Python','framework/db/models/query.py'],
+    ['Rust','compiler/ast/src/lib.rs'],['JavaScript','packages/renderer/src/index.js'],['C','kernel/init.c'],
+    ['Go','pkg/controller/main.go'],['Python','src/tool/core.py'],['JavaScript','lib/request.js']];
+  const signatures=[],colors=[],weather=[],textures=[],footprints=[];
+  for(const [language,path] of fixtures){
+    const files=[{language,path},{language:'Markdown',path:'docs/readme.md'}],s=habitat(files),p=provincePalette(s,palette);
+    assert.deepEqual(habitat(files.slice().reverse()),s);
+    assert.equal(provincePalette(s,palette),p);assert.notEqual(p.grass[0],p.grass[2]);
+    assert.notEqual(provincePalette(s,pal('night')).sea,p.sea);
+    signatures.push(s.name);colors.push(p.grass[0]);weather.push(s.weather);textures.push(s.texture);
+    footprints.push(plate(c=>worldLandmark(c,50,70,s.landmark,p),true).toString('base64'));
+  }
+  for(const values of [signatures,colors,weather,textures,footprints])assert.equal(new Set(values).size,8);
+});
+
+test('unknown language labels do not inherit a guardian affinity',()=>{
+  for(const language of ['constructor','__proto__','toString']){
+    const world=fixture(['src/core.py','src/entry.py','src/parser.py','src/help.py']);
+    for(const f of world.files){f.language=language;f.lines=550;}
+    const a=makeAtlas(world),guardians=[...a.guardians];
+    assert.equal(guardians.length,4);
+    assert.equal(new Set(guardians.map(o=>o.species.name)).size,4);
+    assert.deepEqual(guardians.map(o=>o.species.name),[...makeAtlas(world).guardians].map(o=>o.species.name));
+  }
+});

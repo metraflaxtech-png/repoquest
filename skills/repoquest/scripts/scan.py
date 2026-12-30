@@ -31,7 +31,7 @@ for _lang, _exts in {
 }.items():
     LANG.update({e: _lang for e in _exts.split()})
 NAMES = {'makefile':'Make','dockerfile':'Docker','license':'Text','copying':'Text',
-         'readme':'Text','changelog':'Text','go.mod':'Config','gemfile':'Ruby',
+         'readme':'Text','changelog':'Text','go.mod':'Config','go.work':'Config','gemfile':'Ruby',
          'rakefile':'Ruby','cmakelists.txt':'CMake','justfile':'Make'}
 SKIP_DIR = set('node_modules vendor vendors target build dist out coverage __pycache__ env venv bower_components site-packages third_party generated'.split())
 SKIP_FILES = set('package-lock.json npm-shrinkwrap.json composer.lock cargo.lock yarn.lock pnpm-lock.yaml go.sum poetry.lock uv.lock world.json lore.json repoquest.html'.split())
@@ -299,7 +299,323 @@ def join(*parts):
     return posixpath.normpath(posixpath.join(*parts))
 
 
-def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_defs=None):
+def _local(*parts):
+    if any(not isinstance(v,str) or re.search(r'^(?:/|[a-z]+:)|[\\\0]',v,re.I) for v in parts): return None
+    path=join(*parts)
+    return None if path=='..' or path.startswith('../') else '' if path=='.' else path
+
+
+def _near(tree,d,names):
+    while True:
+        for name in names:
+            path=posixpath.join(d,name)
+            if path in tree: return path
+        if not d: return None
+        d=posixpath.dirname(d)
+
+
+def _js_file(tree,base):
+    if base is None: return None
+    if base in tree: return base
+    stem,ext=posixpath.splitext(base)
+    for alt in {'.js':('.ts','.tsx'),'.jsx':('.tsx',),'.mjs':('.mts',),'.cjs':('.cts',)}.get(ext,()):
+        if stem+alt in tree: return stem+alt
+    return next((s+e for s in (base,base+'/index' if base else 'index') for e in JS_EXT if s+e in tree),None)
+
+
+def _star(s,key):
+    if not isinstance(key,str) or len(key)>1024: return None
+    a,sep,b=key.partition('*')
+    if not sep: return '' if key==s else None
+    return s[len(a):len(s)-len(b)] if '*' not in b and len(s)>=len(a)+len(b) and s.startswith(a) and s.endswith(b) else None
+
+
+def _mapping(m,s):
+    if not isinstance(m,dict): return None
+    if s in m: return m[s],''
+    found=sorted(((k,k.find('*'),len(k)) for k in m if _star(s,k) is not None),key=lambda t:(-t[1],-t[2]))
+    return (m[found[0][0]],_star(s,found[0][0])) if found else None
+
+
+def _workspace_match(path,patterns):
+    if not isinstance(patterns,list) or len(patterns)>256: return False
+    parts=path.split('/'); result=False
+    for g in patterns:
+        if not isinstance(g,str) or len(g)>512: continue
+        neg=g.startswith('!'); g=g[int(neg):]
+        if g.startswith('./'): g=g[2:]
+        states={0}
+        for segment in g.rstrip('/').split('/'):
+            states=({j for i in states for j in range(i,len(parts)+1)} if segment=='**' else
+                    {i+1 for i in states if i<len(parts) and _star(parts[i],segment) is not None})
+        if len(parts) in states: result=not neg
+    return result
+
+
+class _ImportRoots:
+    """Only infer named imports from project metadata actually read."""
+    def __init__(self,tree):
+        self.tree=tree; self.js={}; self.go={}; self.ws={}; self.names=defaultdict(list); self.configs={}; self.members={}
+
+    def observe(self,p,lines):
+        if not re.search(r'(?:^|/)(?:package\.json|[tj]sconfig(?:\.[\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$',p,re.ASCII):return
+        d=posixpath.dirname(p)
+        if p.endswith(('go.mod','go.work')):
+            name=None; replaces={}; uses=[]; requires={}; block=''
+            for line in lines:
+                line=re.sub(r'\s*//.*$','',line).strip()
+                if line==')': block=''; continue
+                head=re.fullmatch(r'(module|require|replace|use)\s*\(',line)
+                if head: block=head[1];continue
+                m=re.fullmatch(r'(module|require|replace|use)\s+(.+)',line); key,rhs=m.groups() if m else (block,line)
+                if key=='module' and p.endswith('go.mod') and (v:=re.fullmatch(r'"?([^"\s]+)"?',rhs)):name=v[1]
+                if key=='require' and p.endswith('go.mod') and (v:=re.fullmatch(r'([^\s]+)\s+(v\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)',rhs,re.ASCII)):requires[v[1]]=v[2]
+                if key=='replace' and (v:=re.fullmatch(r'(\S+)(?:\s+(v\S+))?\s+=>\s+(.+)',rhs)):
+                    dest=re.fullmatch(r'"?(\.{1,2}(?:/[^"\s]+)?)"?',v[3])
+                    replaces[v[1]+(' '+v[2] if v[2] else '')]=dest[1] if dest else None
+                if key=='use' and p.endswith('go.work') and (v:=re.fullmatch(r'"?(\.{1,2}(?:/[^"\s]+)?)"?',rhs)):uses.append(v[1])
+            self.go[p]=(name,replaces,uses,requires)
+        elif p.endswith('pnpm-workspace.yaml'):
+            patterns=[]; inside=False
+            for line in lines:
+                if re.fullmatch(r'packages:\s*',line): inside=True;continue
+                if inside and (m:=re.fullmatch(r'''\s+-\s+(?:'([^']+)'|"([^"]+)"|([^\s#]+))\s*''',line)): patterns.append(next(v for v in m.groups() if v is not None))
+                elif inside and re.match(r'\S',line):break
+            self.ws[p]=patterns
+        else:
+            try: data=json.loads(re.sub(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])',lambda m:'' if m[0]==',' else m[0],'\n'.join(lines)))
+            except (ValueError,RecursionError): data=None
+            self.js[p]=data if isinstance(data,dict) else {}
+            if p.endswith('package.json') and isinstance(data,dict):
+                if isinstance(data.get('name'),str): self.names[data['name']].append(d)
+                ws=data.get('workspaces')
+                if isinstance(ws,(dict,list)): self.ws[p]=ws if isinstance(ws,list) else ws.get('packages')
+        self.configs.clear();self.members.clear()
+
+    def workspace(self,p,d):
+        if _near(self.tree,posixpath.dirname(p),['package.json'])==_local(d,'package.json'):return True
+        key=(posixpath.dirname(p),d)
+        if key not in self.members:
+            yes=False
+            for f,pats in self.ws.items():
+                wd=posixpath.dirname(f); prefix=wd+'/' if wd else ''
+                if p.startswith(prefix) and d.startswith(prefix) and _workspace_match(d[len(prefix):],pats):yes=True;break
+            self.members[key]=yes
+        return self.members[key]
+
+    def config(self,p):
+        if p in self.configs:return self.configs[p]
+        start=p; stack=[];seen=set()
+        while p and len(stack)<12 and p not in seen:
+            seen.add(p);c=self.js.get(p)
+            if not c:break
+            d=posixpath.dirname(p);stack.append((d,c));e=c.get('extends')
+            p=_local(d,e) if isinstance(e,str) and re.match(r'^\.{1,2}/',e) else None
+            if p and not p.endswith('.json'):p+='.json'
+        base=aliases=anchor=None;has_base=False
+        for d,c in reversed(stack):
+            o=c.get('compilerOptions')
+            if not isinstance(o,dict):continue
+            if isinstance(o.get('baseUrl'),str):has_base=True;base=_local(d,o['baseUrl'])
+            if isinstance(o.get('paths'),dict):aliases=o['paths'];anchor=d
+        self.configs[start]=(base,aliases,base if has_base else anchor)
+        return self.configs[start]
+
+    def js_file(self,p,s,kind):
+        d=posixpath.dirname(p)
+        if s in ('.','..') or re.match(r'^\.{1,2}/',s):return _js_file(self.tree,_local(d,s))
+        if not re.fullmatch(r'(?:[\w@#~.-]+)(?:/[\w@#~.+-]+)*',s,re.ASCII) or any(v in ('.','..') for v in s.split('/')):return None
+        cfg=_near(self.tree,d,['tsconfig.json','jsconfig.json'])
+        if cfg:
+            base,aliases,anchor=self.config(cfg);a=_mapping(aliases,s)
+            if a and anchor is not None and isinstance(a[0],list):
+                for t in a[0]:
+                    if isinstance(t,str) and (r:=_js_file(self.tree,_local(anchor,t.replace('*',a[1],1)))): return r
+            if base is not None and (r:=_js_file(self.tree,_local(base,s))):return r
+        m=re.match(r'^(?:@[\w.-]+/)?[\w.-]+(?=/|$)',s,re.ASCII)
+        if not m:return None
+        name=m[0];dirs=[k for k in self.names.get(name,()) if self.workspace(p,k)]
+        if len(dirs)!=1:return None
+        root=dirs[0];pkg=self.js[_local(root,'package.json')];sub=s[len(name)+1:]
+        if 'exports' in pkg:
+            v=pkg['exports'];wild=''
+            if isinstance(v,dict) and any(k.startswith('.') for k in v):
+                a=_mapping(v,'./'+sub if sub else '.')
+                if not a:return None
+                v,wild=a
+            elif sub:return None
+            for _ in range(8):
+                if not isinstance(v,dict):break
+                nxt=None
+                for k,t in v.items():
+                    if k in ('types','import' if kind=='require' else 'require'):continue
+                    if k not in ('default',kind):return None
+                    nxt=t;break
+                v=nxt
+            if not isinstance(v,str) or not v.startswith('./') or '..' in v.split('/'):return None
+            target=_local(root,v.replace('*',wild))
+            if target in self.tree:return target
+            if target and re.search(r'\.[cm]?tsx?$',p):
+                stem,ext=posixpath.splitext(target)
+                for suffix in {'.js':('.ts','.tsx'),'.jsx':('.tsx',),'.mjs':('.mts',),'.cjs':('.cts',)}.get(ext,()):
+                    if stem+suffix in self.tree:return stem+suffix
+            return None
+        return _js_file(self.tree,_local(root,sub or (pkg['main'] if isinstance(pkg.get('main'),str) else 'index')))
+
+    def go_dir(self,p,ref):
+        if not re.fullmatch(r'[\w.+~-]+(?:/[\w.+~-]+)*',ref,re.ASCII) or any(x in ('.','..') for x in ref.split('/')):return None
+        scope=_near(self.tree,posixpath.dirname(p),['go.mod']); mod=self.go.get(scope)
+        if not mod or not mod[0]:return None
+        work_path=_near(self.tree,posixpath.dirname(p),['go.work']);work=self.go.get(work_path);root=posixpath.dirname(scope);matches=[]
+        def offer(key,d):
+            if d is not None and (ref==key or ref.startswith(key+'/')):matches.append((key,d))
+        def declare(key,d):
+            if d is not None and key in mod[3] and (target:=self.go.get(_local(d,'go.mod'))) and target[0]==key:offer(key,d)
+        in_work=False
+        if work:
+            wd=posixpath.dirname(work_path);uses=[_local(wd,s) for s in work[2]]
+            in_work=root in uses
+            if in_work:
+                for d in uses:
+                    if d is not None and (nested:=self.go.get(_local(d,'go.mod'))) and nested[0]:offer(nested[0],d)
+        longest=0;key=ref
+        while key:
+            if key in mod[3]:
+                longest=max(longest,len(key));exact=key+' '+mod[3][key]
+                for replace,d in ([(work[1],wd)] if in_work else [])+[(mod[1],root)]:
+                    choice=exact if exact in replace else key
+                    if choice not in replace:continue
+                    if replace[choice] is not None:declare(key,_local(d,replace[choice]))
+                    break
+            key=posixpath.dirname(key)
+        offer(mod[0],root)
+        if not matches:return None
+        key,d=max(matches,key=lambda kv:len(kv[0]))
+        if len(key)<longest or any(k==key and other!=d for k,other in matches):return None
+        path=_local(d,ref[len(key):].lstrip('/'))
+        if path is None:return None
+        boundary=_near(self.tree,path,['go.mod'])
+        return None if boundary and posixpath.dirname(boundary)!=d else path
+
+
+def _bindings(code,names,js,factories=()):
+    """Return a query for locally shadowed bindings at masked-source offsets."""
+    from bisect import bisect_left
+    pairs={};braces=[];parents={};parens=[];stack=[];blocks=[];ranges=defaultdict(list);functions=[]
+    for m in re.finditer(r'[()[\]{}]',code):
+        c=m[0];i=m.start()
+        if c in '([{':
+            stack.append((c,i))
+            if c=='(':parens.append(i)
+            if c=='{':
+                parents[i]=blocks[-1] if blocks else -1
+                blocks.append(i);braces.append(i)
+        elif stack and stack[-1][0]=='([{'[')]}'.index(c)]:
+            _,a=stack.pop();pairs[a]=i
+            if c=='}':blocks.pop()
+    def end(i):return pairs.get(i,len(code))
+    def block_at(pos):
+        i=bisect_left(braces,pos)-1;b=braces[i] if i>=0 else -1
+        while b>=0 and end(b)<pos:b=parents[b]
+        return b
+    def add(n,a,b):
+        if n in names:ranges[n].append((a,b))
+    def after(i):
+        while i<len(code) and code[i].isspace():i+=1
+        return i
+    def expr(i,jsexpr=False):
+        while i<len(code):
+            c=code[i]
+            if c in '([{':i=end(i)+1;continue
+            if c in ')]};\n' or jsexpr and c==',':break
+            i+=1
+        return i
+    def arrow(n,i):
+        i=after(i);add(n,i,end(i) if code[i:i+1]=='{' else expr(i,True))
+    for a in parens:
+        if a not in pairs:continue
+        z=pairs[a];lead=code[max(0,a-180):a];m=re.search(r'([A-Za-z_$][\w$]*)\s*$',lead,re.ASCII);prev=m[1] if m else ''
+        b=after(z+1);is_arrow=js and code.startswith('=>',b)
+        if js:
+            if prev in ('if','while','switch','for','with') or not is_arrow and code[b:b+1]!='{':continue
+        else:
+            if not re.search(r'\bfunc\s*(?:[A-Za-z_]\w*\s*)?$|\)\s*[A-Za-z_]\w*\s*$',lead,re.ASCII):continue
+            if code[b:b+1]!='{':
+                at=code.find('{',b,b+1001)
+                if at<0 or re.search(r'[;=]',code[b:at]):continue
+                b=at
+        if not is_arrow:functions.append((b,end(b)))
+        for part in code[a+1:z].split(','):
+            if m:=re.match(r'^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)(?=\s|[:,=]|$)',part,re.ASCII):
+                if is_arrow:arrow(m[1],b+2)
+                else:add(m[1],b,end(b))
+            if js and re.match(r'^\s*\{',part):
+                for name in names:
+                    if re.search(r'(?:^|[,{])\s*'+re.escape(name)+r'\s*(?=[,}=]|$)',part):
+                        if is_arrow:arrow(name,b+2)
+                        else:add(name,b,end(b))
+    if js:
+        for m in re.finditer(r'\b(require)\s*=>',code):arrow(m[1],m.end())
+        for m in re.finditer(r'\b(const|let|var|class|function)\s+(require)\b',code):
+            b=block_at(m.start()) if m[1]!='var' else max((a for a,z in functions if a<m.start()<z),default=-1)
+            if m[1]=='const' and b<0:
+                init=re.match(r'^\s*=\s*([A-Za-z_$][\w$]*)\s*\(\s*import\s*\.\s*meta\s*\.\s*url\s*\)\s*(?:;|$)',code[m.end():],re.ASCII)
+                if init and init[1] in factories:continue
+            add(m[2],b,end(b))
+    else:
+        for m in re.finditer(r':=|\bvar\s+([A-Za-z_]\w*)',code,re.ASCII):
+            lhs=[m[1]] if m[1] else [];j=m.start()-1
+            if not lhs:
+                while j>=0:
+                    while j>=0 and code[j].isspace():j-=1
+                    z=j+1
+                    while j>=0 and (code[j].isascii() and code[j].isalnum() or code[j]=='_'):j-=1
+                    if j+1==z:break
+                    lhs.append(code[j+1:z])
+                    while j>=0 and code[j].isspace():j-=1
+                    if j<0 or code[j]!=',':break
+                    j-=1
+            if not any(n in names for n in lhs):continue
+            b=block_at(m.start());right=m.end();start=expr(right);until=end(b)
+            left=max(code.rfind(';',0,m.start()),code.rfind('\n',0,m.start()),b)+1
+            if re.search(r'\b(?:if|for|switch)\b',code[left:m.start()]):
+                body=code.find('{',start if code[start:start+1]==';' else right,until)
+                if body>=0:until=end(body);start=min(start,body)
+            for n in lhs:add(n,start,until)
+    return lambda name,i:any(a<=i<=b for a,b in ranges.get(name,()))
+
+
+def _literal_js(lines,masks):
+    code='\n'.join(lines);mask='\n'.join(masks)
+    pattern=r"""\b(from|import|require)\s*(\(\s*)?(["'])([^"'\r\n\\]+)\3"""
+    factories=set()
+    for m in re.finditer(r"""(?:^|\n)\s*(import)\s*\{([^}]*)\}\s*from\s*(["'])(?:node:)?module\3""",code,re.ASCII):
+        if 'import' not in mask[m.start():m.start()+m[0].index('{')]:continue
+        for item in m[2].split(','):
+            if f:=re.fullmatch(r'\s*createRequire(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*',item,re.ASCII):factories.add(f[1] or 'createRequire')
+    shadows=_bindings(mask,{'require'},True,factories) if 'require' in mask else lambda n,i:False
+    for m in re.finditer(pattern,code,re.ASCII):
+        if not mask[m.start():m.start()+1].strip() or m[1]=='require' and shadows('require',m.start()):continue
+        before=m.start()-1
+        while before>=0 and mask[before].isspace():before-=1
+        if before>=0 and mask[before] in '.#$':continue
+        if m[1]=='require' and not m[2] or m[1]=='from' and m[2]:continue
+        if m[2]:
+            j=m.end()
+            while j<len(code) and code[j].isspace():j+=1
+            if j==len(code) or mask[j]!=')' and not (m[1]=='import' and mask[j]==','):continue
+        yield m[4],'require' if m[1]=='require' else 'import'
+
+
+def _go_selectors(code):
+    # A field in a chain such as obj.util.Value cannot be a package qualifier.
+    for m in re.finditer(r'\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)',code,re.ASCII):
+        before=m.start()-1
+        while before>=0 and code[before].isspace():before-=1
+        if before<0 or code[before]!='.':yield m
+
+
+def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, roots, go_defs=None):
     """Resolve local paths without ever reading another file."""
     d=posixpath.dirname(p)
     hits=set()
@@ -311,6 +627,11 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_
     def py(base, module):
         stem=join(base,module.replace('.','/')) if module else (base or '.')
         return choose([stem+'.py',stem+'.pyi',join(stem,'__init__.py'),join(stem,'__init__.pyi')])
+    if lang in ('JavaScript','TypeScript'):
+        for ref,kind in _literal_js(lines,masks):
+            q=roots.js_file(p,ref,kind)
+            if q in paths:hits.add(q)
+        return hits
     seen_go_dirs=set(); go_block=False; go_aliases={}
     for ln,bare in zip(lines,masks):
         def code_matches(pattern):
@@ -332,32 +653,23 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_
                     for part in m[1].split(','):
                         v=re.match(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*',part.strip(),re.ASCII)
                         if v and not py('',v[0]): py('src',v[0])
-        elif lang in ('JavaScript','TypeScript'):
-            for m in code_matches(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}(?:/[^"'\r\n]*)?)["']'''):
-                base=join(d,m[1]); cs=[base]+[base+e for e in JS_EXT]+[join(base,'index'+e) for e in JS_EXT]
-                if base.endswith('.js'): cs += [base[:-3]+e for e in ('.ts','.tsx')]
-                choose(cs)
         elif lang=='Go':
-            if re.match(r'^\s*import\s*\(',ln): go_block=True
-            is_import=go_block or re.match(r'^\s*import\s',ln)
-            if is_import:
-                for match in re.finditer(r'["`]([^"`]+)["`]',ln):
-                    ref=match[1]
-                    for md,mod in modules.items():
-                        if ref==mod or ref.startswith(mod+'/'):
-                            dest=join(md,ref[len(mod):].lstrip('/'))
-                            dest='' if dest=='.' else dest
-                            if go_defs is not None:
-                                decl=go_defs.get(dest)
-                                if not decl or len(decl[0])!=1: continue
-                                prefix=re.sub(r'^import(?:\s+|$)','',ln[:match.start()].strip()).strip()
-                                alias=prefix or next(iter(decl[0]))
-                                if alias!='_' and re.fullmatch(r'[A-Za-z_]\w*',alias,re.ASCII): go_aliases[alias]=decl[1]
-                            elif dest not in seen_go_dirs:
-                                # Nominate candidates only; final roads require a selector.
-                                seen_go_dirs.add(dest)
-                                hits.update(q for q in dirs.get(dest,()) if q.endswith('.go') and not q.endswith('_test.go') and q!=p)
-            if go_block and ')' in ln: go_block=False
+            if re.match(r'^\s*import\s*\(',bare): go_block=True
+            if go_block or re.match(r'^\s*import(?:\s|$)',bare):
+                for match in re.finditer(r'["\x60]([^"\x60]+)["\x60]',ln):
+                    dest=roots.go_dir(p,match[1])
+                    if dest is None:continue
+                    if go_defs is not None:
+                        decl=go_defs.get(dest)
+                        if not decl or len(decl[0])!=1: continue
+                        hits.update(q for q in decl[2] if q!=p)
+                        prefix=re.sub(r'^import(?:\s*\()?\s*','',ln[:match.start()].strip()).strip()
+                        alias=prefix or next(iter(decl[0]))
+                        if alias!='_' and re.fullmatch(r'[A-Za-z_]\w*',alias,re.ASCII): go_aliases[alias]=decl[1]
+                    elif dest not in seen_go_dirs:
+                        seen_go_dirs.add(dest)
+                        hits.update(q for q in dirs.get(dest,()) if q.endswith('.go') and not q.endswith('_test.go') and q!=p)
+            if go_block and ')' in bare: go_block=False
         elif lang=='Rust':
             m=re.search(r'\bmod\s+('+ID+r')\s*;',bare)
             if m:
@@ -397,32 +709,39 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, modules, go_
                 if named and not any(s in ('.','..') for s in named[1].split('/')):
                     choose(['include/'+named[1]])
     if go_aliases:
-        for bare in masks:
-            for m in re.finditer(r'\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)',bare,re.ASCII):
-                defs=go_aliases.get(m[1],{}).get(m[2],())
-                if len(defs)==1: hits.update(q for q in defs if q!=p)
+        code='\n'.join(masks);shadows=_bindings(code,set(go_aliases),False)
+        for m in _go_selectors(code):
+            defs=go_aliases.get(m[1],{}).get(m[2],())
+            if len(defs)==1 and not shadows(m[1],m.start()):hits.update(q for q in defs if q!=p)
     return hits
 
 
-def dependency_graph(rows, lines, masks):
+def dependency_graph(rows, lines, masks, known_paths=None, constrained=()):
     paths = {r['path'] for r in rows}
     langs = {r['path']: r['language'] for r in rows}
     declarations = {r['path']:r['symbols'] for r in rows}
     dirs = defaultdict(list)
-    packages, modules = defaultdict(list), {}
-    go_defs=defaultdict(lambda:(set(),defaultdict(set)))
+    packages, roots = defaultdict(list), _ImportRoots(paths if known_paths is None else known_paths)
+    go_counts=Counter(posixpath.dirname(p) for p in roots.tree if p.endswith('.go') and not p.endswith('_test.go'))
+    go_defs=defaultdict(lambda:(set(),defaultdict(set),set()))
+    def depth(ln):return sum(ln.count(c) for c in '([{')-sum(ln.count(c) for c in ')]}')
     for p in sorted(paths):
         d=posixpath.dirname(p); dirs[d].append(p)
         lang=langs[p]
-        if p.rpartition('/')[2]=='go.mod':
-            for ln in lines[p]:
-                m=re.match(r'^\s*module\s+["\']?([^\s"\']+)', ln)
-                if m: modules[d]=m[1]; break
+        roots.observe(p,lines[p])
         if lang=='Go' and not p.endswith('_test.go'):
-            names,decl=go_defs[d]
+            names,decl,anchors=go_defs[d];group=False;nesting=0
+            unconditional=p not in constrained and not re.search(r'_(?:aix|android|darwin|dragonfly|freebsd|illumos|ios|js|linux|netbsd|openbsd|plan9|solaris|wasip1|windows|386|amd64|arm(?:64)?|loong64|mips\w*|ppc\w*|riscv\w*|s390x|sparc\w*|wasm)\.go$',p,re.ASCII)
+            if unconditional and go_counts[d]==1:anchors.add(p)
             for ln in masks[p]:
+                if unconditional and re.match(r'^func\s+init\s*\(\s*\)',ln):anchors.add(p)
+                if group and nesting>0:nesting+=depth(ln);continue
                 if m:=re.match(r'^package\s+(\w+)',ln,re.ASCII): names.add(m[1])
-                if m:=re.match(r'^(?:type|func|var|const)\s+([A-Z]\w*)\b',ln,re.ASCII): decl[m[1]].add(p)
+                if re.match(r'^(?:const|var|type)\s*\(\s*$',ln):group=True;continue
+                if group and re.match(r'^\s*\)',ln):group=False;continue
+                if group:nesting+=depth(ln)
+                pattern=r'^\s+([A-Z]\w*)\b' if group else r'^(?:type|func|var|const)\s+([A-Z]\w*)\b'
+                if m:=re.match(pattern,ln,re.ASCII):decl[m[1]].add(p)
         if lang in ('Java','C#','PHP'):
             marker='package' if lang=='Java' else 'namespace'
             sep='\\' if lang=='PHP' else '.'
@@ -442,7 +761,7 @@ def dependency_graph(rows, lines, masks):
     min_width=min(widths.values(),default=0)
     for row in rows:
         p,lang=row['path'],row['language']
-        hits=_resolved_imports(p,lang,lines[p],masks[p],paths,dirs,packages,modules,go_defs)
+        hits=_resolved_imports(p,lang,lines[p],masks[p],paths,dirs,packages,roots,go_defs)
         edges=[]
         if widths[p]+min_width+32<=edge_budget:
             for q in sorted(hits,key=rank.__getitem__):
@@ -487,7 +806,7 @@ class _ReadPlan:
         self.tree={p for p,_,_ in entries}; self.left=set(self.tree); self.seeds=deque(); self.promoted=set()
         self.targets=deque(); self.ordered=deque(); self.sampling=sampling
         self.seed_candidate=None; self.seed_accepted=False
-        self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}; self.hints=defaultdict(list)
+        self.eligible_targets=set(); self.dirs=defaultdict(list); self.roots=_ImportRoots(self.tree); self.hints=defaultdict(list)
         if not sampling:
             self.ordered.extend(sorted(self.left)); return
         groups=[defaultdict(list) for _ in range(6)]
@@ -530,11 +849,8 @@ class _ReadPlan:
     def observe(self,p,lang,lines,masks):
         if p==self.seed_candidate: self.seed_accepted=True
         if not self.sampling or not self.left: return
-        if p.rpartition('/')[2]=='go.mod':
-            for line in lines:
-                m=re.match(r'^\s*module\s+["\']?([^\s"\']+)',line)
-                if m: self.modules[posixpath.dirname(p)]=m[1]; break
-        hits=_resolved_imports(p,lang,lines,masks,self.tree,self.dirs,self.hints,self.modules)
+        self.roots.observe(p,lines)
+        hits=_resolved_imports(p,lang,lines,masks,self.tree,self.dirs,self.hints,self.roots)
         for target in sorted(hits):
             if target in self.left and target in self.eligible_targets and target not in self.promoted:
                 self.promoted.add(target); self.targets.append(target)
@@ -578,7 +894,7 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
     by_path={p:(size,lang) for p,size,lang in entries}
     sampling=len(entries)>max_files or sum(min(size,per_file) for p,size,lang in entries if size<=per_file or lang not in _PROJECT_FILES)>max_bytes
     plan=_ReadPlan(entries,name,sampling)
-    rows,lines,masks=[],{},{}
+    rows,lines,masks=[],{},{};constrained=set()
     used=0; skipped=False; inaccessible=False
     for p in plan:
         size,lang=by_path[p]
@@ -597,6 +913,7 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
                 raw=raw[:1+max(raw.rfind(b'\n'),raw.rfind(b'\r'))]
             source=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
         except UnicodeDecodeError: continue
+        if lang=='Go' and re.search(r'^\s*//(?:go:build|\s*\+build)\s',source,re.M):constrained.add(p)
         cleaned,bare,todos=lex(source,lang); lines[p]=cleaned; masks[p]=bare
         plan.observe(p,lang,cleaned,bare)
         rows.append({'path':p,'language':lang,'bytes':size,
@@ -608,7 +925,7 @@ def _assemble(entries, read, name, commit, max_files, per_file, max_bytes):
         names=explicit_exports(cleaned,bare,lang)
         if names: rows[-1]['exports']=names
     rows.sort(key=lambda r:r['path'])
-    graph,edge_limit=dependency_graph(rows,lines,masks); incoming={p:[] for p in graph}; groups=defaultdict(list)
+    graph,edge_limit=dependency_graph(rows,lines,masks,by_path.keys(),constrained); incoming={p:[] for p in graph}; groups=defaultdict(list)
     for p,edges in graph.items():
         for q in edges: incoming[q].append(p)
     for row in rows:

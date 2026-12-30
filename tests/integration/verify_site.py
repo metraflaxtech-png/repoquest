@@ -1,6 +1,7 @@
 """Validate staged static worlds and cards without opening a network connection."""
 import argparse
 import hashlib
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -18,10 +19,10 @@ def check_assets(root):
         raise ValueError("expected a single versioned site asset namespace")
     folder = root / folders.pop()
     required = {"app.mjs", "site.css", "mark.svg",
-                "runtime/engine.css", "runtime/hero.mjs", "preview-worker.mjs"}
+                "runtime/engine.css", "runtime/hero.mjs"}
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
-    assets = required | {"github.mjs", "scan.mjs", "scan-facts.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/engine.js", "runtime/pack.mjs"}
+    assets = required | {"preview-worker.mjs", "github.mjs", "scan.mjs", "scan-facts.mjs", "import-roots.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/engine.js", "runtime/pack.mjs"}
     digest = hashlib.sha256()
     for asset in sorted(assets):
         src = folder / asset
@@ -34,6 +35,14 @@ def check_assets(root):
         code = src.read_text("utf-8")
         imports = re.findall(r"^\s*import(?:[^\n;]*?\sfrom)?\s+['\"]([^'\"]+)['\"]", code, re.M)
         imports += re.findall(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)", code)
+        # Worker module URLs are loaded by their owning module, not by
+        # a main-thread modulepreload. They must use the same namespace.
+        workers = re.findall(r"""new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)""", code)
+        if asset == "preview.mjs" and "./preview-worker.mjs" not in workers:
+            raise ValueError("preview worker is not linked from its versioned module")
+        if asset == "scan-client.mjs" and "./scan-worker.mjs" not in workers:
+            raise ValueError("scan worker is not linked from its versioned module")
+        imports += workers
         for spec in imports:
             target = (src.parent / spec).resolve()
             if not spec.startswith("./") or folder.resolve() not in target.parents or not target.is_file():
@@ -41,12 +50,62 @@ def check_assets(root):
     if folder.name != "assets-" + digest.hexdigest()[:24]:
         raise ValueError("the asset namespace does not match its content")
 
+class ShareHead(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.meta = {}
+        self.canonical = None
+        self.fallback = None
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'meta' and ('property' in attrs or 'name' in attrs):
+            key = attrs.get('property', attrs.get('name'))
+            if key in self.meta:
+                raise ValueError('duplicate share metadata: ' + key)
+            self.meta[key] = attrs.get('content')
+        elif tag == 'link' and attrs.get('rel') == 'canonical':
+            self.canonical = attrs.get('href')
+        elif tag == 'a' and attrs.get('id') == 'world':
+            self.fallback = attrs.get('href')
+
+
+def check_share_pages(root):
+    project = Path(__file__).resolve().parents[2]
+    register = runpy.run_path(str(project / 'web/share_cards.py'))
+    home, expected = register['HOME'], set(register['CARDS'])
+    share = root / 'r'
+    observed = {f.relative_to(share).parent.as_posix() for f in share.glob('*/*/index.html')}
+    if observed != expected:
+        raise ValueError('static share paths differ from repository register')
+    digests = set()
+    for repo in sorted(expected):
+        folder = share / repo
+        img = (folder / 'preview.png').read_bytes()
+        if (not img.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR')
+                or struct.unpack('>II', img[16:24]) != (1200, 630)):
+            raise ValueError('invalid static share card dimensions: ' + repo)
+        digests.add(hashlib.sha256(img).digest())
+        page = ShareHead()
+        page.feed((folder / 'index.html').read_text('utf-8'))
+        url = home + 'r/' + repo + '/'
+        if (page.canonical != url or page.meta.get('og:url') != url
+                or page.meta.get('og:image') != url + 'preview.png'
+                or page.meta.get('twitter:image') != url + 'preview.png'
+                or page.meta.get('og:title') != repo + ' · RepoQuest'
+                or not page.meta.get('og:description')
+                or page.fallback != '../../../?repo=' + repo):
+            raise ValueError('missing or incorrect no-JavaScript share metadata: ' + repo)
+    if len(digests) != len(expected):
+        raise ValueError('static card illustrations must be distinct')
+    print(f'Validated {len(expected)} unique static 1200×630 share cards.')
+
 
 def check(root, minimum, strict_current_gallery=False):
     for path in ("index.html", "gallery.json", "runtime/engine.js", "runtime/engine.css"):
         if not (root / path).is_file() or not (root / path).stat().st_size:
             raise ValueError("missing staged file: " + path)
     check_assets(root)
+    check_share_pages(root)
     manifest = json.loads((root / "gallery.json").read_text("utf-8"))
     if not isinstance(manifest, list) or len(manifest) < minimum:
         raise ValueError(f"expected at least {minimum} gallery worlds")

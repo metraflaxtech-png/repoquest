@@ -20,7 +20,13 @@ class StageTests(unittest.TestCase):
             index = (source / "index.html").read_text("utf-8")
             self.assertIn(original + "/app.mjs", index)
             self.assertNotIn(original + "/runtime/engine.js", index)
-            self.assertIn(original + "/preview-worker.mjs", index)
+            # The worker is loaded by the versioned preview module, not
+            # eagerly parsed by a page-thread modulepreload.
+            self.assertNotIn(original + "/preview-worker.mjs", index)
+            self.assertIn("new URL('./preview-worker.mjs',import.meta.url)",
+                          (source / original / "preview.mjs").read_text("utf-8"))
+            self.assertEqual((source / original / "preview-worker.mjs").read_bytes(),
+                             (source / "preview-worker.mjs").read_bytes())
             self.assertEqual((source / original / "runtime/engine.js").read_bytes(), (source / "runtime/engine.js").read_bytes())
             self.assertIn("import './runtime/engine.js'", (source / original / "preview-worker.mjs").read_text("utf-8"))
             self.assertIn("import('./runtime/engine.js')", (source / original / "app.mjs").read_text("utf-8"))
@@ -45,6 +51,7 @@ class StageTests(unittest.TestCase):
             self.assertEqual(rebuild("same"), original)
             self.assertNotEqual(rebuild("transport", "github.mjs"), original)
             self.assertNotEqual(rebuild("scanner", "scan.mjs"), original)
+            self.assertNotEqual(rebuild("resolver", "import-roots.mjs"), original)
             self.assertNotEqual(rebuild("rank", "rank.mjs"), original)
             self.assertNotEqual(rebuild("worker", "scan-worker.mjs"), original)
             self.assertNotEqual(rebuild("worker-client", "scan-client.mjs"), original)

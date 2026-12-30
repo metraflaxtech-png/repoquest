@@ -29,7 +29,7 @@ export function readText(bytes,partial=false) {
     bytes=bytes.subarray(0,completeBytes(bytes));
   }return decoder.decode(bytes).replace(/\r\n?/g,'\n')}catch{return null}
 }
-export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024,fileSizes=new Map(),partialFiles=new Set(),preparedFacts=new Map()}={}) {
+export function scan(records,{name='repository',commit=null,maxFiles=1000,maxBytes=12*1024*1024,perFile=128*1024,fileSizes=new Map(),partialFiles=new Set(),preparedFacts=new Map(),knownPaths=null}={}) {
   for(const [n,hard] of [[maxFiles,1000],[maxBytes,12*1024*1024],[perFile,128*1024]])
     if(!Number.isSafeInteger(n)||n<0||n>hard)throw Error('scan limit exceeds supported bounds');
   if(commit!==null && !/^[a-fA-F0-9]{7,64}$/.test(commit))throw Error('invalid commit ID');
@@ -59,7 +59,7 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
   for(const {path:p} of files){const reg=p.includes('/')?p.split('/')[0]:'.';
     if(!regions.has(reg))regions.set(reg,[]);regions.get(reg).push(p);
   }
-  const limited=edges(files,source);for(const row of files)for(const other of row.imports)byPath.get(other).imported_by.push(row.path);
+  const limited=edges(files,source,new Set(knownPaths??data.keys()));for(const row of files)for(const other of row.imports)byPath.get(other).imported_by.push(row.path);
   name=strip(String(name));if(!name||[...name].length>200||/[\x00-\x1f\x7f/@\\:\uD800-\uDFFF]/u.test(name))name='repository';
   return {schema_version:1,repo:{name,commit,total_files:entries.length,scanned_files:files.length,truncated},files,
     regions:[...regions.keys()].sort(compare).map(n=>({name:n,paths:regions.get(n)})),cycles:cycles(files),history:null,warnings:[...(truncated?[LIMIT_WARNING]:[]),...(files.some(r=>r.scanned_bytes!==undefined)?['Large source files show facts from a bounded prefix.']:[]),...(limited?['Dependency link limits omitted edges; cycles may be incomplete.']:[])]};

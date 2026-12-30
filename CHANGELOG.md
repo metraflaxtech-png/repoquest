@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.3
+
+- Choose from twelve original guardian designs and give each repository a distinct landscape, architecture, weather and palette. Preserve deterministic placement and reduced-motion controls.
+- Transfer completed landing-preview bitmaps directly, cache recurring sprite and terrain work, and retain an interactive fallback.
+- Overlap validated pinned source reads with slow tree downloads, limit per-file waits and show an honest interim survey before the final playable map.
+- Resolve TypeScript compiler paths, workspace package exports and local Go modules while keeping links tied to observed imports and selected files.
+- Add individual social cards and share paths for the famous repository picker, keep revision and building links intact, and enlarge the mobile logo.
+- Refresh the pinned gallery worlds, onboarding recording and five README translations.
+
 ## 1.3.2
 
 - Give districts their own biomes, buildings distinct silhouettes, and file roles eight different guardians. Add terrain detail, ambient movement and clearer victory effects.

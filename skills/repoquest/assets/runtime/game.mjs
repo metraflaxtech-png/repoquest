@@ -1,10 +1,10 @@
 // Bind one mapped world to its canvas, accessible controls and quest journal.
 import { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } from './shared.mjs';
 import { inBox, landAt, makeAtlas, npcPos, walkingPath } from './layout.mjs';
-import { bossQuestions, guardian, roundPrompt } from './guardians.mjs';
+import { guardian, roundPrompt, tourChallenges } from './guardians.mjs';
 import { largeLodge } from './styles.mjs';
 import { observedLines, HISTORY_REDACTION, keeperNotes } from './dialogue.mjs';
-import { mapPaint, render } from './render.mjs';
+import { releaseArt, mapPaint, render } from './render.mjs';
 import { journal, publicSource, soundscape } from './expedition.mjs';
 
 // Shared by the hosted atlas and downloaded worlds. Store only a dismissal flag,
@@ -26,20 +26,6 @@ function saveWelcome(){
 }
 
 function biomeName(r){return r.bio===0&&r.landscape?.name?r.landscape.name+' '+BIOMES[r.bio]:BIOMES[r.bio];}
-function tourChallenges(a,world){
-  const latestSubject=new Map();
-  for(const v of list(world.history&&world.history.last_changed)){
-    if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
-      latestSubject.set(v.path,v.subject);
-  }
-  // Only wardens with an honest four-way challenge appear on this map.
-  const challenges=new Map();
-  for(const o of a.guardians){
-    const rows=bossQuestions(a,o,latestSubject);
-    if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
-  }
-  return {latestSubject,challenges};
-}
 // One set of camera poses drives the live game, exports and the worker postcard.
 function tourPose(s,seconds){
   const {a,player}=s;
@@ -61,7 +47,7 @@ function tourPose(s,seconds){
 function tourRenderer({world,theme='overworld',canvas}){
   const a=makeAtlas(world);tourChallenges(a,world);
   const start=a.start||{x:0,y:0},player={x:start.x,y:start.y+16,dir:'down',walk:false};
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
+  const s={a,player,c:canvas.getContext('2d',{alpha:false}),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
     hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:false,tourMessage:null};
   if(!s.c)throw Error('Canvas unavailable');
   return (seconds,still=false,palette=theme)=>{
@@ -179,7 +165,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
   const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const compact=window.matchMedia?.('(pointer: coarse), (max-width: 760px)');
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
+  const s={a,player,c:canvas.getContext('2d',{alpha:false}),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
   let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0,restoreGuideFocus=false;
   if(motion?.addEventListener)on(motion,'change',e=>{s.still=e.matches;paint();});
   if(compact?.addEventListener)on(compact,'change',e=>{s.guideBattle=e.matches;paint();});
@@ -371,15 +357,17 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   function refreshPosition(){
     const r=landAt(a,player.x,player.y);
     if(r&&!touring&&!districts.has(r.key)){districts.add(r.key);save();}
-    currentRegion=r||null;nearObj=null;nearRelic=null;let min=34;
-    if(r){for(const o of r.homes){const distance=Math.hypot(player.x-o.x,player.y-o.y-6);if(distance<min){nearObj=o;min=distance;}}}
-    let relDist=14;for(const o of a.relics){const distance=Math.hypot(player.x-o.x,player.y-o.y);if(distance<relDist){nearRelic=o;relDist=distance;}}
+    currentRegion=r||null;nearObj=null;nearRelic=null;let min=34*34;
+    if(r){for(const o of r.homes){const dx=player.x-o.x,dy=player.y-o.y-6,d=dx*dx+dy*dy;if(d<min){nearObj=o;min=d;}}}
+    let relDist=14*14;for(const o of a.relics){const dx=player.x-o.x,dy=player.y-o.y,d=dx*dx+dy*dy;if(d<relDist){nearRelic=o;relDist=d;}}
     s.hintObj=nearRelic?null:nearObj;
     const loc=r?title(r.key)+' / '+biomeName(r):a.start?'Bridge crossing':'Uncharted waters';
     if(lastPlace!==loc){regionText.textContent=loc;lastPlace=loc;}
-    inspect.disabled=!nearObj&&!nearRelic;
-    inspect.textContent=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
-    maphint.textContent=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
+    const disabled=!nearObj&&!nearRelic,verb=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
+    const hint=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
+    if(inspect.disabled!==disabled)inspect.disabled=disabled;
+    if(inspect.textContent!==verb)inspect.textContent=verb;
+    if(maphint.textContent!==hint)maphint.textContent=hint;
   }
   function chooseDistrict(e){
     if(!a.start||s.encounter)return;
@@ -432,13 +420,15 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   });
   function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
   on(swatch,'change',()=>setTheme(swatch.value));
-  let minimapX=null,minimapY=null,minimapTheme=null;
-  function paint(){render(s,clock);
+  let minimapX=null,minimapY=null,minimapTheme=null,initialPaintPending=deferInitialPaint;
+  function paint(){render(s,clock);initialPaintPending=false;
     // The chart has no ambient animation. Redraw only when its mark or
     // palette changes, rather than repainting every district on every idle frame.
-    if(player.x!==minimapX||player.y!==minimapY||s.theme!==minimapTheme){
+    const scale=Math.min((mini.width-6)/a.width,(mini.height-6)/a.height),
+      px=Math.floor((mini.width-a.width*scale)/2+player.x*scale),py=Math.floor((mini.height-a.height*scale)/2+player.y*scale);
+    if(px!==minimapX||py!==minimapY||s.theme!==minimapTheme){
       mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);
-      minimapX=player.x;minimapY=player.y;minimapTheme=s.theme;
+      minimapX=px;minimapY=py;minimapTheme=s.theme;
     }
   }
   function tick(ts){if(dead)return;welcomeFrame(ts);const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
@@ -453,7 +443,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
       distance-=amount;
     }refreshPosition();}
     audio.tick(player.walk);
-    if(!document.hidden&&(!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
+    if(!document.hidden&&(initialPaintPending||!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
   function endTour(){if(!touring)return;touring=false;Object.assign(player,savedTour.player);s.routeOrigin=savedTour.route;clock=savedTour.clock;s.tourMessage=null;s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;refreshPosition();paint();}
   function seekTour(seconds){if(!a.start){paint();return canvas;}if(!touring){walkQueue=[];savedTour={player:{...player},route:s.routeOrigin,clock};keys.clear();touring=true;}
     const pose=tourPose(s,seconds);
@@ -462,7 +452,8 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   function captureFrameAt(elapsed=0){
     const out=el('canvas');out.width=W;out.height=H;
     const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
-    render({...s,c:out.getContext('2d'),guideBattle:false},t);return out;
+    const scene={...s,c:out.getContext('2d'),guideBattle:false,tiles:null,depth:null,ground:null};
+    try{render(scene,t);}finally{releaseArt(scene);}return out;
   }
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -471,8 +462,8 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
     c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';canvasText(c,cut(world.repo.name||'Untitled repository',39),48,116,854);
     rect(c,48,143,553,301,'#c8b38d');
     const postcard=el('canvas');postcard.width=W;postcard.height=H;
-    const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
-    render(scene,0.8);c.drawImage(postcard,51,146,547,295);
+    const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null,tiles:null,depth:null,ground:null};
+    try{render(scene,0.8);}finally{releaseArt(scene);}c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
     const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+biomeName(region):'COASTAL CROSSING',56).toUpperCase(),63,429,518);
     rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
@@ -497,7 +488,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
       if(cw!==canvas.width||ch!==canvas.height){canvas.width=cw;canvas.height=ch;paint();}
     });observer.observe(stage);
   }
-  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
+  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;releaseArt(s);audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
   const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
     getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
       boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,

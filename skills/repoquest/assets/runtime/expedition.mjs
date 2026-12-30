@@ -1,4 +1,5 @@
 // Keep public source links, local discoveries and opt-in sound separate from terrain.
+import { SHARE_REPOS } from './picks.mjs';
 import { hash, list } from './shared.mjs';
 
 // Public provenance is explicit. Local directory names never become outbound links.
@@ -13,7 +14,10 @@ function publicSource(repo){
   if(folder!==undefined&&(!safePath(folder)||source.kind!=='scan'))return null;
   if(ref!==undefined&&(typeof ref!=='string'||ref.length>512||/[\x00-\x1f\x7f]/.test(ref)||source.kind!=='scan'))return null;
   const commit=repo.commit.toLowerCase();
-  let share;try{share='https://metraflaxtech-png.github.io/repoquest/?repo='+full+'&rev='+commit+(source.kind==='scan'?'&scan=1':'')+
+  // Pages paths are case-sensitive; repository identifiers are not.
+  const pick=SHARE_REPOS.find(name=>name.toLowerCase()===full.toLowerCase());
+  const route=pick?'r/'+pick+'/?rev=':'?repo='+full+'&rev=';
+  let share;try{share='https://metraflaxtech-png.github.io/repoquest/'+route+commit+(source.kind==='scan'?'&scan=1':'')+
     (folder?'&path='+encodeURIComponent(folder):'')+(ref?'&ref='+encodeURIComponent(ref):'');}catch{return null;}
   return {
     share,

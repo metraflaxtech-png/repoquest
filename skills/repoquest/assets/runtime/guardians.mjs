@@ -1,7 +1,7 @@
 // Choose a guardian and build challenges solely from mapped repository facts.
 import { hash, list, noise } from './shared.mjs';
 
-// A guardian's palette, shape and gait are seeded by its file path.
+// Hand-drawn plates. Keep the same species in the field guide and on the map.
 const GUARDIANS=[
   {name:'Cinderwing',ink:'#3e263d',shadow:'#843956',body:'#df6857',light:'#ffc66f',spark:'#fff1b1',sky:'#412b43',rows:[
     '...h.....h....','...hh...hh....','...bbi.ibbb...','..ibbbbbbbbi..','.ibhebbbhebi.','ibbbbbbbbbbi..','ibbbllbbbbbi..','..iillllbi....','...ibllllbi...','..ibbbllbbbi..','.ibbbbllbbbi..','.ibbbbiibbbi..','..ibbi..ibbi..','..hhi...ihhi..']},
@@ -42,9 +42,36 @@ const GUARDIANS=[
     '.ihhbbibhhbibbblbi...','ihbbblibbbblbbbblbi..','ibbbliiblhblibblbbi..',
     'illbbiibblblilliibi..','.iblbi.ibbblli.ibbbi.','..iii.iibbilii..iii..',
     '.....ibbbi.ibbi......','.....ibbli.iblli.....','....ihbblbiibbbli....',
-    '....illllliilllli....']}
+    '....illllliilllli....']},
+  {name:'Sundial heron',ink:'#26334c',shadow:'#536789',body:'#7ab0be',light:'#ead8a3',spark:'#ffe46f',sky:'#354760',rows:[
+    '....ii................','.....ihhi.............','......ihhbii..........','......ibebhhiiiiiii...',
+    '.......ibbbiihhhhhhi..','.........ibbi.........','.........ihbi.........','........ihbbi.........',
+    '.....iiihbbbi.........','..iihbbbbllbi.........','ihhbbbblllbi..........','.iihhbbllbi...........',
+    '...iihlbi.............','.....ibl..i...........','.....ih..ihi..........','.....ih.ih............',
+    '.....ihi..............','.....ih...............','....ihhhi.............']},
+  {name:'Saltglass ray',ink:'#462f55',shadow:'#805c92',body:'#cb8aab',light:'#f2c9be',spark:'#c2ffed',sky:'#54374e',rows:[
+    '.ii.................ii.','.ihi...............ihi.','.ibhi.....i.......ihbi.',
+    '.ibbhi...ihi.....ihbbi.','..ibbhiiihbhii.iihbbi..','..ibblhhbbbbbihhlbbbi..',
+    '...ibllbbebebbbllbbi...','....ibllbbhbblllbbi....','.....iiilbhblliii......',
+    '........iibbi..........','..........ihi..........','...........ihi.........',
+    '............ibii.......','.............ibhi......','...............ihi.....']},
+  {name:'Pennant knight',ink:'#30374b',shadow:'#626387',body:'#a6a3c2',light:'#efd792',spark:'#e58069',sky:'#403d57',rows:[
+    '.......iiee.......i..','......ieehi.......hi.','.......ibbi.......hi.',
+    '......ibhhbi......hi.','......iheehi......hi.','.......ibbi.......hi.',
+    '...iiiiihhhiii....hi.','..ihhbhihbhhbbii..hi.','.ihblbhillblbbbhiiihi',
+    '.ibhebhillblbi.ihihi.','.ibbhbhihhhbbi....hi.','..ibbhilibbbli....hi.',
+    '...ibiiibblbbi....hi.','....i..iblilbi....hi.','......ihbi.ibli...hi.',
+    '.....ihhhi.ihhhi..hi.']},
+  {name:'Beacon medusa',ink:'#173e51',shadow:'#376c91',body:'#53a9bd',light:'#b0e9dc',spark:'#ffb76e',sky:'#254556',rows:[
+    '.........ii.........','.......ihhhhi.......','.....ihhbbhbbi......','....ihbbhbbhbbi.....',
+    '...ihbbhbbbbblbi....','..ihbbhbbebbeblbi...','.ihhbhhbbbbbbbllbi..',
+    'ihhhhhhbhhhbhhhhbbi.','.iihiiillliiihiiii..','...ibi.ihbi..ibl....',
+    '...ihi..ibi...ibi...','..ihi...ihi...ihi...','..iei..ihi.....ibi..',
+    '...i...ieii....iei..','........ii......i...']}
 ];
-function guardian(o){
+const gaits=['beat','fan','coil','chimney','watch','listen','ripple','heave','peck','glide','salute','pulse'];
+GUARDIANS.forEach((g,i)=>{g.gait=gaits[i];});
+function preferred(o){
   const p=o.f.path.toLowerCase(),base=p.split('/').pop(),role=o.role;
   // Use the job recorded by the path before a generic size-based castle.
   // A large test or parser doesn't turn into the same golem as a large engine.
@@ -55,7 +82,34 @@ function guardian(o){
   if(role==='market'||/(?:^|[./_-])(?:http|network|routes?|router|urls?|clients?|requests?|proxy|transport)(?:[./_-]|$)/.test(p))return GUARDIANS[2];
   if(/(?:^|[./_-])(?:ui|views?|widgets?|templates?|render(?:er)?|components?|pages?)(?:[./_-]|$)/.test(p))return GUARDIANS[1];
   if(role==='tower'||/^(?:main|cli|index|app|__main__|entry|server)\.[^.]+$/.test(base))return GUARDIANS[0];
+  if(/(?:cron|schedul|timer|clock|date(?:time)?|interval)/.test(base))return GUARDIANS[8];
+  if(/(?:schema|model|query|database|stor(?:e|age)|cache)/.test(base))return GUARDIANS[9];
+  if(/(?:command|option|argument|prompt|shell|terminal)/.test(base))return GUARDIANS[10];
+  if(/(?:event|stream|listen|socket|signal|channel|dispatch)/.test(base))return GUARDIANS[11];
   return GUARDIANS[7];
+}
+function guardian(o){return o.species||preferred(o);}
+// Award the strongest semantic matches first so a generic engine cannot
+// take the parser's millipede. Resolve ties without locale or traversal order.
+function assignGuardians(objects){
+  const order=[...objects].sort((a,b)=>Number(preferred(a)===GUARDIANS[7])-Number(preferred(b)===GUARDIANS[7])||
+    (a.f.path<b.f.path?-1:a.f.path>b.f.path?1:0)),used=new Set();
+  const affinity={Python:[4,10,5],JavaScript:[11,2,1],TypeScript:[1,10,9],Rust:[6,3,10],
+    Go:[11,2,8],C:[3,7,8],'C++':[7,6,8],Ruby:[9,4,0],Java:[10,9,3]};
+  const district=[[7,10],[5,8],[4,9],[3,6],[1,11],[0,10],[2,9]];
+  for(const o of order){
+    if(used.size===GUARDIANS.length)used.clear();
+    const role=preferred(o),lang=Object.hasOwn(affinity,o.f.language)?affinity[o.f.language]:[],bio=district[o.r.bio]||[],
+      heavy=(o.f.bytes||0)>131072||(o.f.lines||0)>=900,seed=hash(o.f.path);
+    let best=-Infinity;
+    for(const [i,g] of GUARDIANS.entries()){
+      if(used.has(g))continue;
+      const score=(g===role?100:0)+(lang.includes(i)?10-lang.indexOf(i):0)+(bio.includes(i)?6:0)+
+        ((heavy?[7,3,6,10]:[1,5,8,11]).includes(i)?4:0)+noise(i,93,seed)/4294967296;
+      if(score>best){best=score;o.species=g;}
+    }
+    used.add(o.species);
+  }
 }
 function bossQuestions(a,o,latest){
   const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
@@ -137,4 +191,18 @@ function bossQuestions(a,o,latest){
 }
 const roundPrompt=b=>'Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt;
 
-export { bossQuestions, guardian, roundPrompt };
+function tourChallenges(a,world){
+  const latestSubject=new Map();
+  for(const v of list(world.history&&world.history.last_changed)){
+    if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
+      latestSubject.set(v.path,v.subject);
+  }
+  // Only wardens with an honest four-way challenge appear on this map.
+  const challenges=new Map();
+  for(const o of a.guardians){
+    const rows=bossQuestions(a,o,latestSubject);
+    if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
+  }
+  return {latestSubject,challenges};
+}
+export { GUARDIANS, assignGuardians, bossQuestions, guardian, roundPrompt, tourChallenges };
