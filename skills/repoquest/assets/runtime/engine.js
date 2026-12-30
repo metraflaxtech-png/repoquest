@@ -761,8 +761,51 @@
       line(b.phase==='wrong'?'Shield held. Try again.':b.question.options.length?'Choose a rune or press 1–'+b.question.options.length+'.':'Use the file facts for a clue.',148,178,8,muted,213);
     }
   }
-  function tag(c,x,y,str,accent='#f4cc83'){
-    c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+10;rect(c,x-w/2,y-10,w,12,'#263d3e');rect(c,x-w/2+1,y-10,w-2,1,accent);c.fillStyle='#fff0cb';c.textAlign='center';c.fillText(str,Math.floor(x),Math.floor(y-1));c.textAlign='left';}
+  // Keep one nearby caption, in a gap beside the speaker. If every gap is
+  // occupied, leave the map clear; the full file name is also in the controls.
+  function mapCaption(c,s,cam){
+    const o=s.hintObj;if(!o||s.encounter)return;
+    const {player,a}=s,voice=s.speaking===o,n=npcPos(o);
+    const distance=Math.hypot(player.x-o.x,player.y-o.y-6);
+    if(distance>=32)return;
+    const str=cut(voice?(list(o.f.symbols)[0]||{}).name||leaf(o.f.path):leaf(o.f.path),18);
+    c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+8,h=12;
+    const r=o.r,anchor=voice?n.x:o.x;
+    // Look for clear ground once per caption rather than testing every
+    // building every frame. Prefer the lane just below the door or keeper.
+    if(s.captionLodge!==o||s.captionVoice!==voice){
+      const boxes=[],add=(x,y,right,bottom)=>{if(right>=anchor-110&&x<=anchor+110&&bottom>=o.y-94&&y<=o.y+65)boxes.push([x,y,right,bottom]);};
+      for(const q of r.homes){
+        add(q.x-q.half-6,q.y-q.wall-32,q.x+q.half+6,q.y+10); // roof, sign, chest and portal
+        const k=npcPos(q);add(k.x-10,k.y-25,k.x+12,k.y+4);
+        if(a.guardians.has(q))add(q.x-q.half-34,q.y-29,q.x-q.half+17,q.y+10);
+      }
+      for(const d of r.deco){
+        const scale=d.n%4===0?1:2;
+        add(d.x-8*scale,d.y-16*scale,d.x+9*scale,d.y+4);
+      }
+      for(const q of a.relics)if(q.r===r)add(q.x-10,q.y-23,q.x+11,q.y+5);
+      add(r.x+84,r.y-12,r.x+138,r.y+34);
+      const spots=[];
+      for(let dy=-72;dy<=52;dy+=4)for(let dx=-64;dx<=64;dx+=4){
+        const x=Math.round(anchor+dx-w/2),y=o.y+dy,right=x+w,bottom=y+h;
+        if(x<r.x+4||right>r.x+r.w-4||y<r.y+4||bottom>r.y+r.h-4)continue;
+        if(boxes.some(([l,t,rr,b])=>x<rr&&right>l&&y-2<b&&bottom>t))continue;
+        spots.push({x,y,cost:dx*dx+(dy-14)*(dy-14)});
+      }
+      s.captionLodge=o;s.captionVoice=voice;s.captionSpots=spots.sort((l,r)=>l.cost-r.cost);
+    }
+    for(const {x:left,y} of s.captionSpots){
+      const right=left+w,bottom=y+h;
+      if(left<cam.x+3||right>cam.x+W-3||y<cam.y+3||bottom>cam.y+H-(s.tourMessage?40:3))continue;
+      if(left<player.x+10&&right>player.x-9&&y-2<player.y+4&&bottom>player.y-23)continue;
+      c.save();c.globalAlpha=clamp((32-distance)/18,0,1);
+      rect(c,left,y,w,h,'#263d3e');
+      if(voice){rect(c,left+1,y+1,w-2,h-2,'#f3dfac');rect(c,clamp(n.x,left+3,right-5),y-2,3,3,'#263d3e');}
+      else rect(c,left+1,y,w-2,1,'#f4cc83');
+      c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';c.fillText(str,left+w/2,y+9);c.restore();return;
+    }
+  }
   // Traverse actual perpendicular streets. Across districts, trails use the same
   // footbridges as the player, including ragged rows at the edge of the atlas.
   function streets(a,from,to){
@@ -812,11 +855,7 @@
       for(const trail of s.trails){c.beginPath();trail.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.stroke();}c.restore();}
     actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2)});
     actors.sort((x,y)=>x.y-y.y);for(const item of actors)item.draw();
-    if(s.hintObj&&near(s.hintObj.x,s.hintObj.y)){const o=s.hintObj;tag(c,o.x,o.y-o.wall-22,cut(leaf(o.f.path),22));}
-    if(s.speaking&&near(s.speaking.x,s.speaking.y)){
-      const n=npcPos(s.speaking),sy=n.y-34,txt=cut((list(s.speaking.f.symbols)[0]||{}).name||leaf(s.speaking.f.path),23);
-      c.font='bold 8px monospace';const bw=Math.ceil(c.measureText(txt).width)+10;rect(c,n.x-bw/2,sy-9,bw,12,'#263d3e');rect(c,n.x-bw/2+1,sy-8,bw-2,10,'#f3dfac');
-      rect(c,n.x-1,sy+2,4,2,'#f3dfac');c.fillStyle='#3a4a40';c.textAlign='center';c.fillText(txt,n.x,sy);c.textAlign='left';}
+    mapCaption(c,s,cam);
     c.restore();
     if(s.encounter&&!s.tourMessage)battle(c,s.encounter,t,s.still);
     if(s.tourMessage){const {head,body}=s.tourMessage; rect(c,8,H-38,W-16,30,'#263a3d');rect(c,8,H-38,3,30,'#ebc17c');c.textAlign='left';c.font='bold 8px monospace';c.fillStyle='#eac182';c.fillText(cut(head,58),18,H-26);c.font='9px monospace';c.fillStyle='#fff3dc';c.fillText(cut(body,62),18,H-14);}
@@ -859,7 +898,7 @@
     const preview=(items,format)=>items.length?items.slice(0,2).map(format).join(' · ')+(items.length>2?' (+'+(items.length-2)+' more)':''):'None recorded';
     return {quote:notes.join(' '),size,todoCount,symbols:preview(symbols,symbol),outgoing:preview(outgoing,p=>p),incoming:preview(incoming,p=>p)};
   }
-  function mount({world,theme='overworld',root,lore=null}={}){
+  function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}={}){
     if(!root||!world||!world.repo||!Array.isArray(world.files))throw new TypeError('A root element and a scanned world are required.');
     const a=makeAtlas(world);theme=owns(THEMES,theme)?theme:'overworld';
     const latestSubject=new Map();
@@ -891,7 +930,7 @@
     let tab='Field guide';const tabBtns=new Map();
     for(const label of ['Field guide','Quests','Search']){const b=btn(label,()=>switchTab(label));b.setAttribute('aria-pressed',String(label===tab));tabs.append(b);tabBtns.set(label,b);}
     side.append(tabs,content);grid.append(left,side);shell.append(grid,live);
-    const foot=el('footer','rq-foot'),footnote=el('small','',a.objects.length+' mapped files · '+a.regions.length+' districts'+(world.repo.truncated?' · partial scan':''));
+    const foot=el('footer','rq-foot'),footnote=el('small','',a.objects.length+' mapped files · '+a.regions.length+' districts');
     const swatch=el('select','rq-select');swatch.setAttribute('aria-label','Atlas palette');
     for(const key of Object.keys(THEMES)){const op=el('option','',key[0].toUpperCase()+key.slice(1));op.value=key;swatch.append(op);}swatch.value=theme;
     const shareBtn=btn('Save share card ↓',downloadCard,'rq-textbtn');foot.append(footnote,swatch,shareBtn);shell.append(foot);
@@ -949,6 +988,7 @@
       box.addEventListener('input',results);results();
     }
     function scanNotes(){
+      if(scanNotesInHeader)return; // Fresh browser scans put the same facts above the canvas.
       const scope=el('div','rq-scan'),total=Number.isInteger(world.repo.total_files)?world.repo.total_files:a.objects.length;
       const partial=world.repo.truncated||total>a.objects.length;
       scope.append(el('strong','',a.objects.length+' of '+total+' eligible files'+(partial?' · partial scan':'')));

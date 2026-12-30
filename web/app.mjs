@@ -9,10 +9,10 @@ const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('them
 const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
 const showcase=$('showcase'),enter=$('enter-preview');
 let job=null,controller=null,currentWorld=null,stopPreview=null;
-function mount(world,palette,lore=null){
+function mount(world,palette,lore=null,scanNotesInHeader=false){
   const host=document.createElement('div');
   // Build first. A failed replacement must not take away the player's world.
-  const next=window.RepoQuest.mount({world,theme:palette,root:host,lore});
+  const next=window.RepoQuest.mount({world,theme:palette,root:host,lore,scanNotesInHeader});
   closeWorld();replace(game,host);controller=next;currentWorld=world;
 }
 function showSession(){
@@ -64,10 +64,11 @@ form.addEventListener('submit',async event=>{
   try {
     if(!window.RepoQuest?.mount)throw Error('The game runtime did not load. Reload this page or open a prebuilt world.');
     const world=await scanGitHub(input.value,{core,signal:job.signal,progress:msg=>{status.textContent=msg}});
-    try{mount(world,theme.value)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
+    try{mount(world,theme.value,null,true)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
     readout.textContent=world.repo.commit.slice(0,8)+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+coverageNote(world.repo)+' No history in browser scans.';
-    if(world.warnings.length)readout.textContent += ' '+world.warnings.join(' ');
+    const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==core.LIMIT_WARNING);
+    if(warnings.length)readout.textContent += ' '+warnings.join(' ');
     status.textContent='World ready. Use the arrow keys or touch controls to walk.';showSession();
   }catch(err){status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.'}
   finally{job=null;launch.disabled=false;cancel.hidden=true}

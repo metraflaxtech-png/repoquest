@@ -12,9 +12,15 @@ html,body{margin:0;min-height:100%;background:#203536}
 body{min-height:100vh;color:#f5edd9;background:radial-gradient(ellipse at top,#365453 0,#203536 70%);font:16px/1.5 system-ui,sans-serif}
 body[data-palette=night]{background:radial-gradient(ellipse at top,#39445a 0,#202735 70%)}
 body[data-palette=autumn]{background:radial-gradient(ellipse at top,#634b40 0,#342e2c 70%)}
-#game{padding:clamp(12px,3vw,46px) clamp(8px,2vw,28px)}
+/* The downloadable atlas is the application, not a card embedded in a page. */
+#game>.rq{max-width:none;border:0;border-radius:0}
+@media(min-width:761px){
+  #game>.rq{min-height:100vh;display:grid;grid-template-rows:auto 1fr auto}
+  #game .rq-grid{grid-template-columns:minmax(0,1fr) clamp(245px,22vw,360px)}
+  #game .rq-main{display:flex;flex-direction:column;justify-content:center}
+  #game .rq-stage,#game .rq-controls{width:100%;max-width:max(360px,calc(177.7778vh - 280px));margin:0 auto}
+}
 noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
-@media(max-width:520px){#game{padding:0}}
 @@CSS@@
 </style>
 </head>

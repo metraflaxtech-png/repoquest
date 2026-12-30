@@ -17,14 +17,14 @@ function rig(files, options={}) {
   class CanvasRecorder {
     trace=2166136261;id=0;rects=[];
     add(...vs){for(const ch of vs.join('|'))this.trace=Math.imul(this.trace^ch.charCodeAt(0),16777619);}
-    setTransform(){this.trace=2166136261;this.rects=[];this.ox=0;this.oy=0;
+    setTransform(){this.trace=2166136261;this.rects=[];this.labels=[];this.ox=0;this.oy=0;
       if(options.mapProbe){this.stack=[];this.trails=[];this.pixels=new Uint8Array(384*216);}}
     fillRect(...v){this.add('rect',this.fillStyle,...v);this.rects.push([this.fillStyle,...v]);
       if(!this.pixels)return;
       const [x,y,w,h]=v,l=Math.max(0,x+this.ox),r=Math.min(384,x+this.ox+w);
       if(l<r)for(let row=Math.max(0,y+this.oy);row<Math.min(216,y+this.oy+h);row++)
         this.pixels.fill(this.fillStyle==='#2d7580'?1:0,row*384+l,row*384+r);}
-    fillText(...v){this.add('text',this.fillStyle,this.font,...v);}
+    fillText(...v){if(this.labels)this.labels.push([...v,this.globalAlpha]);this.add('text',this.fillStyle,this.font,...v);}
     measureText(t){return {width:String(t).length*5};}
     save(){if(this.stack)this.stack.push([this.ox,this.oy]);}
     restore(){if(this.stack)[this.ox,this.oy]=this.stack.pop();}
@@ -54,7 +54,7 @@ function rig(files, options={}) {
   runInContext(code,context);
   const paths=files.map(f=>({language:'Python',lines:10,todos:0,imports:[],imported_by:[],symbols:[],...f}));
   const world={repo:{name:'Fixture atlas',scanned_files:paths.length,truncated:false},files:paths,regions:[],cycles:[],history:null,...options.world};
-  const game=win.RepoQuest.mount({world,root,lore:options.lore||null});
+  const game=win.RepoQuest.mount({world,root,lore:options.lore||null,scanNotesInHeader:options.scanNotesInHeader});
   const button=s=>{const b=root.find(x=>x.tagName==='BUTTON'&&x.textContent===s);assert.ok(b,'button '+s);return b;};
   return {game,root,doc,win,button,click:s=>button(s).send('click',{detail:0}),step:t=>frame(t)};
 }
@@ -142,6 +142,36 @@ test('non-empty and inspected field guides expose incomplete graph and scan warn
    assert.match(root.textContent,/partial scan/i);assert.match(root.textContent,/cycles may be incomplete/);assert.match(root.textContent,/History not included/);
    assert.match(root.textContent,/<b>warning<\/b>/);assert.equal(root.find(e=>e.tagName==='B'),undefined);}
  scope();game.fastTravel('src/a.py');scope();
+});
+
+test('hosted scan notes have one owner; standalone reports retain the notice',()=>{
+  const world={repo:{name:'Fixture',scanned_files:1,total_files:37,truncated:true},
+    warnings:['Scan limits omitted eligible files.','Dependency link limits omitted edges; cycles may be incomplete.']};
+  const hosted=rig([{path:'app.py'}],{world,scanNotesInHeader:true});
+  hosted.game.fastTravel('app.py');
+  assert.doesNotMatch(hosted.root.textContent,/partial scan|History not included|omitted edges/);
+  const offline=rig([{path:'app.py'}],{world});
+  assert.equal((offline.root.textContent.match(/partial scan/ig)||[]).length,1);
+  assert.match(offline.root.textContent,/History not included/);
+  assert.match(offline.root.textContent,/omitted edges/);
+});
+
+test('a nearby keeper gets one offset caption instead of two roof labels',()=>{
+  const path='lodge.py', {game,click}=rig([{path,symbols:[{kind:'function',name:'greet'}]}],{world:{repo:{name:'Map 23'}}});
+  game.fastTravel(path);
+  const {x,y}=game.getState().position;
+  function captions(){return game.captureFrameAt(0).getContext('2d').labels.filter(([s])=>s===path||s==='greet');}
+  const labels=captions();
+  assert.equal(labels.length,1);
+  assert.ok(labels[0][2]>y||Math.abs(labels[0][1]-x)>25,'caption clears the front and the roof');
+  click('Talk to keeper');
+  assert.deepEqual(captions().map(v=>v[0]),['greet']);
+  click('↓');
+  const farther=captions();
+  assert.equal(farther.length,1);
+  assert.ok(farther[0][3]>0&&farther[0][3]<labels[0][3],'opacity decreases with distance');
+  click('↓');click('↓');
+  assert.equal(captions().length,0,'open dialogue cannot pin a distant keeper label');
 });
 
 // Read the actual facade and keeper draw sequences, not text labels or the

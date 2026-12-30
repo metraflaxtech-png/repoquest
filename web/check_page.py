@@ -38,7 +38,7 @@ def verify(site, executable=None, screenshots=None):
             args['executable_path'] = executable
         browser = p.chromium.launch(**args)
         try:
-            for width, height in [(1280, 800), (390, 844), (320, 640)]:
+            for width, height in [(1440, 900), (1280, 800), (390, 844), (320, 640)]:
                 ctx = browser.new_context(viewport={'width': width, 'height': height},
                                           has_touch=width < 500, service_workers='block',
                                           reduced_motion='no-preference')
@@ -90,6 +90,12 @@ def verify(site, executable=None, screenshots=None):
                 def no_overflow():
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'overflow at ' + str(width)
                 no_overflow()
+                # Account for the actual font and padding rather than a hard-coded width.
+                assert page.locator('#repository').evaluate("""e=>{
+                  const c=document.createElement('canvas').getContext('2d'),s=getComputedStyle(e);
+                  c.font=s.font;return c.measureText(e.placeholder).width <=
+                    e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
+                }"""), 'example clipped at ' + str(width)
                 assert not upstream, 'Landing unexpectedly requested GitHub'
                 if manifest:
                     scene = page.locator('#preview-scene')
@@ -136,6 +142,17 @@ def verify(site, executable=None, screenshots=None):
                 assert page.locator('#playing').inner_text() == 'fixture'
                 assert 'Showing 2 of 2 eligible files.' in page.locator('#readout').inner_text()
                 assert page.locator('#game canvas').first.evaluate('e => e === document.activeElement')
+                assert 'No history' in page.locator('#readout').inner_text()
+                assert not page.locator('#game .rq-scan').count()
+                # A report with several warnings must not bump either action below it.
+                page.locator('#readout').evaluate("(e)=>e.append(' '+('A long scan notice. '.repeat(20)))")
+                header = page.locator('#readout').bounding_box()
+                for button in ('#download', '#close'):
+                    b = page.locator(button).bounding_box()
+                    assert b['y'] + b['height'] <= header['y'] + 1, (width, button, b, header)
+                if screenshots:
+                    page.locator('#play').scroll_into_view_if_needed()
+                    page.screenshot(path=str(screenshots / f'long-status-{width}.png'))
                 page.locator('#theme').select_option('night')
                 assert page.locator('#game .rq').get_attribute('data-theme') == 'night'
                 page.locator('[aria-label="Atlas palette"]').select_option('autumn')
@@ -153,6 +170,15 @@ def verify(site, executable=None, screenshots=None):
                     assert offline.evaluate("repoquestGame.getState().theme") == 'autumn'
                     assert offline.evaluate("repoquestGame.fastTravel('helper.py')")
                     assert offline.evaluate("repoquestGame.getState().path") == 'helper.py'
+                    assert offline.locator('.rq-scan').count() == 1
+                    assert 'History not included' in offline.locator('.rq-scan').inner_text()
+                    if width == 1440:
+                        shell = offline.locator('#game>.rq').bounding_box()
+                        assert shell['width'] >= width - 2 and abs(shell['height'] - height) <= 2, shell
+                        map_box = offline.locator('.rq-scene').bounding_box()
+                        assert abs(map_box['width'] / map_box['height'] - 16 / 9) < .01
+                    if screenshots:
+                        offline.screenshot(path=str(screenshots / f'offline-{width}.png'))
                     offline.close()
                 no_overflow()
                 if screenshots:

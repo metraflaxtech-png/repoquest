@@ -5,7 +5,15 @@
 @media(max-width:355px){.nav nav{gap:.6rem}.nav nav a{font-size:.75rem}.input-row{gap:.3rem}.input-row input,.primary{width:100%}.toolrow{align-items:start}.divider{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-.play-head{flex-wrap:wrap}.play-head>div{min-width:0}.play #playing{overflow-wrap:anywhere}.play-actions{display:flex;gap:.45rem;flex-wrap:wrap}
+.play-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .75rem}
+.play-head>div{min-width:0}.play #playing,#readout{overflow-wrap:anywhere}
+.play-actions{display:flex;align-items:center;white-space:nowrap}.play-actions button+button{margin-left:.45rem}
+#readout{grid-column:1/-1;margin:.15rem 0 0}
+@media(max-width:520px){
+  .builder .input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
+  .builder #repository{width:100%}
+  .play-actions span{display:none}.play-actions .secondary{min-height:44px}
+}
 
 /* The first screen is a real, playable scan. Its canvas uses the native 16:9 grid. */
 .hero{display:block;padding:clamp(1rem,2.5vw,2rem) 0 2rem}
