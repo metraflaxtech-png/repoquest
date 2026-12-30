@@ -50,7 +50,7 @@ const slashLang=wordset('JavaScript TypeScript Go Rust Java PHP C C++ C# Kotlin 
 const dashLang=wordset('SQL Lua Haskell'), htmlLang=wordset('HTML XML Markdown Vue Svelte');
 const backticks=wordset('JavaScript TypeScript Go Ruby Shell'), longLang=wordset('Ruby JavaScript TypeScript Go');
 function lex(source,lang) {
-  const clean=[],mask=[]; let state='',end='',todos=0;
+  const clean=[],mask=[]; let state='',end='',todos=0,depth=0;
   const quotes=backticks.has(lang)?"'\"\x60":"'\"";
   function count(s){todos+=(s.match(/\b(?:TODO|FIXME)\b/g)||[]).length}
   for(const line of source.split('\n')){
@@ -58,21 +58,29 @@ function lex(source,lang) {
     while(i<line.length){
       const c=line[i];
       if(state==='comment'){
-        let j=line.indexOf(end,i);j=j<0?line.length:j+end.length;
-        const seg=line.slice(i,j);count(seg);out+=' '.repeat(j-i);bare+=' '.repeat(j-i);if(seg.endsWith(end))state='';i=j;
-      } else if(state==='quote'){
-        let j=i;while(j<line.length){if(line.startsWith(end,j)){j+=end.length;state='';break}j+=line[j]==='\\'?2:1}
+        let j=i;
+        if(lang==='Rust'){
+          while(j<line.length&&depth){
+            if(line.startsWith('/*',j)){depth++;j+=2}
+            else if(line.startsWith('*/',j)){depth--;j+=2}
+            else j++;
+          }
+        }else{j=line.indexOf(end,i);j=j<0?line.length:j+end.length;}
+        const seg=line.slice(i,j);count(seg);out+=' '.repeat(j-i);bare+=' '.repeat(j-i);if(lang==='Rust'?!depth:seg.endsWith(end))state='';i=j;
+      } else if(state==='quote'||state==='raw'){
+        let j=i;while(j<line.length){if(line.startsWith(end,j)){j+=end.length;state='';break}j+=state==='quote'&&line[j]==='\\'?2:1}
         out+=' '.repeat(j-i);bare+=' '.repeat(j-i);i=j;
       } else if((hashLang.has(lang)&&c==='#')||(slashLang.has(lang)&&line.startsWith('//',i))||(dashLang.has(lang)&&line.startsWith('--',i))){
         count(line.slice(i));break;
       } else if(((slashLang.has(lang)||lang==='CSS')&&line.startsWith('/*',i))||(htmlLang.has(lang)&&line.startsWith('<!--',i))){
-        end=line.startsWith('<!--',i)?'-->':'*/';state='comment';const len=end==='-->'?4:2;i+=len;out+=' '.repeat(len);bare+=' '.repeat(len);
+        end=line.startsWith('<!--',i)?'-->':'*/';state='comment';depth=1;const len=end==='-->'?4:2;i+=len;out+=' '.repeat(len);bare+=' '.repeat(len);
       } else if(quotes.includes(c)){
-        end=lang==='Python'&&line.startsWith(c.repeat(3),i)?c.repeat(3):c;
-        let j=i+end.length;
-        while(j<line.length&&!line.startsWith(end,j))j+=line[j]==='\\'?2:1;
+        const raw=lang==='Rust'&&c==='"'?/(?:^|[^A-Za-z0-9_])(?:[bc]?r)(#{0,255})$/.exec(line.slice(Math.max(0,i-259),i)):null;
+        end=raw?'"'+raw[1]:lang==='Python'&&line.startsWith(c.repeat(3),i)?c.repeat(3):c;
+        let j=i+(raw?1:end.length);
+        while(j<line.length&&!line.startsWith(end,j))j+=!raw&&line[j]==='\\'?2:1;
         if(j<line.length){j+=end.length;out+=end.length===1?line.slice(i,j):' '.repeat(j-i)}
-        else {j=line.length;out+=' '.repeat(j-i);if(end.length===3||c==='\x60'||(longLang.has(lang)&&line.endsWith('\\')))state='quote'}
+        else {j=line.length;out+=' '.repeat(j-i);if(raw)state='raw';else if(end.length===3||c==='\x60'||(lang==='Rust'&&c==='"')||(longLang.has(lang)&&line.endsWith('\\')))state='quote'}
         bare+=' '.repeat(j-i);i=j;
       } else {
         let j=i+1;while(j<line.length&&!"'\"\x60/#-<".includes(line[j]))j++;
@@ -128,6 +136,11 @@ function headerSummary(source, lang) {
     if(parts[selected.length]&&selected.length&&!/[.!?](?: +|$)/.test(selected[selected.length-1]))return '';
     return selected.join(' ');
   }
+  function commentParagraph(pattern){
+    const body=[];
+    for(const line of lines){const m=pattern.exec(line);if(!m)break;body.push(line.slice(m[0].length))}
+    return paragraph(body.join('\n'));
+  }
   let row=lines[0];
   if(lang==='Python'){
     let i=0;while(i<lines.length&&(blank(lines[i])||lines[i].startsWith('#')))i++;
@@ -136,20 +149,20 @@ function headerSummary(source, lang) {
       const tail=[first.slice(q[0].length),...lines.slice(i+1)].join('\n'), end=tail.indexOf(q[1]);
       if(end<0||!blank(tail.slice(end+3).split('\n',1)[0]))return null;
       row=paragraph(tail.slice(0,end));
-    }else if(row.startsWith('#'))row=row.slice(1);
+    }else if(row.startsWith('#'))row=commentParagraph(/^#/);
     else return null;
   }else if(lang==='Markdown'&&/^#{1,6} /.test(row))row=row.replace(/^#{1,6} +/,'');
   else if(row.startsWith('/*')&&(slashLang.has(lang)||lang==='CSS')){
     const block=lines.join('\n').slice(2),end=block.indexOf('*/');
     if(end<0)return null;
     row=paragraph(block.slice(0,end).split('\n').map(line=>line.replace(/^[ \t*]+/,'')).join('\n').replace(/^[ \t\n]+|[ \t\n]+$/g,'').replace(/^!+/,''));
-  }else if(row.startsWith('//')&&slashLang.has(lang))row=row.replace(/^\/\/[!/]?/,'');
-  else if(row.startsWith('#')&&hashLang.has(lang))row=row.slice(1);
-  else if(row.startsWith('--')&&dashLang.has(lang))row=row.slice(2);
+  }else if(row.startsWith('//')&&slashLang.has(lang))row=commentParagraph(/^\/\/[!/]?/);
+  else if(row.startsWith('#')&&hashLang.has(lang))row=commentParagraph(/^#/);
+  else if(row.startsWith('--')&&dashLang.has(lang))row=commentParagraph(/^--/);
   else return null;
   row=row.replace(/\x60([A-Za-z][A-Za-z0-9_-]{0,30})\x60/g,'$1').replace(/[ \t]+/g,' ').replace(/^ | $/g,'');
   if([...row].length<4||[...row].length>240||!(/^\p{L}[\p{L}\p{Nd} _.,!?()'’–—-]*$/u.test(row)))return null;
-  if(/copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|[a-z0-9_-]{25,}|[0-9]{4,}|\.[a-z]{2,}(?![a-z])/i.test(row))return null;
+  if(/copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12}|[a-z0-9_-]{25,}|[0-9]{4,}|\.[a-z]{2,}(?![a-z])/i.test(row))return null;
   const sentence=row.split(/(?<=[.!?]) +/,1)[0];return [...sentence].length<=144&&sentence.includes(' ')?sentence:null;
 }
 
@@ -157,8 +170,17 @@ function explicitExports(clean,masks,lang){
   const result=[];
   function add(name){if(name.length<=80&&!result.includes(name)&&result.length<16)result.push(name)}
   const allUses=lang==='Python'?masks.filter(s=>/\b__all__\b/.test(s)):[];
+  const depth=[];
   for(let i=0;i<masks.length;i++){
     const bare=masks[i];
+    if(['JavaScript','TypeScript','Rust','Go'].includes(lang)){
+      const top=!depth.length;
+      for(const ch of bare){
+        if('({['.includes(ch))depth.push(ch);
+        else if(')}]'.includes(ch)&&(!depth.length||'({['[')}]'.indexOf(ch)]!==depth.pop()))return result;
+      }
+      if(!top)continue;
+    }
     if(lang==='JavaScript'||lang==='TypeScript'){
       let m=/^[ \t]*export[ \t]+(?:declare[ \t]+)?(?:async[ \t]+)?(?:const|let|var|function|class|interface|enum|type)[ \t]+([A-Za-z_]\w*)(?=[ \t({:;=<\[]|$)/.exec(bare);
       if(m)add(m[1]);

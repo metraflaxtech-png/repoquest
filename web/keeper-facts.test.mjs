@@ -13,6 +13,15 @@ const sources={
   'scalar.py':'__all__ = ("nope")',
   'public.py':'from .commands import Parse as Parse\nfrom .commands import Private',
   'name.ts':'export const cost$value = 7;\nexport type { Too as Right };',
+  'namespace.ts':'namespace Detail {\nexport const Inner = 1\n}\nexport const Real = 2',
+  'raw.rs':'const HELP: &str = r#"\npub fn NotAnExport() {}\n"#;\npub fn available() {}',
+  'ordinary.rs':'const HELP: &str = "\npub fn Fake() {}\n";\npub fn real() {}',
+  'shadow.cjs':'function assembling(exports) {\nexports.caption = "not the module";\n}\nmodule.exports.visible = true;',
+  'wrapped.py':'# Maps data to cells for\n# the exported spreadsheet.\ndef routing(): pass',
+  'wrapped-unsafe.py':'# This module was authored by an engineer who\n# left a note at person@example.com.',
+  'nested.rs':'/* outer /* inner */\npub fn False() {}\n*/\npub fn Good() {}',
+  'aws.py':'# Demo identity AKIA'+ 'Z'.repeat(16)+' for sample requests.',
+  'passphrase.py':'# Keep the passphrase out of this note.',
   'bad.py':'"""Documentation for token EXAMPLE12345678901."""\n',
   'late.py':'x = 4\n"""This is not the module docstring."""\n',
   'quoted.mjs':'const text = "export function nope() {}";\nconst raw = \`\nexport const NotReal = true\n\`;\n// Do not copy this later comment.\n',
@@ -26,6 +35,9 @@ const expected = new Map([
  ['src/route.py',['Map paths to handlers.',['route']]],['src/util.py',['Read the routing table.',[]]],
  ['client.ts',['Convert parsed records into events.',['send','start','default']]],
  ['mutable.py',[undefined,[]]],['scalar.py',[undefined,[]]],['public.py',[undefined,['Parse']]],['name.ts',[undefined,['Right']]],
+ ['namespace.ts',[undefined,['Real']]],['raw.rs',[undefined,['available']]],['ordinary.rs',[undefined,['real']]],
+ ['wrapped.py',['Maps data to cells for the exported spreadsheet.',[]]],['wrapped-unsafe.py',[undefined,[]]],['nested.rs',[undefined,['Good']]],
+ ['shadow.cjs',[undefined,['visible']]],['aws.py',[undefined,[]]],['passphrase.py',[undefined,[]]],
  ['spec/router.spec.js',[undefined,['run']]],['bad.py',[undefined,[]]],['late.py',[undefined,[]]],['quoted.mjs',[undefined,[]]],
  ['license.c',[undefined,[]]],['docs/usage.md',['Read the routing table',[]]],['unicode.py',['Pick a café table.',[]]],
  ['hidden-note.js',[undefined,[]]],['overlong.go',[undefined,['Read']]],
@@ -38,5 +50,8 @@ test('bounded keeper notes and explicit exports have the same evidence in both s
    {input:JSON.stringify(sources),encoding:'utf8',env:{...process.env,PYTHONIOENCODING:'utf-8'}});
  assert.equal(py.status,0,py.stderr);
  assert.deepEqual(w,JSON.parse(py.stdout));
- for(const row of w.files) assert.deepEqual([row.summary,row.exports||[]],expected.get(row.path),row.path);
+ for(const row of w.files) {
+   assert.deepEqual([row.summary,row.exports||[]],expected.get(row.path),row.path);
+   if(['raw.rs','ordinary.rs','nested.rs'].includes(row.path))assert.equal(row.symbols.length,1);
+ }
 });

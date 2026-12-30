@@ -95,41 +95,52 @@ def lex(text, lang):
     comments, clean, mask = [], [], []
     # Line-based to avoid treating text inside a multiline literal as syntax.
     state = end = ''
+    depth = 0
     for line in text.split('\n'):
         i = 0
         out, bare = [], []
         while i<len(line):
             c = line[i]
             if state == 'comment':
-                j = line.find(end,i)
-                j = len(line) if j<0 else j+len(end)
+                if lang == 'Rust':
+                    j = i
+                    while j < len(line) and depth:
+                        if line.startswith('/*',j): depth += 1; j += 2
+                        elif line.startswith('*/',j): depth -= 1; j += 2
+                        else: j += 1
+                else:
+                    j = line.find(end,i)
+                    j = len(line) if j<0 else j+len(end)
                 comments.append(line[i:j]); out.append(' '*(j-i)); bare.append(' '*(j-i))
-                if line[i:j].endswith(end): state = ''
+                if (lang == 'Rust' and not depth) or (lang != 'Rust' and line[i:j].endswith(end)): state = ''
                 i = j
-            elif state == 'quote':
+            elif state in ('quote','raw'):
                 j = i
                 while j<len(line):
                     if line.startswith(end,j):
                         j += len(end); state=''; break
-                    j += 2 if line[j]=='\\' else 1
+                    j += 2 if state == 'quote' and line[j]=='\\' else 1
                 # Collapse continuations so a quoted pseudo-import stays inert.
                 out.append(' '*(j-i)); bare.append(' '*(j-i)); i = j
             elif (hash_line and c=='#') or (slash and line.startswith('//',i)) or (dash and line.startswith('--',i)):
                 comments.append(line[i:]); break
             elif (block_slash and line.startswith('/*',i)) or (html and line.startswith('<!--',i)):
                 end = '-->' if line.startswith('<!--',i) else '*/'
-                state='comment'; i+=4 if end=='-->' else 2
+                state='comment'; depth=1; i+=4 if end=='-->' else 2
                 out.append(' '*len(end if end=='*/' else '<!--')); bare.append(' '*len(end if end=='*/' else '<!--'))
             elif c in quotes:
-                end = c*3 if lang=='Python' and line.startswith(c*3,i) else c
-                j = i+len(end)
+                raw = (re.search(r'(?<![A-Za-z0-9_])(?:[bc]?r)(#{0,255})$',line[max(0,i-259):i])
+                       if lang == 'Rust' and c == '"' else None)
+                end = '"' + raw[1] if raw else c*3 if lang=='Python' and line.startswith(c*3,i) else c
+                j = i+(1 if raw else len(end))
                 while j<len(line) and not line.startswith(end,j):
-                    j += 2 if line[j]=='\\' else 1
+                    j += 2 if not raw and line[j]=='\\' else 1
                 if j<len(line):
                     j+=len(end); out.append(line[i:j] if len(end)==1 else ' '*(j-i))
                 else:
                     j=len(line); out.append(' '*(j-i))
-                    if len(end)==3 or c=='`' or lang in ('Ruby','JavaScript','TypeScript','Go') and line.endswith('\\'):
+                    if raw: state='raw'
+                    elif len(end)==3 or c=='`' or (lang=='Rust' and c=='"') or lang in ('Ruby','JavaScript','TypeScript','Go') and line.endswith('\\'):
                         state='quote'
                 bare.append(' '*(j-i)); i=j
             else:
@@ -181,6 +192,13 @@ def header_summary(source, lang):
         # Don't cut a long wrapped paragraph mid-sentence.
         if len(parts) > len(selected) and parts[len(selected)] and selected and not re.search(r'[.!?](?: +|$)', selected[-1]): return ''
         return ' '.join(selected)
+    def comment_paragraph(pattern):
+        body = []
+        for line in lines:
+            m = re.match(pattern,line)
+            if not m: break
+            body.append(line[m.end():])
+        return paragraph('\n'.join(body))
     row = lines[0]
     if lang == 'Python':
         # Comments can precede a real module docstring. Don't look past code,
@@ -196,7 +214,7 @@ def header_summary(source, lang):
             if end < 0 or tail[end + 3:].split('\n', 1)[0].strip(' \t'): return None
             content = tail[:end].lstrip(' \t\n')
             row = paragraph(content)
-        elif row.startswith('#'): row = row[1:]
+        elif row.startswith('#'): row = comment_paragraph(r'^#')
         else: return None
     elif lang == 'Markdown' and re.match(r'^#{1,6} ', row):
         row = re.sub(r'^#{1,6} +', '', row)
@@ -206,15 +224,15 @@ def header_summary(source, lang):
         if end < 0: return None
         body = re.sub(r'^[ \t*]+', '', block[:end], flags=re.M).strip(' \t\n')
         row = paragraph(body.lstrip('!'))
-    elif row.startswith('//') and lang in SLASH: row = re.sub(r'^//[!/]?', '', row)
-    elif row.startswith('#') and lang in HASH: row = row[1:]
-    elif row.startswith('--') and lang in DASH: row = row[2:]
+    elif row.startswith('//') and lang in SLASH: row = comment_paragraph(r'^//[!/]?')
+    elif row.startswith('#') and lang in HASH: row = comment_paragraph(r'^#')
+    elif row.startswith('--') and lang in DASH: row = comment_paragraph(r'^--')
     else: return None
     row = re.sub(r'`([A-Za-z][A-Za-z0-9_-]{0,30})`', r'\1', row)
     row = re.sub(r'[ \t]+', ' ', row).strip(' ')
     if (not 4 <= len(row) <= 240 or not row[0].isalpha()
             or any(not (c.isalpha() or c.isdecimal() or c in " _.,!?()'’–—-") for c in row)): return None
-    if re.search(r'(?:copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme)|[A-Za-z0-9_-]{25,}|\d{4,}|\.[A-Za-z]{2,}(?![A-Za-z])', row, re.I|re.ASCII): return None
+    if re.search(r'(?:copyright|licen[sc]e|SPDX|all rights reserved|generated|@|credential|passwd|password|passphrase|secret|private|confidential|bearer|token|api[-_ ]?key|access[-_ ]?key|internal use|todo|fixme|gh[pousr]_|github_pat_|sk-[A-Za-z0-9]{16}|AKIA[A-Z0-9]{12}|ASIA[A-Z0-9]{12})|[A-Za-z0-9_-]{25,}|\d{4,}|\.[A-Za-z]{2,}(?![A-Za-z])', row, re.I|re.ASCII): return None
     sentence = re.split(r'(?<=[.!?]) +', row, maxsplit=1)[0]
     if len(sentence) > 144 or len(sentence.split(' ')) < 2: return None
     return sentence
@@ -226,7 +244,15 @@ def explicit_exports(clean, masks, lang):
     def add(name):
         if len(name) <= 80 and name not in found and len(found) < 16: found.append(name)
     all_uses = [line for line in masks if re.search(r'\b__all__\b', line, re.ASCII)] if lang == 'Python' else []
+    depth = []
     for line, bare in zip(clean, masks):
+        if lang in ('JavaScript','TypeScript','Rust','Go'):
+            top = not depth
+            for ch in bare:
+                if ch in '({[': depth.append(ch)
+                elif ch in ')}]':
+                    if not depth or '({['[')}]'.index(ch)] != depth.pop(): return found
+            if not top: continue
         if lang in ('JavaScript','TypeScript'):
             m = re.match(r'^[ \t]*export[ \t]+(?:declare[ \t]+)?(?:async[ \t]+)?(?:const|let|var|function|class|interface|enum|type)[ \t]+('+ID+r')(?=[ \t({:;=<\[]|$)', bare, re.ASCII)
             if m: add(m[1])
