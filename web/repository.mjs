@@ -48,15 +48,18 @@ export function parseRepo(input) {
 export function sharedTarget(search) {
   const q=new URLSearchParams(search);
   if(!q.has('repo'))return null;
-  const supplied=q.get('repo'), parts=supplied.split('/');
+  const supplied=q.get('repo');
+  let parsed;
+  try{if(/\s/.test(supplied))throw Error();parsed=parseRepo(supplied);}catch{throw Error('Invalid world link. Paste a public GitHub repository below.');}
+  const repository=parsed.owner+'/'+parsed.repo;
   const rev=q.get('rev'), scan=q.get('scan'), file=q.get('file'), ref=q.get('ref'), path=q.get('path');
-  if(['repo','rev','file','scan','ref','path'].some(k=>q.getAll(k).length>1)||parts.length!==2||/\s/.test(supplied)||
-     !OWNER.test(parts[0])||!REPO.test(parts[1])||BAD_NAME.test(parts[1])||
+  if(['repo','rev','file','scan','ref','path'].some(k=>q.getAll(k).length>1)||(parsed.treeParts&&(rev!==null||ref!==null||path!==null))||
      (rev!==null&&!HEX.test(rev))||(file!==null&&!validPath(file))||(scan!==null&&scan!=='1')||
      (ref!==null&&!validRef(ref))||(path!==null&&!validPath(path))||
      (path!==null&&file!==null&&!file.startsWith(path+'/')))
     throw Error('Invalid world link. Paste a public GitHub repository below.');
-  return {repository:supplied,revision:rev?.toLowerCase()||null,fresh:scan==='1'||ref!==null||path!==null,file,
+  return {repository,revision:rev?.toLowerCase()||null,fresh:!!parsed.treeParts||scan==='1'||ref!==null||path!==null,file,
+    ...(parsed.treeParts?{inputValue:supplied}:{}),
     ...(ref!==null?{ref}:{}),...(path!==null?{path}:{})};
 }
 export function displayTarget({repository,ref,path,revision}) {

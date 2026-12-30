@@ -380,7 +380,43 @@ test('personal token only reaches exact API origin and private repositories are 
   await assert.rejects(scanGitHub('org/map',{core,fetcher:networked.fetcher,token}),/only reads public/);
   assert.equal(networked.calls.length,1);
 });
-test('successful last quota unit and 429 never start another request or another origin',async()=>{
+test('403 and 429 transport the header deadline, local clock and minutes without guessing',async t=>{
+  const now=Date.UTC(2027,0,4,9,12,3), reset=now/1000+125;
+  t.mock.method(Date,'now',()=>now);
+  for(const [status,headers,message,at] of [
+    [403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(reset)},'',reset*1000],
+    [429,{'retry-after':'61'},'',now+61000],
+    [403,{'retry-after':new Date(now+91000).toUTCString()},'',now+91000],
+    [429,{'retry-after':'60','x-ratelimit-reset':String(reset)},'',reset*1000],
+    [429,{'retry-after':'0'},'',now],
+    [403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(now/1000-1)},'',now-1000],
+    [403,{},'API rate limit exceeded for this address.',null],
+    [403,{},'You have exceeded a secondary rate limit. Please wait.',null],
+    [429,{},'',null],
+    [429,{'retry-after':'1.1','x-ratelimit-reset':'invalid'},'',null],
+  ]){
+    const {fetcher,calls}=network({intercept:()=>Response.json({message},{status,headers})});
+    await assert.rejects(scanGitHub('org/map',{core,fetcher}),error=>{
+      assert.equal(error.name,'RateLimitError');assert.equal(error.retryAt,at);
+      if(at!==null){
+        const clock=new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+        assert.ok(error.message.includes(clock),error.message);
+        assert.ok(error.message.includes(Math.max(0,Math.ceil((at-now)/60000))+' min'),error.message);
+      }else{
+        assert.match(error.message,Object.keys(headers).length?/no usable retry time/i:/no retry time header/i);
+        assert.doesNotMatch(error.message,/retry later|\d+ min/i);
+      }
+      return true;
+    });
+    assert.deepEqual(calls,[P]);
+  }
+});
+test('forbidden access is not mistaken for quota when GitHub also sends routine reset metadata',async()=>{
+  const {fetcher}=network({intercept:()=>Response.json({message:'Resource not accessible by integration'},{
+    status:403,headers:{'x-ratelimit-remaining':'49','x-ratelimit-reset':'1893456000'}})});
+  await assert.rejects(scanGitHub('org/map',{core,fetcher}),{name:'Error',message:/GitHub refused/});
+});
+test('a successful last quota unit never starts another request or another origin',async()=>{
   clearWorldCache();
   const {fetcher,calls}=network({intercept:url=>url===P?Response.json({name:'map',private:false,default_branch:'main'},{headers:{'x-ratelimit-remaining':'0','retry-after':'60'}}):null});
   await assert.rejects(scanGitHub('org/map',{core,fetcher}),error=>{
@@ -393,7 +429,7 @@ test('large metadata uses shallow root, prioritizes source subtrees and omits te
   const {fetcher,calls}=network({files:{'src/app.py':code},meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
     if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[
       {path:'tests',sha:tests,type:'tree',mode:'040000'},{path:'src',sha:src,type:'tree',mode:'040000'}]});
-    if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}]});
+    if(url===P+'/git/trees/'+src)return Response.json({sha:src,tree:[{path:'app.py',sha:gitID(raw(code)),type:'blob',mode:'100644',size:4}]});
   }});
   const world=await scanGitHub('org/map',{core,fetcher});
   assert.ok(world.repo.tree_sampled);assert.deepEqual(world.files.map(x=>x.path),['src/app.py']);
@@ -431,16 +467,79 @@ test('concurrent requests preserve deterministic results independent of completi
   assert.deepEqual(await run(false),await run(true));
 });
 
-test('time budget returns only completed batches, labels omissions and never caches the partial world',async()=>{
-  clearWorldCache();const files={'a.py':'pass','b.py':'pass','c.py':'pass'};
-  const {fetcher,calls}=network({files});
+test('a stalled first wave keeps its verified files and fills free slots until the deadline', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const files=Object.fromEntries(Array.from({length:24},(_,i)=>['src/f'+String(i).padStart(2,'0')+'.ts','export const n='+i]));
+  const net=network({files}),started=[],stalled=new Set(['src/f01.ts','src/f04.ts']);
+  const first=Promise.withResolvers(),useful=Promise.withResolvers();
   const delayed=async(url,opts)=>{
-    if(url.endsWith('/b.py'))await new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+    if(!url.startsWith('https://raw.githubusercontent.com/'))return net.fetcher(url,opts);
+    const p=url.split('/').slice(-2).join('/');started.push(p);
+    if(started.length===6)first.resolve();
+    if(stalled.has(p))await new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+    return net.fetcher(url,opts);
+  };
+  const scan=scanGitHub('org/map',{core,fetcher:delayed,limits:{files:23},progress:(_,d)=>{
+    if(d.phase==='fetch'&&d.done===21)useful.resolve();
+  }});
+  await first.promise;t.mock.timers.tick(751);await useful.promise;
+  t.mock.timers.tick(LIMITS.timeout);const w=await scan;
+  assert.equal(w.files.length,21);assert.equal(started.length,23);
+  assert.deepEqual(w.files.map(f=>f.path),started.filter(p=>!stalled.has(p)).sort());
+  assert.ok(w.repo.truncated);assert.ok(w.warnings.some(text=>text.includes('time budget')));
+  const normal=await scanGitHub('org/map',{core,fetcher:net.fetcher,limits:{files:23}});
+  assert.equal(normal.files.length,23,'the time-limited sample must not be cached');
+});
+
+test('a timeout after a single verified file cannot produce a misleading successful world', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const {fetcher}=network({files:{'a.py':'pass','b.py':'pass','c.py':'pass'}});
+  const blocked=Promise.withResolvers();
+  const delayed=async(url,opts)=>{
+    if(url.endsWith('/b.py')){blocked.resolve();await new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));}
     return fetcher(url,opts);
   };
-  const w=await scanGitHub('org/map',{core,fetcher:delayed,limits:{timeout:100,concurrency:1}});
-  assert.deepEqual(w.files.map(f=>f.path),['a.py']);assert.ok(w.repo.truncated);
-  assert.ok(w.warnings.some(text=>text.includes('time budget')));
-  const normal=await scanGitHub('org/map',{core,fetcher,limits:{timeout:100,concurrency:1}});
-  assert.equal(normal.files.length,3);assert.ok(calls.length>=10);
+  const scan=scanGitHub('org/map',{core,fetcher:delayed,limits:{concurrency:1}});
+  await blocked.promise;t.mock.timers.tick(LIMITS.timeout);
+  await assert.rejects(scan,/timed out before enough source files/);
+  assert.equal((await scanGitHub('org/map',{core,fetcher,limits:{concurrency:1}})).files.length,3);
+});
+
+test('a late entry point still gets room for observed imports instead of eighty speculative paths', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const ids=Array.from({length:20},(_,i)=>'z'+i);
+  const files={'src/main.ts':ids.map(p=>"import './"+p+".js';").join('\n')};
+  for(const stem of [...ids,...Array.from({length:110},(_,i)=>'b'+i)])files['src/'+stem+'.ts']='export const n=1';
+  const n=network({files}),entry=Promise.withResolvers(),start=Promise.withResolvers(),nearlyFull=Promise.withResolvers();
+  let reads=0;
+  const delayed=async(url,opts)=>{
+    if(url.startsWith('https://raw.githubusercontent.com/')&&++reads===64)nearlyFull.resolve();
+    if(url.endsWith('/src/main.ts')){start.resolve();await entry.promise;}
+    return n.fetcher(url,opts);
+  };
+  const scan=scanGitHub('org/map',{core,fetcher:delayed});
+  await start.promise;t.mock.timers.tick(751);await nearlyFull.promise;
+  t.mock.timers.tick(300);entry.resolve();const w=await scan;
+  assert.equal(w.files.length,80);assert.ok(w.files.find(f=>f.path==='src/main.ts').imports.length>=10);
+});
+
+test('declaration and generated stubs remain eligible but cannot displace implementation modules',async()=>{
+  for(const suffix of ['.pyi','.gen.ts']){
+    clearWorldCache();const impl=Object.fromEntries(Array.from({length:6},(_,i)=>['src/project/core/m'+i+'.ts','export const n=1']));
+    const stubs=Object.fromEntries(Array.from({length:8},(_,i)=>['src/a'+i+suffix,'// interface']));
+    const mixed=await scanGitHub('org/map',{core,fetcher:network({files:{...stubs,...impl}}).fetcher,limits:{files:4}});
+    assert.ok(mixed.files.every(x=>x.path in impl));assert.equal(mixed.files.length,4);
+    clearWorldCache();const only=await scanGitHub('org/map',{core,fetcher:network({files:stubs}).fetcher,limits:{files:4}});
+    assert.equal(only.files.length,4);assert.ok(only.files.every(x=>x.path in stubs));
+  }
+});
+
+test('full public repository and tree URLs work in repo shares',()=>{
+  const root='https://github.com/owner/name',tree=root+'/tree/feature/x/src';
+  const q=v=>'?repo='+encodeURIComponent(v);
+  assert.deepEqual(sharedTarget(q(root)),{repository:'owner/name',revision:null,fresh:false,file:null});
+  assert.deepEqual(sharedTarget(q(tree)),{repository:'owner/name',revision:null,fresh:true,file:null,inputValue:tree});
+  for(const v of [root+'/blob/main/foo',root+'/pull/1',tree+'?private=token'])
+    assert.throws(()=>sharedTarget(q(v)),/Invalid world link/);
+  assert.throws(()=>sharedTarget(q(tree)+'&ref=main'),/Invalid world link/);
 });

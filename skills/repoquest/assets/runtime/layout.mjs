@@ -63,6 +63,20 @@ function countTraffic(regions,objects,lookup,shelves,bridges){
   for(const b of bridges)b.traffic=b.horiz?cross[b.row][b.col-1]:vertical[b.row-1];
 }
 const roadRadius=n=>n>0?Math.min(6,2+Math.floor(Math.log2(n))):1;
+// Imported copies and generated artefacts remain on the map, but shouldn't
+// stand in for the project being explored. Prefer implementation over docs
+// and test suites; an atlas containing only docs or tests can still have seals.
+function guardianTier(f){
+  const path=f.path.toLowerCase(),parts=path.split('/'),name=parts.pop();
+  if(parts.some(p=>/^(?:_?vendors?|vendored|third[_-]?party|node_modules|_?generated|__generated__|fixtures?|__fixtures__|testdata|test_data|dist|build|coverage)$/.test(p))||
+    /(?:^|\/)patched\/pip(?:\/|$)/.test(path)||
+    /(?:[.](?:generated|gen|min|bundle)[.]|[.]pb[.]go$|_pb2(?:_grpc)?[.]py$)/.test(name)||
+    /^(?:get-pip(?:env)?[.]py|package-lock[.]json|pnpm-lock[.]yaml|yarn[.]lock|cargo[.]lock)$/.test(name))return 2;
+  if(parts.some(p=>/^(?:docs?|documentation|guides?|manual|wiki|_?examples?|samples?|demos?|tutorials?|tests?|testing|specs?|__tests__|benchmarks?|benches|typings)$/.test(p))||
+    /[.]d[.]ts$/.test(name)||/(?:^test[_.-]|[_.-]test[_.-]|[.]spec[.])/.test(name)||
+    /^(?:Markdown|Text|YAML|JSON|TOML|XML|Config|Make|Docker|CMake)$/.test(f.language))return 1;
+  return 0;
+}
 function makeAtlas(w){
   const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
   for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
@@ -161,14 +175,19 @@ function makeAtlas(w){
         r.deco.push({x:x+57+j*32+v%6,y:y-3-v%14,n:v});}}
   }
   assignCrests(objects);countTraffic(regions,objects,lookup,shelves,bridges);
-  const ranked=(fn)=>objects.reduce((best,o)=>!best||fn(o)>fn(best)?o:best,null);
-  const giant=objects.reduce((best,o)=>!best||compareSize(o.f,best.f)<0?o:best,null), hub=ranked(o=>list(o.f.imported_by).length);
-  // Keep secondary encounters rare: at most four castle-size modules in this
-  // atlas, plus the headline giant and (if distinct) the dependency hub.
-  const guardians=new Set(objects.filter(o=>largeLodge(o.f)||o.f.lines>=450).sort((p,q)=>compareSize(p.f,q.f)||
+  const largest=rows=>rows.reduce((best,o)=>!best||compareSize(o.f,best.f)<0?o:best,null);
+  const busiest=rows=>rows.reduce((best,o)=>!best||list(o.f.imported_by).length>list(best.f.imported_by).length?o:best,null);
+  const giant=largest(objects),hub=busiest(objects);
+  const eligible=objects.filter(o=>guardianTier(o.f)<2),source=eligible.filter(o=>guardianTier(o.f)===0);
+  const candidates=source.length?source:eligible;
+  // Keep secondary encounters rare: at most four castle-size project files,
+  // plus the largest and busiest eligible lodges. Preserve the actual map
+  // giant and hub for size reporting and dependency ledgers.
+  const guardians=new Set(candidates.filter(o=>largeLodge(o.f)||o.f.lines>=450).sort((p,q)=>compareSize(p.f,q.f)||
     (p.f.path<q.f.path?-1:p.f.path>q.f.path?1:0)).slice(0,4));
-  if(giant)guardians.add(giant);
-  if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
+  const guardianGiant=largest(candidates),guardianHub=busiest(candidates);
+  if(guardianGiant)guardians.add(guardianGiant);
+  if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];

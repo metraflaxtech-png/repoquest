@@ -1,5 +1,5 @@
 // Draw the overworld, its inhabitants, guardian encounters and tour frames.
-import { H, W, clamp, cut, leaf, list, noise, rect, sprite } from './shared.mjs';
+import { H, W, canvasText, clamp, cut, leaf, list, noise, rect, sprite } from './shared.mjs';
 import { BODIES, HEADS } from './styles.mjs';
 import { npcPos, roadRadius, streets } from './layout.mjs';
 import { guardian } from './guardians.mjs';
@@ -523,7 +523,7 @@ function battle(c,b,t,still){
       rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,hit?g.spark:g.light);}
   }
   c.textAlign='left';
-  const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;c.fillText(str,x,y,max);};
+  const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;canvasText(c,str,x,y,max);};
   line('GUARDIAN / '+String(b.o.s%3+1).padStart(2,'0'),18,42,8,g.light,112,true);
   line(g.name.toUpperCase(),18,148,10,paper,113,true);
   line(won?'SEAL OPEN':'SEALS LEFT: '+(b.questions.length-b.answered),18,165,8,muted,110);
@@ -588,7 +588,7 @@ function mapCaption(c,s,cam){
     rect(c,left,y,w,h,'#263d3e');
     if(voice){rect(c,left+1,y+1,w-2,h-2,'#f3dfac');rect(c,clamp(n.x,left+3,right-5),y-2,3,3,'#263d3e');}
     else rect(c,left+1,y,w-2,1,'#f4cc83');
-    c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';c.fillText(str,left+w/2,y+9);c.restore();return;
+    c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';canvasText(c,str,left+w/2,y+9);c.restore();return;
   }
 }
 function render(s,t){
@@ -669,8 +669,8 @@ function tourCaption(c,message,w,h){
   c.font='9px monospace';const body=wrap(message.body,maxBody),top=h-14-10*(heads.length+body.length)-4;
   rect(c,8,top,w-16,h-8-top,'#263a3d');rect(c,8,top,3,h-8-top,'#ebc17c');
   let y=top+11;c.font='bold 8px monospace';c.fillStyle='#eac182';
-  for(const line of heads){c.fillText(line,x,y);y+=10;}c.font='9px monospace';c.fillStyle='#fff3dc';
-  for(const line of body){c.fillText(line,x,y);y+=10;}c.restore();
+  for(const line of heads){canvasText(c,line,x,y);y+=10;}c.font='9px monospace';c.fillStyle='#fff3dc';
+  for(const line of body){canvasText(c,line,x,y);y+=10;}c.restore();
 }
 function mapPaint(c,a,x,y,w,h,p,player){
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;

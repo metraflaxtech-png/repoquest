@@ -1,5 +1,5 @@
 // Bind one mapped world to its canvas, accessible controls and quest journal.
-import { BIOMES, H, THEMES, W, btn, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } from './shared.mjs';
+import { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } from './shared.mjs';
 import { inBox, landAt, makeAtlas, npcPos, walkingPath } from './layout.mjs';
 import { bossQuestions, guardian, roundPrompt } from './guardians.mjs';
 import { largeLodge } from './styles.mjs';
@@ -96,7 +96,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   const qs=[];
   function quest(id,label,desc,path,done){if(path&&a.lookup.has(path))qs.push({id,label,desc,path,done});}
   if(a.start){
-    const f=a.start.f.path,bossPath=a.giant.f.path, hubPath=a.hub.f.path;
+    const f=a.start.f.path,bossPath=(a.guardians.has(a.giant)?a.giant:[...a.guardians][0])?.f.path,hubPath=a.hub.f.path;
     quest('start','Sign the guestbook','Inspect the entry lodge at '+f+'.',f,()=>visited.has(f));
     quest('talk','Meet the keeper','Speak to the file keeper at '+f+'.',f,()=>talked.has(f));
     quest('ledger','Read the ledger','Read the dependency ledger for '+hubPath+'.',hubPath,()=>read.has(hubPath));
@@ -367,20 +367,20 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
     rect(c,0,0,960,540,'#1c3134');rect(c,17,17,926,506,'#809991');rect(c,19,19,922,502,'#21393b');rect(c,28,28,904,484,'#21393b');
-    c.fillStyle='#dfbf84';c.font='bold 15px monospace';c.fillText('R E P O Q U E S T     /     F I E L D   A T L A S',48,62);
-    c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';c.fillText(cut(world.repo.name||'Untitled repository',39),48,116,854);
+    c.fillStyle='#dfbf84';c.font='bold 15px monospace';canvasText(c,'R E P O Q U E S T     /     F I E L D   A T L A S',48,62);
+    c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';canvasText(c,cut(world.repo.name||'Untitled repository',39),48,116,854);
     rect(c,48,143,553,301,'#c8b38d');
     const postcard=el('canvas');postcard.width=W;postcard.height=H;
     const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
     render(scene,0.8);c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
-    const region=landAt(a,player.x,player.y);c.fillText('PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
-    rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';c.fillText('EXPEDITION REGISTER',646,162);
+    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
+    rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
     const numbers=[[talked.size+' / '+a.objects.length,'KEEPERS MET'],[districts.size+' / '+a.regions.length,'DISTRICTS VISITED'],[s.beaten.size+' / '+a.guardians.size,'GUARDIANS BEATEN'],[qs.filter(q=>q.done()).length+' / '+qs.length,'QUESTS']];
-    numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';c.fillText(v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';c.fillText(k,xx,y+18);});
-    c.fillStyle='#e4c285';c.font='bold 11px monospace';c.fillText('CHART INDEX',646,316);rect(c,645,326,253,117,'#95a594');mapPaint(c,a,647,328,249,113,s.p,a.start?player:null);
-    c.fillStyle='#d9c396';c.font='13px monospace';c.fillText('◆  '+(allSeals()?'ALL SEALS OPEN':completed?'EXPEDITION COMPLETE':'EXPLORER’S EDITION')+'  /  '+s.theme.toUpperCase(),49,482);
-    c.textAlign='right';c.fillText(world.repo.commit?String(world.repo.commit).slice(0,12):'LOCAL CHART',910,482);
+    numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';canvasText(c,v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';canvasText(c,k,xx,y+18);});
+    c.fillStyle='#e4c285';c.font='bold 11px monospace';canvasText(c,'CHART INDEX',646,316);rect(c,645,326,253,117,'#95a594');mapPaint(c,a,647,328,249,113,s.p,a.start?player:null);
+    c.fillStyle='#d9c396';c.font='13px monospace';canvasText(c,'◆  '+(allSeals()?'ALL SEALS OPEN':completed?'EXPEDITION COMPLETE':'EXPLORER’S EDITION')+'  /  '+s.theme.toUpperCase(),49,482);
+    c.textAlign='right';canvasText(c,world.repo.commit?String(world.repo.commit).slice(0,12):'LOCAL CHART',910,482);
     return out;
   }
   function downloadCard(){const c=exportCard(),link=el('a');link.download='repoquest-card.png';link.href=c.toDataURL('image/png');link.click();}

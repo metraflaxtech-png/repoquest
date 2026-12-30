@@ -8,6 +8,7 @@ const isSha=value=>typeof value==='string'&&HEX.test(value);
 const RAW_ORIGIN='https://raw.githubusercontent.com';
 const LARGE_REPO_KIB=65536;
 const SOURCE_ROOTS=new Set(['src','source','lib','app','cmd','pkg','crates','packages','internal','include','compiler','library']);
+const VS_CORE=new Set(['src/vs/base','src/vs/editor','src/vs/platform','src/vs/workbench','src/vs/workbench/common']);
 const SKIP_ROOTS=new Set(['test','tests','spec','specs','__tests__','fixtures','testdata','node_modules','vendor','vendors','dist','build','target','generated','third_party','examples','example','docs','doc','assets','images']);
 export const LIMITS=Object.freeze({files:80,fetches:80,perFile:128*1024,bytes:2*1024*1024,
   treeBytes:8*1024*1024,metaBytes:1024*1024,timeout:15000,concurrency:6,trees:16});
@@ -15,14 +16,21 @@ export class RateLimitError extends Error {
   constructor(message,retryAt){super(message);this.name='RateLimitError';this.retryAt=retryAt;}
 }
 function quotaError(response,authenticated) {
-  const now=Date.now(), reset=Number(response.headers.get('x-ratelimit-reset')),
-    retry=Number(response.headers.get('retry-after'));
-  const retryHeader=response.headers.get('retry-after'), date=typeof retryHeader==='string'&&/^[A-Z][a-z]{2},/.test(retryHeader)?Date.parse(retryHeader):NaN;
-  const at=Math.max(Number.isFinite(reset)&&reset>now/1000&&reset<8.64e12?reset*1000:0,
-    Number.isFinite(retry)&&retry>0&&retry<(8.64e15-now)/1000?now+retry*1000:0,
-    Number.isFinite(date)&&date>now?date:0)||null;
-  return new RateLimitError('GitHub limited '+(authenticated?'requests':'anonymous requests')+' from this connection.'+
-    (at?' Try again in '+Math.ceil((at-now)/60000)+' min, after '+new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.':' Retry later.')+
+  const now=Date.now(), reset=response.headers.get('x-ratelimit-reset'), retry=response.headers.get('retry-after');
+  const seconds=value=>value!==null&&/^\d+$/.test(value)?Number(value):NaN;
+  const resetAt=seconds(reset)*1000;
+  // Retry-After is a delay in whole seconds or an HTTP date, not a decimal.
+  const retryAt=retry&&/^[a-z]{3,9}[, ]/i.test(retry)?Date.parse(retry):now+seconds(retry)*1000;
+  const times=[resetAt,retryAt].filter(at=>Number.isSafeInteger(at)&&at>=0&&at<=8.64e15);
+  const at=times.length?Math.max(...times):null;
+  let hint;
+  if(at===null)hint=reset===null&&retry===null?'No retry time header was available.':'No usable retry time was in the response headers.';
+  else{
+    const when=new Date(at), clock=when.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+    const day=when.toDateString()===new Date(now).toDateString()?'':when.toLocaleDateString()+' ';
+    hint='Try again in '+Math.max(0,Math.ceil((at-now)/60000))+' min (retry time: '+day+clock+').';
+  }
+  return new RateLimitError('GitHub limited '+(authenticated?'requests':'anonymous requests')+' from this connection. '+hint+
     ' Prebuilt worlds and the local CLI don’t need this quota.',at);
 }
 class SizeLimitError extends Error {}
@@ -57,6 +65,9 @@ function directoryPriority(p,name) {
   const segments=p.toLowerCase().split('/'),root=segments[0],leaf=segments.at(-1);
   const normalized=name.toLowerCase().replace(/\.(?:js|ts|rs|py|go)$/,'');
   if(root.startsWith('.')||segments.some(s=>SKIP_ROOTS.has(s)||s.startsWith('.')))return 99;
+  if(p==='src/vs')return -3;
+  if(VS_CORE.has(p))return -2;
+  if(segments.some(s=>s==='typings'||s.endsWith('-dts')))return 98;
   if(root===name.toLowerCase()||root===normalized)return 0;
   if(['packages','crates'].includes(root)&&segments.length>=2&&segments[1]===normalized)return 0;
   if(['src','source','compiler','library'].includes(root))return 1;
@@ -115,7 +126,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
   const timeoutError=new Error('The scan timed out. Try a smaller repository or use the local CLI.');
   const deadline=Date.now()+limits.timeout;
   const timer=setTimeout(()=>controller.abort(timeoutError),limits.timeout);
-  const prefix=BASE+owner+'/'+repo+'/';let quota=null,treeBytes=0,treeRequests=0;
+  const prefix=BASE+owner+'/'+repo+'/';let quota=null,treeBytes=0,treeReserved=0,treeRequests=0;
   const checkAbort=()=>{if(controller.signal.aborted)throw controller.signal.reason||new DOMException('Scan cancelled.','AbortError');};
   const report=(phase,message,done,total)=>progress(message,{phase,done,total});
   async function request(url,cap,{raw=false,partial=false,tree=false,originalSize=null}={}) {
@@ -129,10 +140,18 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     try{res=await fetcher(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers,signal:controller.signal});}
     catch{checkAbort();throw Error('Could not reach GitHub. Check the connection and repository address, or use a prebuilt world.');}
     if(!res.ok){
-      await res.body?.cancel();
-      if(res.status===429||(res.status===403&&(res.headers.get('x-ratelimit-remaining')==='0'||res.headers.has('retry-after')))){
-        quota=quotaError(res,!!token);throw quota;
-      }
+      let limited=res.status===429||(res.status===403&&(res.headers.get('x-ratelimit-remaining')==='0'||res.headers.has('retry-after')));
+      if(!limited&&res.status===403&&!raw){
+        // Some quota responses have no exposed rate headers. An ordinary
+        // permission denial is not an invitation to retry or provide a token.
+        try{
+          const bytes=await readBounded(res,Math.min(cap,8192));
+          const {message}=JSON.parse(new TextDecoder().decode(bytes));
+          limited=typeof message==='string'&&/\brate limit exceeded\b|\bexceeded (?:a |the )?(?:secondary )?rate limit\b/i.test(message);
+        }catch{/* A missing or unrecognized error body is still a refusal. */}
+        checkAbort();
+      }else await res.body?.cancel();
+      if(limited){quota=quotaError(res,!!token);throw quota;}
       if(res.status===401)throw Error('GitHub rejected the token. Clear it or enter a valid token.');
       if(res.status===403)throw Error('GitHub refused this request. Access restrictions or a secondary rate limit may apply. Try a prebuilt world or the local CLI.');
       if(res.status===404)throw Error('Repository or revision not found. Only public repositories are available here.');
@@ -141,7 +160,6 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     }
     if(res.headers.get('x-ratelimit-remaining')==='0')quota=quotaError(res,!!token);
     checkAbort();
-    if(!raw&&tree)treeRequests++;
     if(raw&&partial&&res.status===206){
       const range=res.headers.get('Content-Range');
       if(range!==null&&!/^bytes 0-\d+\/\d+$/.test(range)){await res.body?.cancel();throw Error('GitHub returned an invalid file prefix.');}
@@ -154,11 +172,13 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
     catch{throw Error('GitHub returned unreadable repository metadata. Try later or use the local CLI.');}
   }
-  function treeRequest(sha,recursive,cap){
+  async function treeRequest(sha,recursive,cap){
     if(treeRequests>=limits.trees)throw new SizeLimitError('Tree request budget exhausted.');
-    const bound=Math.min(cap,limits.treeBytes-treeBytes);
+    const bound=Math.min(cap,limits.treeBytes-treeBytes-treeReserved);
     if(bound<=0)throw new SizeLimitError('Tree byte budget exhausted.');
-    return request(prefix+'git/trees/'+sha+(recursive?'?recursive=1':''),bound,{tree:true});
+    treeRequests++;treeReserved+=bound;
+    try{return await request(prefix+'git/trees/'+sha+(recursive?'?recursive=1':''),bound,{tree:true});}
+    finally{treeReserved-=bound;}
   }
   try{
     report('tree','Finding the repository…',0,4);
@@ -217,25 +237,34 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       descend(treeEntries(shallow,scopeTree),scope);
       while(queue.length&&treeRequests<limits.trees&&treeBytes<limits.treeBytes-1024){
         checkAbort();queue.sort((a,b)=>a.priority-b.priority||a.full.split('/').length-b.full.split('/').length||core.compare(a.full,b.full));
-        const node=queue.shift(),base=node.full+'/';
-        if(node.priority>2&&discovered>=limits.files*8)break;
-        if(discovered>=limits.files*2&&Date.now()>deadline-Math.max(1000,limits.timeout*.65))break;
-        // Descend monorepo envelopes before scanning their (often huge) combined tree.
-        const envelope=['packages','crates'].includes(node.full.split('/').at(-1))&&
-          !node.full.toLowerCase().endsWith('/'+meta.name.toLowerCase());
-        try{
-          const subtree=await treeRequest(node.sha,!envelope,Math.min(limits.treeBytes,3*1024*1024));
-          if(!envelope&&!subtree.truncated){add(treeEntries(subtree,node.sha),base);
-            if(discovered>=limits.files*8&&(node.priority===0||queue.every(n=>n.priority>node.priority)))break;
-            continue;}
-          const next=envelope?subtree:await treeRequest(node.sha,false,limits.treeBytes);
-          if(!next.truncated)descend(treeEntries(next,node.sha),base);
-        }catch(error){
-          if(!(error instanceof SizeLimitError))throw error;
-          try{const narrow=await treeRequest(node.sha,false,limits.treeBytes);
-            if(!narrow.truncated)descend(treeEntries(narrow,node.sha),base);}
-          catch(err){if(!(err instanceof SizeLimitError))throw err;break;}
+        const first=queue[0];
+        if(first.priority>2&&discovered>=limits.files*8)break;
+        if(first.priority>=0&&discovered>=limits.files*2&&Date.now()>deadline-Math.max(1000,limits.timeout*.65))break;
+        // An oversized src or src/vs recursive listing can otherwise spend
+        // most of the tree budget before we even discover the implementation.
+        const nodes=[queue.shift()];
+        while(first.priority===-2&&queue[0]?.priority===-2&&nodes.length<Math.min(limits.concurrency,limits.trees-treeRequests))
+          nodes.push(queue.shift());
+        const cap=Math.min(3*1024*1024,Math.floor((limits.treeBytes-treeBytes)/nodes.length));
+        const lists=await Promise.all(nodes.map(async node=>{
+          const relative=node.full.slice(scope.length),leaf=relative.split('/').at(-1);
+          const envelope=(relative==='src'&&meta.size>LARGE_REPO_KIB)||relative==='src/vs'||relative==='src/vs/workbench'||
+            (['packages','crates'].includes(leaf)&&leaf!==meta.name.toLowerCase());
+          try{
+            const subtree=await treeRequest(node.sha,!envelope,cap);
+            if(!subtree.truncated)return {rows:treeEntries(subtree,node.sha),deep:!envelope};
+          }catch(error){if(!(error instanceof SizeLimitError))throw error;}
+          if(!envelope)try{
+            const narrow=await treeRequest(node.sha,false,cap);
+            if(!narrow.truncated)return {rows:treeEntries(narrow,node.sha),deep:false};
+          }catch(error){if(!(error instanceof SizeLimitError))throw error;}
+          return null;
+        }));
+        for(let i=0;i<nodes.length;i++)if(lists[i]){
+          const {rows,deep}=lists[i],base=nodes[i].full+'/';
+          if(deep)add(rows,base);else descend(rows,base);
         }
+        if(discovered>=limits.files*8&&(first.priority===0||queue.every(n=>n.priority>first.priority)))break;
       }
     }
     report('rank','Ranking source files…',1,4);
@@ -254,23 +283,23 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     const canRead=e=>e.size<=limits.perFile||(limits.perFile>0&&core.canSamplePrefix?.(e.path));
     const sampling=candidates.length>Math.min(limits.files,limits.fetches)||candidates.reduce((n,e)=>n+(canRead(e)?readSize(e):0),0)>limits.bytes;
     const plan=core.readPlan(filesByPath.keys(),meta.name,sampling),iter=plan[Symbol.iterator]();
-    const take=n=>plan.planBatch?plan.planBatch(n):(()=>{const next=iter.next();return next.done?[]:[next.value];})();
+    const take=n=>plan.planBatch?plan.planBatch(n,true):(()=>{const next=iter.next();return next.done?[]:[next.value];})();
     const total=Math.min(candidates.length,limits.fetches);
     report('fetch','Reading files · 0 / '+total,0,total);
-    while(accepted<limits.files&&attempted<limits.fetches){
-      checkAbort();
-      // Prefer a useful verified map to launching another wave with almost no
-      // time left. A time-limited world is labelled and never cached.
-      if(accepted>0&&Date.now()>deadline-Math.min(1000,Math.floor(limits.timeout/4))){timeLimited=true;break;}
-      const want=Math.min(limits.concurrency,limits.files-accepted,limits.fetches-attempted);
-      const batch=take(want);if(!batch.length)break;
-      const selected=[];
-      for(const p of batch){
-        const e=filesByPath.get(p),size=readSize(e);
-        if(!canRead(e)||bytes+size>limits.bytes)continue;
-        bytes+=size;attempted++;selected.push({e,size,partial:size<e.size});
-      }
-      const pending=selected.map(async({e,size,partial})=>{
+    // Ordinarily observe whole ranked waves in plan order. If one source is
+    // slow, keep the other slots busy instead of blocking the rest of the map.
+    const active=new Map(),finished=new Map();
+    const capacity=Math.min(limits.files,total);
+    const reserve=sampling&&capacity>=32?Math.min(16,Math.floor(capacity/4)):0;
+    const releaseAt=deadline-Math.min(2500,limits.timeout/3);
+    let catchUp=false,exhausted=false;
+    async function waitUntil(pending,ms){
+      let tick;
+      try{return await Promise.race([pending.then(()=>true),new Promise(resolve=>{
+        tick=setTimeout(()=>resolve(false),Math.max(1,ms));
+      })]);}finally{clearTimeout(tick);}
+    }
+    async function readFile(e,size,partial){
         const url=RAW_ORIGIN+'/'+owner+'/'+repo+'/'+sha+'/'+e.path.split('/').map(encodeURIComponent).join('/');
         const data=await request(url,size,{raw:true,partial,originalSize:e.size});
         if(data.length!==size)throw Error('A file did not match its pinned tree entry. Try the local CLI.');
@@ -282,22 +311,57 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
           if(digestHex(digest)!==e.sha.toLowerCase())throw Error('A file did not match its pinned tree entry. Try the local CLI.');
         }
         return {e,data,partial};
-      });
-      let results;
-      try{results=await Promise.all(pending);}
-      catch(error){
-        controller.abort(error);await Promise.allSettled(pending);
-        if(controller.signal.reason===timeoutError&&accepted>0&&!signal?.aborted&&!quota){timeLimited=true;break;}
-        throw error;
-      }
-      for(const {e,data,partial} of results){
+    }
+    function collect(){
+      for(const [,result] of [...finished].sort(([i],[j])=>i-j)){
+        const {e,data,partial}=result;
         records.set(e.path,data);fileSizes.set(e.path,e.size);if(partial)partialFiles.add(e.path);
         const txt=core.readText(data,partial);if(txt!==null){accepted++;plan.observeText(e.path,txt);}
       }
-      plan.finishBatch?.();
-      report('fetch','Reading files · '+attempted+' / '+total,attempted,total);
+      finished.clear();plan.finishBatch?.();
     }
-    if(!timeLimited)checkAbort();else if(signal?.aborted)throw signal.reason;
+    while(true){
+      collect();
+      if(controller.signal.aborted){
+        if(controller.signal.reason!==timeoutError||signal?.aborted||quota)checkAbort();
+        timeLimited=true;break;
+      }
+      let room=Math.min(limits.concurrency-active.size,limits.files-accepted-active.size,limits.fetches-attempted);
+      // A single slow entry point can still reveal the most useful imports.
+      // Leave it a few slots, but release them before the overall deadline.
+      if(catchUp&&reserve&&active.size&&Date.now()<releaseAt){
+        const spare=capacity-reserve-attempted;
+        if(spare<=0){await waitUntil(Promise.race(active.values()),releaseAt-Date.now());continue;}
+        room=Math.min(room,spare);
+      }
+      while(room>0&&!exhausted){
+        const batch=take(room);if(!batch.length){exhausted=true;break;}
+        let launched=0;
+        for(const p of batch){
+          const e=filesByPath.get(p),size=readSize(e);
+          if(!canRead(e)||bytes+size>limits.bytes)continue;
+          bytes+=size;const id=attempted++;launched++;
+          const task=readFile(e,size,size<e.size)
+            .then(result=>finished.set(id,result),error=>controller.abort(error))
+            .finally(()=>active.delete(id));
+          active.set(id,task);room--;
+        }
+        if(!launched)plan.finishBatch?.();
+      }
+      if(!active.size)break;
+      if(catchUp)await Promise.race(active.values());
+      else catchUp=!await waitUntil(Promise.all(active.values()),Math.min(750,(deadline-Date.now())/4));
+      report('fetch','Reading files · '+(attempted-active.size)+' / '+total,attempted-active.size,total);
+    }
+    if(!timeLimited)checkAbort();else{
+      // Abort is a hard bound, not permission to publish a misleading map.
+      // Keep only bytes verified before it; never invent unfetched files.
+      await Promise.all(active.values());collect();
+      if(signal?.aborted)throw signal.reason;
+      if(quota)throw quota;
+      const useful=Math.min(8,limits.files,limits.fetches,candidates.filter(canRead).length);
+      if(accepted<useful)throw Error('The scan timed out before enough source files could be read for a useful map. Try again, choose a smaller folder, or use the local CLI.');
+    }
     report('build','Building the map…',3,4);
     const world=core.scan(records,{name:meta.name,commit:sha,maxFiles:limits.files,maxBytes:limits.bytes,perFile:limits.perFile,fileSizes,partialFiles});
     if(records.size<candidates.length||sampled||timeLimited){
@@ -310,7 +374,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     if(!world.files.length)throw Error('No supported text files fit the browser limits. Choose another repository or use the local CLI.');
     if(!timeLimited)checkAbort();else if(signal?.aborted)throw signal.reason;
     report('build','World ready.',4,4);
-    if(!timeLimited){cache.set(key,world);while(cache.size>3)cache.delete(cache.keys().next().value);}
+    if(!timeLimited&&!catchUp){cache.set(key,world);while(cache.size>3)cache.delete(cache.keys().next().value);}
     return world;
   }catch(error){controller.abort(error);throw error;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }

@@ -1,6 +1,6 @@
 # Recording the atlas
 
-The four repository clips and the guardian encounter are recordings from the
+The eight repository clips and the guardian encounter are recordings from the
 game canvas. Each pixel comes from the same renderer used by the playable
 worlds. The banner is an illustration.
 
@@ -24,7 +24,7 @@ for setup, headless Qt platform plugins and individual PNG or video exports.
 
 The recording contains:
 
-* **Four 768×432 animated world tours:** RepoQuest, Click (source-prioritized 80-file scan), LSD and Color.
+* **Eight 768×432 map-only animated world tours:** all eight gallery worlds, including Click’s source-prioritized 80-file scan.
 * **One 768×432 guardian encounter:** a real wrong answer holds the shield;
   three distinct verified answers break the seals. The recorder checks each against the actual scan, and that
   revisiting the cleared guardian does not award the quest twice.
@@ -44,7 +44,7 @@ FFprobe counts every decoded MP4 and WebM frame; Pillow decodes every GIF frame.
 Open the contact sheets and play the decoded files before replacing any media.
 The [capture manifest](capture-manifest.json) records the exact input and output
 hashes, dimensions, durations and guardian result. Keep the movies with the
-GitHub release; copy the GIF, five WebPs and gallery cards to their matching
+GitHub release; copy the GIF, nine WebPs and gallery cards to their matching
 paths. The annotated [legend crops](legend/sources.json) identify their own
 source scene and rectangle; they are game renders rather than separate sprite
 drawings.

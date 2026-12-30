@@ -15,8 +15,8 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = ("README.md", "README.zh-TW.md", "README.zh-CN.md", "README.ja.md", "README.ko.md")
-HERO = ("repoquest", "click", "lsd", "color")
-RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.0/demo.mp4"
+HERO = ("repoquest", "click", "lsd", "color", "branchweft", "giget", "pipenv", "pytest-xdist")
+RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4"
 
 
 def digest(path):
@@ -262,7 +262,7 @@ class Readmes(unittest.TestCase):
             self.assertEqual((card.stat().st_size,digest(card)),(manifest["bytes"][key],manifest["sha256"][key]))
         self.assertEqual(manifest["schema_version"],3)
         self.assertEqual(set(HERO),set(manifest["hero_worlds"]))
-        self.assertEqual(set(HERO),set(manifest["chapters"][:4]))
+        self.assertEqual(set(HERO[:6]),set(manifest["chapters"]))
         for key in ("demo.mp4","demo.webm"):
             self.assertGreater(manifest["bytes"]["release/"+key],0)
             self.assertRegex(manifest["sha256"]["release/"+key],r"^[a-f0-9]{64}$")

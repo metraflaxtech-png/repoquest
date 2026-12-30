@@ -115,8 +115,10 @@ def main():
         src = base / "Lantern"
         src.mkdir()
         for i, name in enumerate(("main", "flint", "wick", "tallow", "ember")):
-            rows = [f"def {name}_light():", f"    return {i}"] + ["# TODO: adjust"] * i
-            rows.extend(["# steady flame"] * (30 if i == 0 else i))
+            lines = (60, 36, 43, 48, 54)[i]
+            todos = (20, 12, 14, 16, 18)[i]
+            rows = [f"def {name}_light():", f"    return {i}"] + ["# TODO: adjust"] * todos
+            rows.extend(["# steady flame"] * (lines - len(rows)))
             (src / (name + ".py")).write_text("\n".join(rows) + "\n", encoding="utf-8")
         world = base / "map.html"
         subprocess.run([sys.executable, str(ROOT / "cli/repoquest"), str(src), "--no-history",

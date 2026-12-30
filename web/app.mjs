@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
 const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
 const showcase=$('showcase'),enter=$('enter-preview');
-let job=null,controller=null,currentWorld=null,stopPreview=null,retryTarget=null,retryTimer=null;
+let job=null,controller=null,currentWorld=null,stopPreview=null,retryTarget=null,retryTimer=null,invalidInput=false;
 const progressBar=$('scan-progress'),tokenField=$('scan-token'),retryButton=$('retry-scan');
 let tokenStorage=null;
 try{tokenStorage=window.sessionStorage;}catch{}
@@ -25,6 +25,7 @@ function reportProgress(message,{phase,done,total}={}){
   else if(phase==='build')progressBar.value=done===4?4:3;
 }
 function offerRetry(value,target,retryAt){
+  tokenField.closest('details').open=true;
   retryTarget={value,target};retryButton.hidden=false;
   const tick=()=>{
     const wait=Number.isFinite(retryAt)?Math.max(0,retryAt-Date.now()):0;
@@ -105,10 +106,14 @@ function enterShared(target){
 }
 async function openWorld(value, target=null){
   if(job)return;
-  resetRetry();job=new AbortController();launch.disabled=true;cancel.hidden=false;progressBar.hidden=false;progressBar.removeAttribute('value');
+  resetRetry();
+  let parsed;
+  try{parsed=parseRepo(target?.inputValue||target?.repository||value);}
+  catch(error){status.textContent=error.message;invalidInput=true;return;}
+  invalidInput=false;job=new AbortController();launch.disabled=true;cancel.hidden=false;progressBar.hidden=false;progressBar.removeAttribute('value');
   try {
     if(!window.RepoQuest?.mount)throw Error('The game runtime did not load. Reload this page or open a prebuilt world.');
-    const {owner,repo}=parseRepo(target?.repository||value), repository=owner+'/'+repo;
+    const {owner,repo}=parsed, repository=owner+'/'+repo;
     if(target && !target.fresh){
       status.textContent='Opening shared world…';
       const entries=await shelfReady;
@@ -129,7 +134,7 @@ async function openWorld(value, target=null){
     }
     let scope={repository,ref:null,path:null};
     const token=tokenField.value.trim();saveSessionToken(tokenStorage,token);
-    const scanned=await scanPublicWorld(target?.repository||value,{signal:job.signal,revision:target?.revision||null,
+    const scanned=await scanPublicWorld(target?.inputValue||target?.repository||value,{signal:job.signal,revision:target?.revision||null,
       ref:target?.ref||null,path:target?.path||null,token,progress:reportProgress,resolved:value=>{scope=value}});
     const github={repository,kind:'scan',...(scope.ref?{sourceRef:scope.ref}:{}),...(scope.path?{sourcePath:scope.path}:{})};
     const world={...scanned,repo:{...scanned.repo,github}};
@@ -145,6 +150,17 @@ async function openWorld(value, target=null){
     if(!job.signal.aborted&&err.name==='RateLimitError')offerRetry(value,target,err.retryAt);
   }finally{job=null;launch.disabled=false;cancel.hidden=true;progressBar.hidden=true}
 }
+// A pasted file, issue or pull-request URL cannot describe a repository
+// tree. Show the same validation hint immediately without starting a worker.
+input.addEventListener('input',()=>{
+  if(job)return;
+  const value=input.value.trim();
+  if(/^https:\/\/github\.com\/[^/]+\/[^/]+\/[^/]+/i.test(value)){
+    try{parseRepo(value);}
+    catch(error){status.textContent=error.message;invalidInput=true;return;}
+  }
+  if(invalidInput){status.textContent='';invalidInput=false;}
+});
 form.addEventListener('submit',event=>{event.preventDefault();openWorld(input.value)});
 function el(tag,cls,text){
   const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
@@ -170,7 +186,7 @@ async function gallery(){
 const shelfReady=gallery();
 try{
   const target=sharedTarget(location.search);
-  if(target){showcase.hidden=true;input.value=displayTarget(target);openWorld(input.value,target);}
+  if(target){showcase.hidden=true;input.value=target.inputValue||displayTarget(target);openWorld(input.value,target);}
   else feature();
 }catch(error){feature();status.textContent=error.message;}
 

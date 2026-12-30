@@ -455,6 +455,7 @@ _SOURCE_ROOTS = set('src source lib app cmd pkg crates packages compiler library
 _SAMPLE_FOLDERS = set('doc docs documentation example examples sample samples demo demos tutorial tutorials'.split())
 _TEST_FOLDERS = set('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches'.split())
 _PROJECT_FILES = set('Markdown Text YAML JSON TOML XML Config Make Docker CMake'.split())
+_AUXILIARY_FOLDERS = set('typings vscode-dts generated __generated__ codegen'.split())
 _ENTRY_STEMS = set('main __main__ index __init__ lib mod cli app'.split())
 
 
@@ -463,8 +464,11 @@ def _priority(path, lang, name):
     file=parts.pop(); root=parts[0] if parts else '.'
     stem=re.sub(r'\.[^.]+$', '', file)
     group='/'.join(parts[:2]) if root in ('crates','packages') and len(parts)>1 else root
+    if parts[:2]==['src','vs'] and len(parts)>2 and parts[2] in ('base','platform','editor','workbench'):
+        group='/'.join(parts[:3])
     entry=stem in _ENTRY_STEMS or stem==name or file=='go.mod'
-    if any(p in _SAMPLE_FOLDERS for p in parts) or lang in ('Markdown','Text'): tier=4
+    if re.search(r'\.d\.(?:ts|mts|cts)$|\.pyi$|[.-](?:gen|generated)\.[^.]+$',file) or any(p in _AUXILIARY_FOLDERS for p in parts): tier=5
+    elif any(p in _SAMPLE_FOLDERS for p in parts) or lang in ('Markdown','Text'): tier=4
     elif any(p in _TEST_FOLDERS for p in parts) or re.search(r'(?:^test[_-]|(?:[._-](?:spec|test))$)',stem): tier=2
     elif file=='go.mod': tier=0
     elif lang in _PROJECT_FILES: tier=3
@@ -482,7 +486,7 @@ class _ReadPlan:
         self.eligible_targets=set(); self.dirs=defaultdict(list); self.modules={}; self.hints=defaultdict(list)
         if not sampling:
             self.ordered.extend(sorted(self.left)); return
-        groups=[defaultdict(list) for _ in range(5)]
+        groups=[defaultdict(list) for _ in range(6)]
         key=str(name).strip().lower()
         for p,_,lang in entries:
             tier,group,not_entry,depth=_priority(p,lang,key)
