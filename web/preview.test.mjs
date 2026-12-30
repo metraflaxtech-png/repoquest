@@ -60,3 +60,16 @@ test('worker accepts one frame at a time and releases late bitmaps and pending r
   await assert.rejects(tour.seekTour(8),/unavailable/);
   assert.deepEqual(sent.map(r=>r.type),['init','frame','frame']);assert.equal(sent[1].time,3.25);
 });
+
+test('worker bitmaps are transferred directly and closed; unsupported contexts keep 2D fallback',()=>{
+  for(const supported of [true,false]){
+    const calls=[],source={close(){calls.push('close')}};
+    const hub={addEventListener(){},removeEventListener(){},setAttribute(){}};
+    const win={matchMedia:()=>({...hub,matches:true}),performance:{now:()=>0},setTimeout(){throw Error('paused preview must not schedule a frame')},clearTimeout(){}};
+    const controller={offthread:true,seekTour:()=>source,endTour(){calls.push('end')}};
+    const canvas={width:384,height:216,getContext(kind){calls.push(kind);return kind==='bitmaprenderer'?(supported?{transferFromImageBitmap(value){assert.equal(value,source);calls.push('transfer')}}:null):{drawImage(value){assert.equal(value,source);calls.push('draw')}}}};
+    const stop=previewLoop({canvas,controller,button:{...hub},viewport:{},doc:{...hub},win});
+    stop();
+    assert.deepEqual(calls,supported?['bitmaprenderer','transfer','close','end']:['bitmaprenderer','2d','draw','close','end']);
+  }
+});

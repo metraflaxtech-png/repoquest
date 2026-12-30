@@ -1,3 +1,4 @@
+import {ImportRoots} from './import-roots.mjs';
 // Deterministic world schema v1. Mirrored by skills/repoquest/scripts/scan.py.
 // This module is pure: no DOM, network, filesystem, source evaluation or timestamps.
 const types = {
@@ -10,7 +11,7 @@ const types = {
 };
 const ext = new Map(Object.entries(types).flatMap(([lang,list])=>list.split(' ').map(x=>[x,lang])));
 const names = new Map(Object.entries({makefile:'Make',dockerfile:'Docker',license:'Text',copying:'Text',
-  readme:'Text',changelog:'Text','go.mod':'Config',gemfile:'Ruby',rakefile:'Ruby','cmakelists.txt':'CMake',justfile:'Make'}));
+  readme:'Text',changelog:'Text','go.mod':'Config','go.work':'Config',gemfile:'Ruby',rakefile:'Ruby','cmakelists.txt':'CMake',justfile:'Make'}));
 const wordset = s=>new Set(s.split(' '));
 const skipDirs=wordset('node_modules vendor vendors target build dist out coverage __pycache__ env venv bower_components site-packages third_party generated');
 const skipFiles=wordset('package-lock.json npm-shrinkwrap.json composer.lock cargo.lock yarn.lock pnpm-lock.yaml go.sum poetry.lock uv.lock world.json lore.json repoquest.html');
@@ -90,7 +91,7 @@ function lex(source,lang) {
       }
     } if(strip(out)){clean.push(out);mask.push(bare)}
   }
-  return {clean,mask,todos};
+  return {clean,mask,todos,...(lang==='Go'?{constrained:/^\s*\/\/(?:go:build|\s*\+build)\s/m.test(source)}:{})};
 }
 // Python parser patterns use re.ASCII for declarations and most import statements.
 // JS's \s includes NBSP and other Unicode spaces: preserve the source scanner's contract.
@@ -226,11 +227,139 @@ const jsExt=['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.json'];
 const namespaceLang=new Set(['Java','C#','PHP']);
 // The sampler can resolve literal paths against the verified tree before another
 // file is fetched. Final graph edges are always resolved against mapped files.
-function resolvedImports(p,lang,facts,paths,dirs,packages,modules,goDefs=null){
+// Character offsets refer to masked source: literals and comments cannot define
+// variables, parentheses or blocks. Unclosed blocks end at the sampled prefix.
+function bindings(code,names,js,factories=new Set()){
+  const pairs=new Map(),braces=[],parents=new Map(),parens=[],stack=[],blocks=[];
+  const open='([{',close=')]}',ranges=new Map(),functions=[];
+  for(const m of code.matchAll(/[()[\]{}]/g)){
+    const c=m[0],i=m.index;
+    if(open.includes(c)){stack.push([c,i]);if(c==='(')parens.push(i);
+      if(c==='{'){parents.set(i,blocks.at(-1)??-1);blocks.push(i);braces.push(i)}}
+    else if(stack.at(-1)?.[0]===open[close.indexOf(c)]){
+      const [,start]=stack.pop();pairs.set(start,i);if(c==='}')blocks.pop();
+    }
+  }
+  const end=i=>i<0?code.length:pairs.get(i)??code.length;
+  function blockAt(pos){
+    let lo=0,hi=braces.length;while(lo<hi){const m=(lo+hi)>>1;if(braces[m]<pos)lo=m+1;else hi=m}
+    let b=braces[lo-1]??-1;while(b>=0&&end(b)<pos)b=parents.get(b);return b;
+  }
+  function add(n,a,b){if(!names.has(n))return;if(!ranges.has(n))ranges.set(n,[]);ranges.get(n).push([a,b])}
+  function next(i){while(i<code.length&&/\s/.test(code[i]))i++;return i}
+  function expr(i,jsExpr=false){
+    for(;i<code.length;i++){
+      const c=code[i];if(open.includes(c)){i=end(i);continue}
+      if(close.includes(c)||c===';'||c==='\n'||jsExpr&&c===',')break;
+    }return i;
+  }
+  function arrow(n,i){i=next(i);add(n,i,code[i]==='{'?end(i):expr(i,true))}
+  // Parameter lists can contain nested struct types or default expressions.
+  for(const a of parens){
+    const z=pairs.get(a);if(z===undefined)continue;
+    const lead=code.slice(Math.max(0,a-180),a),prev=/([A-Za-z_$][\w$]*)\s*$/.exec(lead)?.[1];
+    let b=next(z+1),isArrow=js&&code.startsWith('=>',b);
+    if(js){
+      if(['if','while','switch','for','with'].includes(prev)||!isArrow&&code[b]!=='{')continue;
+    }else{
+      if(!/\bfunc\s*(?:[A-Za-z_]\w*\s*)?$/.test(lead)&&!/\)\s*[A-Za-z_]\w*\s*$/.test(lead))continue;
+      if(code[b]!=='{'){const at=code.indexOf('{',b);if(at<0||at-b>1000||/[;=]/.test(code.slice(b,at)))continue;b=at}
+    }
+    if(!isArrow)functions.push([b,end(b)]);
+    const parts=code.slice(a+1,z).split(',');
+    for(const part of parts){
+      const m=/^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)(?=\s|[:,=]|$)/.exec(part);
+      if(m){if(isArrow)arrow(m[1],b+2);else add(m[1],b,end(b))}
+      if(js&&/^\s*\{/.test(part)){
+        for(const name of names)if(new RegExp('(?:^|[,{])\\s*'+name+'\\s*(?=[,}=]|$)').test(part))
+          {if(isArrow)arrow(name,b+2);else add(name,b,end(b))}
+      }
+    }
+  }
+  if(js){
+    for(const m of code.matchAll(/\b(require)\s*=>/g))arrow(m[1],m.index+m[0].length);
+    for(const m of code.matchAll(/\b(const|let|var|class|function)\s+(require)\b/g)){
+      let b=blockAt(m.index);
+      if(m[1]==='const'&&b<0){
+        const init=/^\s*=\s*([A-Za-z_$][\w$]*)\s*\(\s*import\s*\.\s*meta\s*\.\s*url\s*\)\s*(?:;|$)/.exec(code.slice(m.index+m[0].length));
+        if(init&&factories.has(init[1]))continue;
+      }
+      if(m[1]==='var'){b=-1;for(const [a,z] of functions)if(a<m.index&&z>m.index&&a>b)b=a}
+      add(m[2],b,end(b));
+    }
+  }else{
+    for(const m of code.matchAll(/:=|\bvar\s+([A-Za-z_]\w*)/g)){
+      const lhs=m[1]?[m[1]]:[];let j=m.index-1;
+      if(!lhs.length)while(j>=0){
+        while(j>=0&&/\s/.test(code[j]))j--;const z=j+1;while(j>=0&&/\w/.test(code[j]))j--;
+        if(j+1===z)break;lhs.push(code.slice(j+1,z));while(j>=0&&/\s/.test(code[j]))j--;
+        if(code[j]!==',')break;j--;
+      }
+      if(!lhs.some(n=>names.has(n)))continue;
+      const b=blockAt(m.index),right=m.index+m[0].length;
+      let start=expr(right),until=end(b);
+      const stmt=code.slice(Math.max(code.lastIndexOf(';',m.index-1),code.lastIndexOf('\n',m.index-1),b)+1,m.index);
+      if(/\b(?:if|for|switch)\b/.test(stmt)){
+        // The body of a short control statement is a narrower scope than
+        // its enclosing function. The header's binding is not file-wide.
+        const body=code.indexOf('{',code[start]===';'?start:right);
+        if(body>=0&&body<until){until=end(body);if(start>body)start=body}
+      }
+      for(const n of lhs)add(n,start,until);
+    }
+  }
+  return (n,i)=>ranges.get(n)?.some(([a,b])=>a<=i&&i<=b)??false;
+}
+
+const jsCache=new WeakMap();
+function literalJS(facts){
+  if(jsCache.has(facts))return jsCache.get(facts);
+  const code=facts.clean.join('\n'),mask=facts.mask.join('\n'),found=[];
+  const factories=new Set();
+  for(const m of code.matchAll(/(?:^|\n)\s*(import)\s*\{([^}]*)\}\s*from\s*(["'])(?:node:)?module\3/g)){
+    if(!mask.slice(m.index,m.index+m[0].indexOf('{')).includes('import'))continue;
+    for(const item of m[2].split(',')){
+      const f=/^\s*createRequire(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/.exec(item);
+      if(f)factories.add(f[1]??'createRequire');
+    }
+  }
+  const shadows=/\brequire\b/.test(mask)?bindings(mask,new Set(['require']),true,factories):()=>false;
+  const pattern=ascii(/\b(from|import|require)\s*(\(\s*)?(["'])([^"'\r\n\\]+)\3/g);
+  for(const m of code.matchAll(pattern)){
+    if(!mask[m.index]?.trim()||m[1]==='require'&&shadows('require',m.index))continue;
+    let before=m.index-1;while(before>=0&&/\s/.test(mask[before]))before--;
+    if(before>=0&&'.#$'.includes(mask[before]))continue;
+    if(m[1]==='require'&&!m[2]||m[1]==='from'&&m[2])continue;
+    if(m[2]){
+      // A static first argument must end here, not continue as a concatenation.
+      let j=m.index+m[0].length;while(j<code.length&&/\s/.test(code[j]))j++;
+      if(mask[j]!==')'&&!(m[1]==='import'&&mask[j]===','))continue;
+    }
+    found.push([m[4],m[1]==='require'?'require':'import']);
+  }
+  jsCache.set(facts,found);return found;
+}
+// A package qualifier is an identifier, not a field in an expression like
+// obj.util.Value. Inspect masked source across line breaks after a dot.
+function* goSelectors(code){
+  for(const m of code.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)/g)){
+    let before=m.index-1;while(before>=0&&/\s/.test(code[before]))before--;
+    if(before<0||code[before]!=='.')yield m;
+  }
+}
+function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nominate=null){
   const d=directory(p),hits=new Set();
+  if(lang==='JavaScript'||lang==='TypeScript'){
+    for(const [ref,kind] of literalJS(facts)){
+      const q=roots.jsFile(p,ref,kind,nominate);if(q&&paths.has(q))hits.add(q);
+    }return hits;
+  }
   const choose=cs=>{for(const c of cs)if(paths.has(c)){hits.add(c);return true}return false};
   const py=(base,module)=>{const t=module?join(base,module.split('.').join('/')):base||'.';return choose([t+'.py',t+'.pyi',join(t,'__init__.py'),join(t,'__init__.pyi')])};
-  const seenGoDirs=new Set(),goAliases=new Map();let goBlock=false;
+  const seenGoDirs=new Set(),goAliases=new Map(),selectors=new Map();let goBlock=false;
+  if(lang==='Go'&&nominate)for(const m of goSelectors(facts.mask.join('\n'))){
+    if(!selectors.has(m[1]))selectors.set(m[1],new Set());selectors.get(m[1]).add(m[2].toLowerCase());
+  }
   for(let i=0;i<facts.clean.length;i++){
     const line=facts.clean[i],bare=facts.mask[i];
     function* codeMatches(pattern){for(const m of line.matchAll(ascii(pattern)))if(strip(bare[m.index]||''))yield m}
@@ -239,25 +368,34 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,modules,goDefs=null){
       if(m){const level=/^\.*/.exec(m[1])[0].length,base=level?join(d,...Array(Math.min(1025,Math.max(0,level-1))).fill('..')):'',mod=m[1].slice(level);
         for(const part of m[2].replace(/^[() ]+|[() ]+$/g,'').split(',')){const v=/^[A-Za-z_]\w*/.exec(strip(part));const sub=(mod?mod+'.':'')+(v?v[0]:'');if(!v||(!py(base,sub)&&!(!level&&py('src',sub)))){if(!py(base,mod)&&!level)py('src',mod)}}
       }else{const m=plainPyImport.exec(line);if(m)for(const part of m[1].split(',')){const v=/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/.exec(strip(part));if(v&&!py('',v[0]))py('src',v[0])}}
-    }else if(lang==='JavaScript'||lang==='TypeScript'){
-      for(const m of codeMatches(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["'](\.{1,2}(?:\/[^"'\r\n]*)?)["']/g)){
-        const base=join(d,m[1]),cs=[base,...jsExt.map(x=>base+x),...jsExt.map(x=>join(base,'index'+x))];if(base.endsWith('.js'))cs.push(base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx');choose(cs);
-      }
     }else if(lang==='Go'){
-      if(/^\s*import\s*\(/.test(line))goBlock=true;
-      if(goBlock||/^\s*import\s/.test(line))for(const m of line.matchAll(/["\x60]([^"\x60]+)["\x60]/g)){
-        for(const [md,mod]of modules)if(m[1]===mod||m[1].startsWith(mod+'/')){
-          const dest=join(md,m[1].slice(mod.length).replace(/^\/+/,'')),dir=dest==='.'?'':dest;
-          if(goDefs){
-            const decl=goDefs.get(dir);if(!decl||decl.names.size!==1)continue;
-            const prefix=line.slice(0,m.index).trim().replace(/^import(?:\s+|$)/,'').trim();
-            const alias=prefix||[...decl.names][0];if(alias!=='_'&&/^[A-Za-z_]\w*$/.test(alias))goAliases.set(alias,decl.symbols);
-          }else if(!seenGoDirs.has(dir)){
-            // Candidate reads only. Final links require a matching selector.
-            seenGoDirs.add(dir);for(const q of dirs.get(dir)||[])if(q.endsWith('.go')&&!q.endsWith('_test.go')&&q!==p)hits.add(q);
+      if(/^\s*import\s*\(/.test(bare))goBlock=true;
+      if(goBlock||/^\s*import(?:\s|$)/.test(bare))for(const m of line.matchAll(/["`]([^"`]+)["`]/g)){
+        const dir=roots.goDir(p,m[1],nominate);if(dir===null)continue;
+        const prefix=line.slice(0,m.index).trim().replace(/^import(?:\s*\()?\s*/,'').trim();
+        if(goDefs){
+          const decl=goDefs.get(dir);if(!decl||decl.names.size!==1)continue;
+          for(const q of decl.initializers)if(q!==p)hits.add(q);
+          if(decl.sole&&decl.sole!==p)hits.add(decl.sole);
+          const alias=prefix||[...decl.names][0];if(alias!=='_'&&/^[A-Za-z_]\w*$/.test(alias))goAliases.set(alias,decl.symbols);
+        }else if(!seenGoDirs.has(dir)){
+          // Candidate reads only. The final graph needs a declaration,
+          // a package initializer or a unique unconditional package file.
+          seenGoDirs.add(dir);
+          let files=(dirs.get(dir)||[]).filter(q=>q.endsWith('.go')&&!q.endsWith('_test.go')&&q!==p);
+          if(nominate&&files.length>3){
+            const refs=selectors.get(prefix||m[1].split('/').at(-1))||[];
+            const score=q=>{const stem=q.slice(q.lastIndexOf('/')+1,-3).toLowerCase().replaceAll('_','');
+              let s=/^(?:types|interface|constants|features|register|config)$/.test(stem)?2:0;
+              if(stem==='doc'||stem.includes('generated')||stem.endsWith('.pb'))return -2;
+              for(const sym of refs)if(stem.length>=3&&sym.length>=3&&(sym.startsWith(stem)||stem.startsWith(sym)))s=5;
+              return s;
+            };
+            files=files.map(q=>[q,score(q)]).sort((a,b)=>b[1]-a[1]||compare(a[0],b[0])).slice(0,3).map(r=>r[0]);
           }
+          for(const q of files)hits.add(q);
         }
-      }if(goBlock&&line.includes(')'))goBlock=false;
+      }if(goBlock&&bare.includes(')'))goBlock=false;
     }else if(lang==='Rust'){
       const stem=p.slice(p.lastIndexOf('/')+1).slice(0,-3),parent=['main','lib','mod'].includes(stem)?d:join(d,stem);
       const m=/\bmod\s+([A-Za-z_]\w*)\s*;/.exec(bare);if(m){const base=join(parent,m[1]);choose([base+'.rs',join(base,'mod.rs')])}
@@ -287,26 +425,40 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,modules,goDefs=null){
       }
     }
   }
-  if(goAliases.size)for(const bare of facts.mask)for(const m of bare.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*([A-Z]\w*)/g)){
-    const defs=goAliases.get(m[1])?.get(m[2]);if(defs?.size===1)for(const q of defs)if(q!==p)hits.add(q);
+  if(goAliases.size){
+    const code=facts.mask.join('\n'),shadows=bindings(code,new Set(goAliases.keys()),false);
+    for(const m of goSelectors(code)){
+      const defs=goAliases.get(m[1])?.get(m[2]);
+      if(defs?.size===1&&!shadows(m[1],m.index))for(const q of defs)if(q!==p)hits.add(q);
+    }
   }
   return hits;
 }
-function edges(rows,source){
-  const paths=new Set(rows.map(r=>r.path)),dirs=new Map(),packages=new Map(),modules=new Map(),goDefs=new Map();
+const depth=line=>(line.match(/[({\[]/g)||[]).length-(line.match(/[)}\]]/g)||[]).length;
+function edges(rows,source,knownPaths=null){
+  const paths=new Set(rows.map(r=>r.path)),dirs=new Map(),packages=new Map(),roots=new ImportRoots(knownPaths??paths),goDefs=new Map();
+  const goFiles=new Map();
+  for(const p of roots.tree)if(p.endsWith('.go')&&!p.endsWith('_test.go')){const d=directory(p);goFiles.set(d,(goFiles.get(d)||0)+1)}
   let budget=2_000_000,limited=false;const utf8=new TextEncoder(),widths=new Map(rows.map(r=>[r.path,utf8.encode(r.path).length]));
   const append=(map,key,val)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(val)};
   for(const r of rows){
     const p=r.path,d=directory(p),lang=r.language;append(dirs,d,p);
-    if(p.slice(p.lastIndexOf('/')+1)==='go.mod'){
-      for(const line of source.get(p).clean){const m=/^\s*module\s+["']?([^\s"']+)/.exec(line);if(m){modules.set(d,m[1]);break}}
-    }
+    roots.observe(p,source.get(p).clean);
     if(lang==='Go'&&!p.endsWith('_test.go')){
-      if(!goDefs.has(d))goDefs.set(d,{names:new Set(),symbols:new Map()});
+      if(!goDefs.has(d))goDefs.set(d,{names:new Set(),symbols:new Map(),initializers:new Set(),sole:null});
       const index=goDefs.get(d);
-      for(const line of source.get(p).mask){
+      const unconditional=!source.get(p).constrained&&!/_(?:aix|android|darwin|dragonfly|freebsd|illumos|ios|js|linux|netbsd|openbsd|plan9|solaris|wasip1|windows|386|amd64|arm(?:64)?|loong64|mips\w*|ppc\w*|riscv\w*|s390x|sparc\w*|wasm)\.go$/.test(p);
+      if(unconditional&&goFiles.get(d)===1)index.sole=p;
+      let group=false,nesting=0;for(const line of source.get(p).mask){
+        if(unconditional&&/^func\s+init\s*\(\s*\)/.test(line))index.initializers.add(p);
+        if(group&&nesting>0){nesting+=depth(line);continue}
         let m=/^package\s+(\w+)/.exec(line);if(m)index.names.add(m[1]);
-        m=/^(?:type|func|var|const)\s+([A-Z]\w*)\b/.exec(line);if(!m)continue;
+        if(/^(?:const|var|type)\s*\(\s*$/.test(line)){group=true;continue}
+        if(group&&/^\s*\)/.test(line)){group=false;continue}
+        // In grouped declarations skip nested expressions and type bodies; a
+        // field of a struct inside a type block is not a package export.
+        if(group)nesting+=depth(line);
+        m=group?/^\s+([A-Z]\w*)\b/.exec(line):/^(?:type|func|var|const)\s+([A-Z]\w*)\b/.exec(line);if(!m)continue;
         if(!index.symbols.has(m[1]))index.symbols.set(m[1],new Set());index.symbols.get(m[1]).add(p);
       }
     }
@@ -319,7 +471,7 @@ function edges(rows,source){
     }
   }
   for(const row of rows){
-    const p=row.path,hits=resolvedImports(p,row.language,source.get(p),paths,dirs,packages,modules,goDefs);
+    const p=row.path,hits=resolvedImports(p,row.language,source.get(p),paths,dirs,packages,roots,goDefs);
     for(const q of [...hits].sort(compare)){
       const cost=widths.get(p)+widths.get(q)+32;
       if(row.imports.length>=64||cost>budget){limited=true;continue}

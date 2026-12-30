@@ -1,6 +1,6 @@
 // Draw the overworld, its inhabitants, guardian encounters and tour frames.
 import { H, W, canvasText, clamp, cut, leaf, list, noise, rect, sprite } from './shared.mjs';
-import { BODIES, HEADS } from './styles.mjs';
+import { BODIES, HEADS, provincePalette } from './styles.mjs';
 import { npcPos, roadRadius, streets } from './layout.mjs';
 import { guardian } from './guardians.mjs';
 
@@ -262,29 +262,9 @@ function building(c,o,t,p,night,baked=false){
       rect(c,wx-3,y-9,7,9,'#926d4c');rect(c,wx-4,y-8,9,6,'#a9835b');
       rect(c,wx-4,y-7,9,1,dark);rect(c,wx-4,y-4,9,1,dark);break;
   }
-  if(o.entry){
-    const cx=x-half+2,cy=top-12;
-    // The entry keep has a visible local skyline, not just another flag.
-    // Highland stone and an open clock lantern; in an orchard, a sun mill
-    // with ivory canvas, four lattice sails, and a copper stair pavilion.
-    if(fired){
-      rect(c,cx-5,cy-7,11,22,edge);rect(c,cx-4,cy-6,8,20,m.rockLight);
-      roof(c,cx,cy-6,6,8,'dome',colors);rect(c,cx-3,cy+4,3,6,dark);
-      for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
-        rect(c,cx+dx*i,cy+dy*i,2,2,dark);
-        if(i>=5){const side=dx*dy;rect(c,cx+dx*i+(side>0?-2:1),cy+dy*i,3,2,i%3?'#f4d7a3':m.timber);}
-      }
-      rect(c,cx-1,cy-1,4,4,dark);rect(c,cx,cy,2,2,light);
-    }else{
-      rect(c,cx-5,cy-3,12,21,edge);rect(c,cx-4,cy-4,8,20,m.rockLight);
-      for(const d of [-5,4]){rect(c,cx+d,cy-10,3,9,dark);rect(c,cx+d,cy-10,2,2,light);}
-      rect(c,cx-2,cy-8,5,7,m.timber);rect(c,cx-1,cy-7,3,4,'#f5ca79');
-      roof(c,cx+1,cy-9,7,13,'spire',colors);
-      rect(c,cx+1,cy-28,1,7,edge);rect(c,cx+2,cy-28,9,2,light);rect(c,cx+2,cy-26,6,2,mid);
-      rect(c,cx-2,cy+2,6,6,dark);rect(c,cx-1,cy+3,4,4,'#f3dfaa');rect(c,cx+1,cy+3,1,2,dark);
-    }
-
-  }
+  // The arrival address remains an ordinary, walkable lodge. Its skyline
+  // repeats the emblem at the district quay without covering the doorway.
+  if(o.entry)worldLandmark(c,x,top-7,o.r.landscape.landmark,p);
   if(role==='castle'){const cx=x+half-7,cy=top-16;
     rect(c,cx-1,cy,5,9,wallShadow);rect(c,cx-2,cy,7,2,dark);}
   guildSign(c,o);
@@ -303,32 +283,36 @@ function lodgeLife(c,o,t){
   }else if(role==='castle')smoke(c,x+half-6,top-17,t,s,2);
   else if(role==='house'&&design%5===3)smoke(c,x-half+4,top-16-design%7,t,s);
 }
-// Rasterize static masonry and a keeper's few animation cels only on a miss.
-// A single bounded sheet per running world avoids hundreds of tiny canvases.
-// Headless drawing without OffscreenCanvas follows exactly the same paint code.
-const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20]};
-function tileSheet(s){
-  const cols=12,rows=12,tw=72,th=88,aw=cols*tw,ah=rows*th;
+// Blitting from a large sheet while other cels are being added forces some
+// canvases to snapshot the entire sheet between actors. Keep small, immutable
+// plates instead. The ring bounds retained pixels and closes evicted bitmaps.
+const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20],p:[25,50,24,29]};
+function clearTiles(s){
+  if(!s.tiles)return;
+  for(const image of s.tiles.images.values())image.close?.();
+  s.tiles=null;
+}
+function releaseArt(s){
+  clearTiles(s);s.ground?.image?.close?.();s.depth?.backImage?.close?.();s.depth?.frontImage?.close?.();
+  s.ground=null;s.depth=null;
+}
+function tileSheet(s,context){
   if(!s.c.canvas||typeof OffscreenCanvas==='undefined')return null;
   if(!s.tiles||s.tiles.theme!==s.theme){
-    const canvas=new OffscreenCanvas(aw,ah),ctx=canvas.getContext('2d');
-    if(!ctx)return null;
-    s.tiles={theme:s.theme,canvas,ctx,keys:new Map(),slots:[],cursor:0};
+    clearTiles(s);s.tiles={theme:s.theme,images:new Map(),slots:[],cursor:0};
   }
   const pool=s.tiles;
   return (key,x,y,draw)=>{
-    let i=pool.keys.get(key);
-    if(i===undefined){
-      i=pool.cursor;pool.cursor=(i+1)%(cols*rows);
-      if(pool.slots[i]!==undefined)pool.keys.delete(pool.slots[i]);
-      pool.slots[i]=key;pool.keys.set(key,i);
-      const px=i%cols*tw,py=Math.floor(i/cols)*th;
-      pool.ctx.setTransform(1,0,0,1,px,py);pool.ctx.clearRect(0,0,tw,th);
-      draw(pool.ctx);
+    const [l,u,w,h]=TILE_CLIP[key[0]];let image=pool.images.get(key);
+    if(!image){
+      const plate=new OffscreenCanvas(w,h),g=plate.getContext('2d');
+      g.setTransform(1,0,0,1,-l,-u);draw(g);
+      image=typeof plate.transferToImageBitmap==='function'?plate.transferToImageBitmap():plate;
+      const old=pool.slots[pool.cursor];
+      if(old!==undefined){pool.images.get(old).close?.();pool.images.delete(old);}
+      pool.slots[pool.cursor]=key;pool.cursor=(pool.cursor+1)%160;pool.images.set(key,image);
     }
-    // Don't blend an entire transparent tile to move a nine-pixel portal.
-    const [l,u,w,h]=TILE_CLIP[key[0]];
-    s.c.drawImage(pool.canvas,i%cols*tw+l,Math.floor(i/cols)*th+u,w,h,x-36+l,y-74+u,w,h);
+    context().drawImage(image,x-36+l,y-74+u);
   };
 }
 const DYES=['#975754','#5678a4','#735690','#358477','#9f6f38','#5f7963','#a35779','#5c7281'];
@@ -343,14 +327,12 @@ const materialCache=new WeakMap();
 function materials(r,p){
   let cache=materialCache.get(r);if(!cache){cache=new WeakMap();materialCache.set(r,cache);}
   let m=cache.get(p);if(m)return m;
-  const l=r.landscape,native=p.sea==='#2d7580',land=r.bio,wood=land===0&&native;
+  const l=r.landscape,native=p.native??(p.sea==='#2d7580'),land=r.bio,wood=land===0&&native;
   m={ground:wood?l.turf:p.grass[land],low:wood?l.shadow:p.grassDark[land],
     rim:land===1?'#edf2e6':land===2?'#f0cf94':p.sand,leaf:wood?l.leaf:p.leaf,
     crown:wood?l.crown:p.crown,tip:wood?l.tip:p.tip,stone:native?l.rock:p.cliff,
     rockLight:native?l.stone:p.sand,timber:native?l.timber:p.cliff,
-    path:land===0&&native&&l.tree==='fir'?'#abb1a0':p.path,
-    pathRim:land===0&&native&&l.tree==='fir'?'#83948b':p.pathDark,
-    pathSun:land===0&&native&&l.tree==='fir'?'#c9ccb3':p.pathLight};
+    path:p.path,pathRim:p.pathDark,pathSun:p.pathLight};
   cache.set(p,m);return m;
 }
 function shoreline(c,r,p,cam){
@@ -385,6 +367,18 @@ function bed(c,r,a,p,x,y,t){
   // ribbons and cobbles read as connected materials from walking height.
   const n=noise(x>>4,y>>4,a.seed),v=noise(x>>5,y>>5,a.seed^72);
   x+=2+(n&7);y+=3+(n>>>4&7);
+  if(v%5===0){ // Cached, low-contrast patterned substrate under district props.
+    const texture=r.landscape.texture;
+    if(texture==='furrows'){for(let i=0;i<3;i++)rect(c,x-5+i*4,y-i,2,4,m.low);}
+    if(texture==='terraces'){rect(c,x-7,y,8,1,m.low);rect(c,x+1,y-2,6,2,m.low);rect(c,x-6,y+2,9,1,m.rim);}
+    if(texture==='cloud'){rect(c,x-6,y,12,2,m.rockLight);rect(c,x-3,y-2,6,3,m.rockLight);}
+    if(texture==='mosaic'){rect(c,x-6,y-1,5,3,m.low);rect(c,x+1,y-1,4,3,m.rockLight);rect(c,x-2,y+3,5,2,m.low);}
+    if(texture==='tidal'){rect(c,x-6,y,13,1,m.low);rect(c,x-4,y+2,7,1,p.wave);rect(c,x+4,y-2,4,1,m.low);}
+    if(texture==='strata'){for(let i=0;i<3;i++)rect(c,x-7+2*i,y-i*2,12-i*2,1,i===1?m.rockLight:m.low);}
+    if(texture==='fissures'){for(let i=0;i<4;i++)rect(c,x-6+i*3,y+(i%2),4,1,m.low);}
+    if(texture==='planks'){for(let i=0;i<3;i++)rect(c,x-5,y-3+i*3,10,1,m.low);rect(c,x-4,y-2,1,5,m.low);}
+    return;
+  }
   if(bio===2||bio===1){if(n%3===0)drift(c,x,y,n,m,bio===1);
     else if(n%13===0)boulder(c,x,y,m,bio===1);return;}
   if(bio===3||bio===5){if(v%4===0){
@@ -647,7 +641,64 @@ function civic(c,x,y,kind,p,t){
     roof(c,x,y-25,10,8,'gable',[ink,tile,'#a8bed0']);pole(10,34,'#c48359');
   }
 }
-function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);civic(c,x,y,r.bio,p,t);
+// Eight masonry silhouettes, drawn in game pixels. Even without colour the
+// balloon, sails, beacon and switchback keep have different skylines.
+function worldLandmark(c,x,y,kind,p){
+  const l=p.province,ink=p.ink,stone=l?l.stone:p.sand,rock=l?l.rock:p.cliff,
+    metal=l?l.timber:p.shade,white='#f8eaca',gold='#eeb85e';
+  const b=(dx,dy,w,h,col)=>rect(c,x+dx,y+dy,w,h,col);
+  if(kind==='skyport'){
+    // Passenger capsule hanging beneath a striped lifting envelope.
+    b(-10,-27,20,3,ink);b(-14,-24,28,4,ink);b(-16,-20,32,7,ink);b(-12,-13,24,3,ink);
+    b(-9,-26,18,2,white);b(-13,-23,26,4,'#bd916d');b(-15,-19,30,5,'#dbb988');b(-10,-14,20,3,'#a87561');
+    for(const d of [-7,0,7]){b(d-1,-24,3,12,'#f1dbab');b(d,-25,1,14,white);}
+    for(const d of [-8,7])b(d,-11,1,6,ink);
+    b(-10,-6,20,2,ink);b(-8,-4,16,4,metal);b(-6,-4,11,1,gold);b(-1,-7,3,2,white);
+  }else if(kind==='pagoda'){
+    // Tiled eaves with turned-up ends and a gilded finial.
+    for(let i=0;i<3;i++){const h=6+i*5,yy=-18+i*7;
+      b(-h+3,yy,2*h-6,6,stone);for(const d of [-h+4,0,h-5])b(d,yy,2,6,metal);
+      b(-h-2,yy-2,2*h+4,3,ink);b(-h+1,yy-4,2*h-2,2,'#3c776e');
+      b(-h+5,yy-6,2*h-10,2,p.crown);b(-h-3,yy-4,2,3,gold);b(h+1,yy-4,2,3,gold);}
+    b(-1,-30,2,6,metal);b(-2,-27,4,2,gold);b(-15,0,30,2,rock);
+  }else if(kind==='amphitheatre'){
+    // A crescent of fluted arches around a stepped stage.
+    for(let i=0;i<7;i++){const dx=-16+i*5,dy=-8-Math.abs(i-3)*3;
+      b(dx,dy,4,-dy,rock);b(dx,dy,2,-dy,stone);b(dx-1,dy-2,6,3,white);if(i<6)b(dx+3,dy,4,3,stone);}
+    for(let i=0;i<3;i++)b(-9-i*3,-4+2*i,18+i*6,2,i%2?rock:stone);
+    for(const d of [-15,15]){b(d,-29,1,10,metal);b(d+1,-28,5,4,'#a5698b');}
+  }else if(kind==='icefort'){
+    for(let i=0;i<9;i++){const w=18-i*2;b(-w,-2*i,2*w+1,3,i>5?'#eff3ed':rock);b(-w,-2*i,w,2,stone);}
+    for(const d of [-12,4]){b(d,-20,8,19,rock);b(d+1,-18,3,17,stone);
+      for(let i=0;i<3;i++)b(d-1+i*3,-23,2,4,white);b(d+3,-16,2,5,ink);}
+    b(-4,-27,9,17,metal);b(-5,-29,11,4,stone);b(-3,-31,2,5,white);b(2,-31,2,5,white);
+    b(-3,-7,6,8,ink);
+  }else if(kind==='furnace'){
+    for(const [dx,h] of [[-13,16],[-6,27],[7,22]]){b(dx,-h,6,h,metal);b(dx+1,-h,2,h,rock);
+      b(dx-1,-h-2,8,3,stone);b(dx,-h-3,6,1,'#f2c277');}
+    b(-15,-10,30,11,ink);b(-13,-13,26,3,rock);b(-11,-11,23,10,metal);
+    for(const d of [-8,0,7]){b(d,-8,5,8,ink);b(d+1,-6,3,6,'#da7744');b(d+1,-3,2,3,gold);}
+  }else if(kind==='harbor'){
+    b(-18,-2,36,3,metal);for(const d of [-15,-6,9,15])b(d,-1,2,4,rock);
+    // Naked rigging and an asymmetric sail frame the loading crane.
+    b(-3,-27,2,24,ink);b(-4,-26,3,2,gold);
+    for(let i=0;i<9;i++)b(-2,-23+i*2,2+i,2,i%3?white:stone);
+    b(-13,-18,2,15,metal);for(let i=0;i<6;i++)b(-12,-16+i*2,1+i,2,rock);
+    b(-15,-6,23,3,p.ink);b(-12,-3,18,2,rock);
+    b(12,-20,3,18,metal);b(6,-21,12,3,rock);b(7,-18,1,7,ink);b(5,-12,4,3,gold);
+  }else if(kind==='lighthouse'){
+    b(-14,-2,29,4,rock);b(-9,-6,19,5,stone);
+    for(let i=0;i<5;i++){const w=4+Math.floor(i/2);b(-w,-22+i*4,w*2+1,4,i%2?'#ad6950':white);}
+    b(-8,-24,17,3,ink);b(-6,-30,13,6,metal);b(-4,-29,3,4,gold);b(0,-29,4,4,white);
+    b(-8,-31,16,2,ink);b(-5,-33,10,2,'#b56b51');b(-1,-35,2,3,gold);b(-2,-6,4,5,metal);
+  }else{
+    b(-7,-18,15,19,metal);b(-5,-17,10,18,stone);b(-8,-19,17,3,ink);b(-5,-22,11,4,rock);
+    for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
+      b(dx*i,-14+dy*i,2,2,metal);if(i>=5)b(dx*i+(dx*dy>0?-2:1),-14+dy*i,3,2,i%3?white:rock);}
+    b(-2,-16,5,5,gold);b(-1,-15,2,2,metal);b(-2,-4,5,5,ink);
+  }
+}
+function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);if(r.arrival)worldLandmark(c,x,y,r.landscape.landmark,p);else civic(c,x,y,r.bio,p,t);
   // A direction board at the quay, never on a traversable lane.
   rect(c,r.x+33,r.gate-14,2,11,p.cliff);rect(c,r.x+29,r.gate-15,10,4,p.ink);
   rect(c,r.x+30,r.gate-14,8,2,p.sand);rect(c,r.x+38,r.gate-14,2,1,p.sand);
@@ -677,28 +728,28 @@ function bird(c,x,y,t,seed){
   rect(c,x-1,y,4,1,'#f2e4c0');rect(c,x+2,y+1,2,1,'#b09d86');
   for(const side of [-1,1]){rect(c,x+side*2,y+up-1,2,1,'#e7dabc');rect(c,x+side*4,y+up-2,2,1,'#aeb49e');}
 }
-function ambient(c,a,r,t,near,actors,night,p){
+function ambient(context,a,r,t,near,actors,night,p){
   const seed=noise(r.id,52,a.seed);
   // Visitors are scenery, not keepers. They keep to the public quay and
   // never intercept a door, interaction, or pathfinding hit test.
   const distance=Math.max(2,r.w-86),phase=(t*(6+r.id%4)+seed%distance)%(distance*2);
   const vx=r.x+42+Math.min(phase,2*distance-phase),vy=r.gate+2;
   if(near(vx,vy)){const facing=phase<distance?1:-1;
-    actors.push({y:vy,draw:()=>{const stride=Math.floor(t*3)%2;
+    actors.push({y:vy,draw:()=>{const c=context(),stride=Math.floor(t*3)%2;
       rect(c,vx-4,vy,9,2,p.grassDark[r.bio]);rect(c,vx-3,vy-3+stride,2,4,'#665545');
       rect(c,vx+1,vy-2-stride,2,4,'#665545');rect(c,vx-3,vy-9,7,7,DYES[(r.id+3)%8]);
       rect(c,vx-2,vy-13,5,5,'#d9ad82');rect(c,vx-3,vy-14,7,3,'#b6925d');rect(c,vx-4+facing,vy-12,9,1,'#8c704a');}});
   }
   // A small local patrol near the district vista, away from lodge doors.
   const x=r.x+49+Math.sin(t*.8+seed%9)*15,y=r.y+30+Math.cos(t*.6+seed%7)*5;
-  if(near(x,y))actors.push({y,draw:()=>critter(c,x,y,t,seed)});
+  if(near(x,y))actors.push({y,draw:()=>critter(context(),x,y,t,seed)});
   for(let i=0;i<2;i++){
     const n=noise(i,r.id,a.seed),x=r.x+20+n%(r.w-40)+Math.sin(t*.42+n%11)*20,
       y=r.y+16+(n>>>9)%Math.max(8,Math.floor(Math.min(34,r.h/5)))+Math.cos(t*.7+n%7)*6;
     if(!near(x,y))continue;
-    if(night){actors.push({y,draw:()=>{const flicker=Math.floor(t*4+n)%5;
+    if(night){actors.push({y,draw:()=>{const c=context(),flicker=Math.floor(t*4+n)%5;
       if(flicker<3){c.globalAlpha=.22;rect(c,x-2,y-2,5,5,'#f6d98b');c.globalAlpha=1;rect(c,x,y,1,1,'#fff1ad');}}});}
-    else actors.push({y:y+20,draw:()=>bird(c,x,y-14,t,n)});
+    else actors.push({y:y+20,draw:()=>bird(context(),x,y-14,t,n)});
   }
 }
 function ferryWater(c,b,p,cam,t){
@@ -723,15 +774,17 @@ function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,
   if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
   else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
 function creature(c,o,x,y,k,t,cleared=false){
-  const g=guardian(o),kind=g.name==='Cinderwing'?0:g.name==='Prism moth'?1:g.name==='Tide basilisk'?2:3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
-    lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
+  const g=guardian(o),kind=g.gait,phase=t*2.5+(o.s%53)/9,beat=Math.sin(phase),
+    airborne=kind==='beat'||kind==='fan'||kind==='glide'||kind==='pulse',
+    bob=airborne?Math.round(beat*(kind==='pulse'?1.8:1.1)):0,
+    lift=Math.round((Math.sin(phase*(kind==='fan'?2:1))+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
   const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
   rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
-  if(kind<2){
+  if(kind==='beat'||kind==='fan'){
     // A leathery stepped wing and a patterned fan have different silhouettes.
     for(const sign of [-1,1]){
       const bar=(dx,dy,w,h,color)=>block(sign<0?-dx-w:dx,dy,w,h,color);
-      if(!kind){
+      if(kind==='beat'){
         bar(4,-9,5,3,g.ink);bar(7,-12-lift,5,7,g.ink);bar(10,-15-lift,4,6,g.ink);bar(13,-16-lift,2,4,g.light);
         bar(7,-10-lift,4,4,g.shadow);bar(10,-13-lift,3,3,g.body);bar(8,-9-lift,1,4,g.light);
       }else{
@@ -740,16 +793,30 @@ function creature(c,o,x,y,k,t,cleared=false){
         bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
       }
     }
-  }else if(kind===2){
+  }else if(kind==='coil'){
     const sway=Math.round(Math.sin(phase)*2);
     block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
     block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
     for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
   }
-  if(g.name==='Kiln tortoise'&&!cleared){const w=Math.floor((t*2)%3);
+  if(kind==='chimney'&&!cleared){const w=Math.floor((phase%(2*Math.PI))*3/Math.PI)%4;
     block(0,-15-w,2,2,g.light);block(1,-18-w,1,1,g.spark);}
+  // Articulate only the moving body part. Hooves and tower feet stay on the
+  // ground, and the little sprite in the field uses the same poses as the plate.
+  let shift=null;
+  if(kind==='watch')shift=j=>j<7?Math.round(beat*1.6):0;               // owl turns its head
+  if(kind==='listen')shift=j=>j<5?Math.round((5-j)*beat*.45):0;        // ears swivel
+  if(kind==='ripple')shift=j=>Math.round(Math.sin(phase+j*.56)*1.4);   // legs ripple in sequence
+  if(kind==='heave')shift=j=>j<12?Math.round(beat*(12-j)/7):0;        // rock shoulders roll
+  if(kind==='peck')shift=j=>j<8?Math.round(Math.max(0,beat)*(8-j)*.55):0;
+  if(kind==='glide')shift=j=>j>8?Math.round(Math.sin(phase+j*.35)*(j-8)*.6):0;
+  if(kind==='salute')shift=j=>j<3?Math.round(Math.sin(phase+j*.65)*(3-j)):0;
+  if(kind==='pulse')shift=j=>j>=9?Math.round(Math.sin(phase+j*.7)*(j-8)*.5):0;
+  if(kind==='glide')for(const d of [-1,1])block(d*10-1,-12-lift,3,4,g.light);
+  if(kind==='salute'){block(9,-16,1,14,g.light);block(10,-16,4+lift,3,g.spark);}
+  if(kind==='heave'&&beat>.7&&!cleared){block(-8,-18,1,2,g.light);block(-10,-14,2,1,g.spark);}
   sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
-    {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
+    {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark},false,shift);
 }
 function boss(c,o,t,defeated){creature(c,o,o.x-o.half-9,o.y+4,1.35,t,defeated);}
 // This painted encounter belongs to the same state as the accessible
@@ -810,8 +877,12 @@ function mapCaption(c,s,cam){
   const {player,a}=s,voice=s.speaking===o,n=npcPos(o);
   const distance=Math.hypot(player.x-o.x,player.y-o.y-6);
   if(distance>=32)return;
-  const str=cut(voice?(list(o.f.symbols)[0]||{}).name||leaf(o.f.path):leaf(o.f.path),18);
-  c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+8,h=12;
+  c.font='bold 8px monospace';
+  if(s.captionLodge!==o||s.captionVoice!==voice){
+    s.captionText=cut(voice?(list(o.f.symbols)[0]||{}).name||leaf(o.f.path):leaf(o.f.path),18);
+    s.captionWidth=Math.ceil(c.measureText(s.captionText).width)+8;
+  }
+  const str=s.captionText,w=s.captionWidth,h=12;
   const r=o.r,anchor=voice?n.x:o.x;
   // Look for clear ground once per caption rather than testing every
   // building every frame. Prefer the lane just below the door or keeper.
@@ -848,44 +919,31 @@ function mapCaption(c,s,cam){
     c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';canvasText(c,str,left+w/2,y+9);c.restore();return;
   }
 }
-function render(s,t){
-  const {c,a,player,p}=s,w=c.canvas?c.canvas.width:W,h=c.canvas?c.canvas.height:H;
-  if(s.still)t=0;
-  const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
-  s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
-  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
-  const visible=visibleAt(cam);
-  function ground(g,v,regions){
-    hinterland(g,a,p,v,0);
-    for(const b of a.bridges)ferryWater(g,b,p,v,0);
-    for(const r of regions)terrain(g,a,r,p,v,0);
-    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
-  }
-  // A small world-aligned overscan lets the camera move pixel by pixel
-  // without repainting every lawn. Live bridge glints never invalidate it.
-  const rim=32;
-  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
-    let bg=s.ground;
-    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
-      const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
-    }
-    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
-      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
-      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
-    }
-    c.drawImage(bg.canvas,bg.x,bg.y);
-  }else ground(c,cam,visible);
-  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
-    // Reflection pairs deliberately avoid the bridge deck in either direction.
-    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
-      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
-      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
-  }
-  const actors=[],tile=tileSheet(s);
+// A small, fixed number of screen-space marks. No particle lists, shadows
+// or full-screen filters, and the reduced-motion frame is completely static.
+function skyMarks(c,cam,p,t,seed){
+  const weather=p.province.weather,w=cam.w+16,h=cam.h+12;
+  const rain=weather==='rain'||weather==='squall',wind=weather==='wind'||weather==='mist',snow=weather==='snow';
+  const rising=weather==='embers'||weather==='pollen',speed=rain?46:snow?13:rising?-7:2;
+  c.save();c.globalAlpha=rain?.58:wind?.45:.72;
+  for(let i=0;i<(rain?17:9);i++){
+    const x=cam.x-8+((i*83+(seed&255)+(wind?12:rain?-9:3)*t)%w+w)%w;
+    const y=cam.y-6+((i*47+((seed>>>8)&255)+speed*t)%h+h)%h;
+    if(rain){rect(c,x,y,1,3,p.foam);rect(c,x-1,y+3,1,2,p.foam);}
+    else if(wind){rect(c,x,y,weather==='mist'?12:5,1,p.foam);rect(c,x+3,y-1,4,1,p.foam);}
+    else if(snow){rect(c,x,y,3,1,'#fff9e9');rect(c,x+1,y-1,1,3,'#fff9e9');}
+    else{rect(c,x,y,2,1,weather==='embers'?'#ffd582':weather==='pollen'?'#fff1aa':'#f4bfd1');
+      if(i%3===1)rect(c,x+1,y-1,1,2,p.foam);}
+  }c.restore();
+}
+// All non-player actors in depth order. The tiny figures use discrete
+// animation cels; neither the walking camera nor the weather is quantized.
+function sceneActors(s,p,t,visible,near){
+  const a=s.a,actors=[],tile=tileSheet(s,()=>c);let c=s.c;
   for(const r of visible){
     if(near(r.x+110,r.y+29))actors.push({y:r.y+29,draw:()=>vista(c,r,p,t)});
     for(const q of r.squares)if(near(q.x,q.y))actors.push({y:q.y-7,draw:()=>q.n%3!==2?civic(c,q.x,q.y-10,r.bio,p,t):squareFurnishing(c,q,p,t,s.theme==='night')});
-    ambient(c,a,r,t,near,actors,s.theme==='night',p);
+    ambient(()=>c,a,r,t,near,actors,s.theme==='night',p);
     for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>{
       if(!tile){tree(c,d,r,p,t);return;}
       const sway=Math.round(Math.sin(t*1.6+d.n%13)),flicker=r.bio===5?Math.floor(t*3+d.n)%2:0;
@@ -918,6 +976,71 @@ function render(s,t){
     }
     for(const o of a.relics)if(o.r===r&&near(o.x,o.y))actors.push({y:o.y,draw:()=>relic(c,o)});
   }
+  actors.sort((a,b)=>a.y-b.y);
+  return {actors,use(ctx){c=ctx;}};
+}
+function depthLayers(s,cam,p,t,visibleAt){
+  const rim=16,c=s.c,step=Math.floor(t*10),depth=s.player.y+.1;
+  let z=s.depth;
+  if(!z||z.owner!==c||z.w!==cam.w+2*rim||z.h!==cam.h+2*rim){
+    if(z?.owner===c){z.backImage?.close?.();z.frontImage?.close?.();}
+    const w=cam.w+2*rim,h=cam.h+2*rim;
+    z=s.depth={owner:c,w,h,back:new OffscreenCanvas(w,h),front:new OffscreenCanvas(w,h)};
+  }
+  const moved=z.x===undefined||cam.x<z.x||cam.y<z.y||cam.x+cam.w>z.x+z.w||cam.y+cam.h>z.y+z.h;
+  if(moved||z.step!==step||z.theme!==s.theme||z.chests!==s.chests.size||z.seals!==s.beaten.size||depth<z.lo||depth>=z.hi){
+    if(moved){z.x=cam.x-rim;z.y=cam.y-rim;}
+    const v={x:z.x,y:z.y,w:z.w,h:z.h},near=(x,y,m=36)=>x>=v.x-m&&x<=v.x+v.w+m&&y>=v.y-m&&y<=v.y+v.h+m;
+    const rows=sceneActors(s,p,step/10,visibleAt(v),near);
+    let i=0;z.lo=-Infinity;z.hi=Infinity;
+    for(const side of ['back','front']){
+      const target=z[side],g=target.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,z.w,z.h);
+      g.setTransform(1,0,0,1,-v.x,-v.y);rows.use(g);
+      while(i<rows.actors.length){
+        const actor=rows.actors[i];
+        if(side==='back'&&actor.y>depth){z.hi=actor.y;break;}
+        if(side==='back')z.lo=actor.y;actor.draw();i++;
+      }
+      const key=side+'Image';z[key]?.close?.();z[key]=target.transferToImageBitmap?.()||target;
+    }
+    Object.assign(z,{step,theme:s.theme,chests:s.chests.size,seals:s.beaten.size});
+  }
+  return z;
+}
+function render(s,t){
+  const {c,a,player}=s,p=provincePalette(a.start?.r.landscape,s.p),w=c.canvas?c.canvas.width:W,h=c.canvas?c.canvas.height:H;
+  if(s.still)t=0;
+  const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
+  s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
+  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
+  const visible=visibleAt(cam);
+  function ground(g,v,regions){
+    hinterland(g,a,p,v,0);
+    for(const b of a.bridges)ferryWater(g,b,p,v,0);
+    for(const r of regions)terrain(g,a,r,p,v,0);
+    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
+  }
+  // A small world-aligned overscan lets the camera move pixel by pixel
+  // without repainting every lawn. Live bridge glints never invalidate it.
+  const rim=32;
+  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
+    let bg=s.ground;
+    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
+      bg?.image?.close?.();const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
+    }
+    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
+      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
+      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
+      bg.image?.close?.();bg.image=bg.canvas.transferToImageBitmap?.()||bg.canvas;
+    }
+    c.drawImage(bg.image,bg.x,bg.y);
+  }else ground(c,cam,visible);
+  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
+    // Reflection pairs deliberately avoid the bridge deck in either direction.
+    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
+      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
+      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
+  }
   // Highlight observed import routes, never inferred connections between neighbours.
   const current=s.routeOrigin;
   if(current){c.save();c.beginPath();c.rect(cam.x,cam.y,cam.w,cam.h);c.clip();c.lineJoin='round';c.lineCap='round';
@@ -926,14 +1049,26 @@ function render(s,t){
     for(const trail of s.trails){c.lineWidth=trail.width;c.beginPath();trail.points.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.stroke();}c.restore();}
   if(!s.still&&s.theme!=='night'){const dusk=(1-Math.cos(t*Math.PI/70))*.065;
     c.save();c.globalAlpha=dusk;rect(c,cam.x,cam.y,cam.w,cam.h,'#aa663d');c.restore();}
-  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2,null,t)});
-  actors.sort((x,y)=>x.y-y.y);for(const item of actors)item.draw();
+  const stride=player.walk&&Math.floor(t*7)%2?1:0,hero=()=>{
+    if(!c.canvas||typeof OffscreenCanvas==='undefined'){person(c,player.x,player.y,player.dir,stride,null,t);return;}
+    const breath=Number(!stride&&Math.floor(t*1.5)%4===2),tile=tileSheet(s,()=>c);
+    tile('p:'+player.dir+stride+breath,player.x,player.y,g=>person(g,36,74,player.dir,stride,null,t));
+  };
+  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
+    const z=depthLayers(s,cam,p,t,visibleAt);
+    c.drawImage(z.backImage,z.x,z.y);hero();c.drawImage(z.frontImage,z.x,z.y);
+  }else{
+    const rows=sceneActors(s,p,t,visible,near);let drew=false;
+    for(const item of rows.actors){if(!drew&&item.y>player.y+.1){hero();drew=true;}item.draw();}
+    if(!drew)hero();
+  }
   if(s.guideBattle&&s.encounter?.phase==='victory'){
     const b=s.encounter,o=b.o,age=Math.max(0,t-b.effectAt);
     if(s.still||age<.55){const radius=s.still?5:3+age*16,g=guardian(o);
       for(let i=0;i<6;i++){const angle=i*Math.PI/3;
         rect(c,o.x-o.half-9+Math.cos(angle)*radius,o.y-14+Math.sin(angle)*radius,2,2,g.spark);}}
   }
+  if(p.province)skyMarks(c,cam,p,t,a.seed);
   mapCaption(c,s,cam);
   c.restore();
   if(s.encounter&&!s.tourMessage&&!s.guideBattle){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
@@ -964,6 +1099,7 @@ function tourCaption(c,message,w,h){
   for(const line of body){canvasText(c,line,x,y);y+=10;}c.restore();
 }
 function mapPaint(c,a,x,y,w,h,p,player){
+  p=provincePalette(a.start?.r.landscape,p);
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
   for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
   for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),materials(r,p).ground);
@@ -971,4 +1107,4 @@ function mapPaint(c,a,x,y,w,h,p,player){
   if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
 }
 
-export { building, civic, creature, mapPaint, person, render, tourCaption };
+export { building, civic, creature, worldLandmark, mapPaint, person, render, releaseArt, tourCaption };

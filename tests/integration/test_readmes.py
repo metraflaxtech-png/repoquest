@@ -166,25 +166,24 @@ class Readmes(unittest.TestCase):
                     self.assertTrue(any(fact["path"] in c and info["facts"]["target"] in c for c in world["cycles"]))
                 if kind=="todo":self.assertEqual(info["facts"]["markers"],fact["todos"]);self.assertGreater(fact["todos"],0)
                 if kind=="boss":
-                    species = ("Cinderwing", "Prism moth", "Tide basilisk",
-                               "Kiln tortoise", "Folio owl", "Frost hare",
-                               "Copper millipede", "Mossback colossus")
-                    self.assertIn(info["facts"]["kind"], species)
                     self.assertEqual(info["facts"]["phase"], "question")
-                    # Recompute the species from the captured public file facts,
-                    # not its path hash or an unverified legend caption.
+                    # Neighbours also influence the choice: rerun the allocation
+                    # on the complete embedded map, not the target file alone.
                     runtime = ROOT / "skills/repoquest/assets/runtime"
                     script = """
                         import {readFileSync} from 'node:fs';
-                        const {structure} = await import(process.argv[1]);
-                        const {guardian} = await import(process.argv[2]);
-                        const f = JSON.parse(readFileSync(0, 'utf8')), role = structure(f);
-                        console.log(JSON.stringify({role, kind: guardian({f, role}).name}));
+                        const {makeAtlas}=await import(process.argv[1]);
+                        const {guardian,tourChallenges}=await import(process.argv[2]);
+                        const w=JSON.parse(readFileSync(0,'utf8')), a=makeAtlas(w);
+                        tourChallenges(a,w);
+                        const o=a.lookup.get(process.argv[3]);
+                        if(!a.guardians.has(o))throw Error('Not a playable encounter');
+                        console.log(JSON.stringify({role:o.role,kind:guardian(o).name}));
                     """
                     result = json.loads(subprocess.check_output(
                         ["node", "--input-type=module", "-e", script,
-                         (runtime / "styles.mjs").as_uri(), (runtime / "guardians.mjs").as_uri()],
-                        input=json.dumps(fact), text=True, encoding="utf-8", timeout=20))
+                         (runtime / "layout.mjs").as_uri(), (runtime / "guardians.mjs").as_uri(),fact["path"]],
+                        input=json.dumps(world), text=True, encoding="utf-8", timeout=20))
                     self.assertEqual(result, {k: info["facts"][k] for k in ("role", "kind")})
         for slug in (*HERO, "boss"):
             path=ROOT/"media"/(slug+".webp")

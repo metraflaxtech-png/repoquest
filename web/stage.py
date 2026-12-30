@@ -9,7 +9,7 @@ import runpy
 import shutil
 
 ASSETS = (
-    'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
+    'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'import-roots.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
     'mark.svg', 'runtime/engine.js', 'runtime/hero.mjs',
     'runtime/engine.css', 'runtime/pack.mjs',
 )
@@ -65,7 +65,7 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'import-roots.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
         **{'runtime/' + f: runtime / f for f in ('engine.css',)},
         'gallery.json': gallery_dir / 'gallery.json',
     }
@@ -105,6 +105,17 @@ def stage(output, gallery_dir=None):
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
+    # Inline the tiny picker register in the web scanner: the native modules
+    # and standalone runtime use the same source without another startup fetch.
+    register = (runtime / 'picks.mjs').read_text(encoding='utf-8')
+    repo_module = output / 'repository.mjs'
+    text = repo_module.read_text(encoding='utf-8')
+    dependency = "import { FAMOUS_REPOS } from '../skills/repoquest/assets/runtime/picks.mjs';"
+    if text.count(dependency) != 1 or register.count('\nexport {') != 1:
+        raise ValueError('Unexpected picker module format')
+    repo_module.write_text(text.replace(dependency, register.partition('\nexport {')[0]), encoding='utf-8')
+    cards = runpy.run_path(str(web / 'share_cards.py'))
+    cards['write_pages'](output)
     # Keep share links and standalone downloads on the same reviewed snapshot.
     for slug, payload in shelf.items():
         dst = output / 'worlds' / slug

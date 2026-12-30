@@ -36,7 +36,7 @@ function canvasText(c,value,x,y,max){
     c.fillRect(Math.floor(a),Math.floor(y+1),Math.max(1,Math.round(b-a)-1),1);
   }
 }
-function sprite(c,s,x,y,k,colors,flip=false){const width=s[0].length;
-  for(let j=0;j<s.length;j++){const row=s[j];for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(x+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(x+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
+function sprite(c,s,x,y,k,colors,flip=false,rowShift=null){const width=s[0].length;
+  for(let j=0;j<s.length;j++){const row=s[j],left=rowShift?x+k*rowShift(j):x;for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(left+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(left+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
 
 export { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };

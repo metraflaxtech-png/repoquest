@@ -1,7 +1,7 @@
 // Exercise individual mapping stages without a canvas, network or global API.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readPlan} from '../web/rank.mjs';
+import {readPlan,browserReadPlan} from '../web/rank.mjs';
 import {scan} from '../web/scan.mjs';
 import {makeAtlas, streets} from '../skills/repoquest/assets/runtime/layout.mjs';
 import {bossQuestions} from '../skills/repoquest/assets/runtime/guardians.mjs';
@@ -42,4 +42,12 @@ test('module boundaries retain actual links, notes and four-way guardian choices
     assert.ok(!q.prompt.toLowerCase().includes(good[0].toLowerCase()));
   }
   assert.deepEqual(bossQuestions(a,entry,new Map()),qs);
+});
+
+test('a streaming survey accounts for each already-started listed file once',()=>{
+  const paths=['src/a.js','src/b.js','src/c.js','src/d.js'];
+  const plan=browserReadPlan(paths,'fixture',4,()=>true,['src/a.js','missing.js','src/b.js','src/a.js']);
+  assert.deepEqual(plan.planBatch(4).sort(),['src/c.js','src/d.js']);
+  const one=browserReadPlan(paths,'fixture',4,()=>true,'src/a.js');
+  assert.deepEqual(one.planBatch(4).sort(),['src/b.js','src/c.js','src/d.js']);
 });

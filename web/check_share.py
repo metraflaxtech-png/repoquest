@@ -7,7 +7,7 @@ import json
 import mimetypes
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -71,7 +71,25 @@ def verify(site, executable):
                 {'type': 'blob', 'mode': '100644', 'path': core_path, 'size': len(body), 'sha': blob}]},
             RAW + repo + '/' + record['commit'] + '/' + core_path: body,
         })
-    records = {**fixture, **example_records}
+    # Replay the observed React repository rename through the real scanner.
+    # The response is a compact synthetic source/tree fixture, not a live scan.
+    react_file = 'packages/react/src/ReactHooks.js'
+    react_source = b'export function useExample() { return 1; }\n'
+    react_blob = hashlib.sha1(b'blob '+str(len(react_source)).encode()+b'\0'+react_source).hexdigest()
+    react_tree = 'c' * 40
+    react_meta = {'name': 'react', 'full_name': 'react/react', 'default_branch': 'main', 'private': False}
+    react_api = API + 'react/react'
+    react_records = {
+        API+'facebook/react': react_meta,
+        react_api: react_meta,
+        react_api+'/commits?sha='+SHA+'&per_page=1': [{'sha': SHA, 'commit': {'tree': {'sha': TREE}}}],
+        react_api+'/git/trees/'+TREE: {'tree': [{'type': 'tree', 'path': 'packages', 'sha': react_tree}]},
+        react_api+'/git/trees/'+react_tree+'?recursive=1': {'truncated': False, 'tree': [
+            {'type': 'blob', 'mode':'100644', 'path': 'react/src/ReactHooks.js',
+             'size': len(react_source), 'sha': react_blob}]},
+        RAW+'react/react/'+SHA+'/'+react_file: react_source,
+    }
+    records = {**fixture, **example_records, **react_records}
     # The gallery JSON payload and the playable standalone file have identical provenance and data.
     for row in manifest:
         folder = site / 'worlds' / row['slug']
@@ -82,6 +100,37 @@ def verify(site, executable):
     assert (site / 'badge.svg').is_file()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=executable)
+        # Follow the real redirect on every card without launching a scanner.
+        # Each target is recorded before serving an empty, entirely local shell.
+        destinations, blocked = [], []
+        cards = browser.new_context(service_workers='block')
+        def serve_card(r):
+            parsed = urlsplit(r.request.url)
+            if parsed.netloc != 'metraflaxtech-png.github.io':
+                blocked.append(r.request.url)
+                return r.abort()
+            if parsed.path.startswith('/repoquest/r/'):
+                doc = (site / parsed.path[len('/repoquest/'):] / 'index.html').resolve()
+                if doc.is_file() and site in doc.parents:
+                    return r.fulfill(body=doc.read_bytes(), content_type='text/html')
+            if parsed.path == '/repoquest/':
+                destinations.append(r.request.url)
+                return r.fulfill(body='<title>Local destination</title>', content_type='text/html')
+            blocked.append(r.request.url)
+            return r.abort()
+        cards.route('**/*', serve_card)
+        tab = cards.new_page()
+        for card in sorted((site/'r').glob('*/*/index.html')):
+            repo = card.parent.relative_to(site/'r').as_posix()
+            href = BASE+'r/'+repo+'/?rev='+SHA+'&scan=1&ref=feat%2Fv1&path=lib&file='+quote(FILE,safe='')
+            tab.goto(href+'&repo=wrong%2Frepo&next=https%3A%2F%2Fexample.invalid&token=private#discard')
+            expect(tab).to_have_title('Local destination')
+            assert destinations[-1] == tab.url and urlsplit(tab.url).fragment == ''
+            assert parse_qs(urlsplit(tab.url).query) == {'repo':[repo],'rev':[SHA],'scan':['1'],
+                'ref':['feat/v1'],'path':['lib'],'file':[FILE]}, tab.url
+        assert len(destinations) == 22 and not blocked, (destinations, blocked)
+        cards.close()
+        print('22 static cards: same-origin scoped redirects; no tokens, overrides or external requests')
         for width, height in [(1440, 900), (390, 844), (320, 640)]:
             ctx = browser.new_context(viewport={'width': width, 'height': height}, service_workers='block',
                                       permissions=['clipboard-read', 'clipboard-write'])
@@ -91,6 +140,8 @@ def verify(site, executable):
                 if url.startswith(BASE):
                     leaf = unquote(urlsplit(url).path[len('/repoquest/'):]) or 'index.html'
                     f = (site / leaf).resolve()
+                    if f.is_dir():
+                        f = f / 'index.html'
                     if f.is_file() and site in f.parents:
                         mime = 'text/javascript' if f.suffix in ('.mjs', '.js') else mimetypes.guess_type(f.name)[0]
                         r.fulfill(body=f.read_bytes(), content_type=mime or 'application/octet-stream')
@@ -134,6 +185,13 @@ def verify(site, executable):
                   window.firstPreview=performance.now();
                 return result;
               };
+              const bitmap=window.ImageBitmapRenderingContext?.prototype;
+              if(bitmap){const transfer=bitmap.transferFromImageBitmap;
+                bitmap.transferFromImageBitmap=function(...args){const result=transfer.apply(this,args);
+                  if(this.canvas.id==='preview-scene' && window.firstPreview===undefined)
+                    window.firstPreview=performance.now();
+                  return result;};
+              }
             })()""")
             page.goto(BASE)
             expect(page.locator('#enter-preview')).to_be_enabled()
@@ -143,6 +201,10 @@ def verify(site, executable):
             initial = preview.evaluate('c=>c.toDataURL()')
             page.wait_for_function("s=>document.querySelector('#preview-scene').toDataURL()!==s", arg=initial)
             assert not upstream, 'landing should never contact GitHub'
+            logo = page.locator('header a.brand').bounding_box()
+            if width <= 640:
+                assert min(logo['width'], logo['height']) >= 44, logo
+                print(f"{width}×{height}: mobile logo target {logo['width']:.0f}×{logo['height']:.0f} CSS pixels")
             box = page.get_by_role('textbox', name='Paste any GitHub repo')
             assert page.locator('.builder input[type="text"]:visible').count() == 1
             a, b = preview.bounding_box(), box.bounding_box()
@@ -182,7 +244,7 @@ def verify(site, executable):
             print(f'{width}×{height}: first real drawn preview {first:.0f} ms (local staged fixture, before input)')
             open_link(BASE + '?repo=pallets/click')
             assert page.locator('#playing').inner_text() == 'Click'
-            world = BASE + '?repo=pallets/click&rev=' + click['commit']
+            world = BASE + 'r/pallets/click/?rev=' + click['commit']
             copy('Copy link', world)
             search = page.get_by_role('button', name='Search', exact=True)
             search.focus()
@@ -195,6 +257,33 @@ def verify(site, executable):
             copied = copy('Copy building link', world + '&file=' + quote(path, safe=''))
             open_link(copied)
             check_source('https://github.com/pallets/click/blob/' + click['commit'] + '/' + path)
+            assert not upstream
+            assert page.url.startswith(BASE+'?repo=pallets%2Fclick&rev='+click['commit'])
+            # The static wrapper must not forward repo/token/next overrides.
+            open_link(world+'&repo=other%2Fthing&next=https%3A%2F%2Fexample.invalid&token=not-a-token')
+            assert page.url == BASE+'?repo=pallets%2Fclick&rev='+click['commit'] and not upstream
+            # Opening the old GitHub name yields the canonical provenance.
+            # Copying the whole world and a building must now select its card
+            # and round-trip the immutable commit, scope and exact source file.
+            react_query = '?rev='+SHA+'&scan=1&path=packages&ref=main'
+            react_building = '&file='+quote(react_file,safe='')
+            old_react = BASE+'r/facebook/react/'+react_query+react_building
+            canonical_react = BASE+'r/react/react/'+react_query
+            open_link(old_react)
+            check_source('https://github.com/react/react/blob/'+SHA+'/'+react_file)
+            assert API+'facebook/react' in upstream and react_api not in upstream
+            assert copy('Copy link', canonical_react) == canonical_react
+            copied_react = copy('Copy building link', canonical_react+react_building)
+            open_link(copied_react)
+            check_source('https://github.com/react/react/blob/'+SHA+'/'+react_file)
+            assert react_api in upstream
+            assert parse_qs(urlsplit(page.url).query) == {'repo':['react/react'],'rev':[SHA],
+                'scan':['1'],'path':['packages'],'ref':['main'],'file':[react_file]}
+            assert set(upstream) == set(react_records), upstream
+            upstream.clear()
+            print(f'{width}×{height}: renamed React scanned and copied through canonical static link, pinned scope and building')
+            page.goto(world+'&rev='+click['commit'])
+            page.get_by_text('Invalid world link.', exact=False).wait_for()
             assert not upstream
             page.goto(BASE + '?repo=atlas/fixture&file=..%2Fescape')
             page.get_by_text('Invalid world link.', exact=False).wait_for()

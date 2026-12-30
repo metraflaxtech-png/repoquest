@@ -12,6 +12,8 @@
 
 開啟 [Click 的地圖](https://metraflaxtech-png.github.io/repoquest/?repo=pallets/click)。要探索其他公開儲存庫，在連結結尾加上 `?repo=owner/name`。想在 README 分享自己的地圖，可複製下面的徽章並替換 `owner/name`：
 
+隨機知名儲存庫及 Next.js 的 **複製連結** 會使用對應儲存庫的專屬插畫預覽，例如 [Next.js](https://metraflaxtech-png.github.io/repoquest/r/vercel/next.js/)。每個世界擁有自己的地貌風格，並從十二種守護者造型中分配角色。
+
 [![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=metraflaxtech-png/repoquest)
 
 ```md
@@ -61,7 +63,7 @@
 
 <p align="center"><strong>Click 中實際的頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對三種不同的題目後獲勝"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">觀看 v1.3.2 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">觀看 v1.3.3 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
 
 <a id="quickstart"></a>
 

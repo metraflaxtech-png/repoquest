@@ -2,6 +2,8 @@
 import { clamp, hash, list, noise, owns } from './shared.mjs';
 import { habitat, largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } from './styles.mjs';
 
+import { assignGuardians } from './guardians.mjs';
+
 // The district crest follows the folder's purpose. Named districts take
 // precedence over their file extensions (a test in Python is still a test).
 function districtKind(key,files){
@@ -201,9 +203,17 @@ function makeAtlas(w){
   const guardianGiant=largest(candidates),guardianHub=busiest(candidates);
   if(guardianGiant)guardians.add(guardianGiant);
   if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
+  // Large, densely split codebases deserve a full party even if the sampled
+  // modules are small. Pick real implementation files, never padding fixtures.
+  if(candidates.length>=20&&guardians.size<4){
+    for(const o of candidates.slice().sort((a,b)=>compareSize(a.f,b.f)||(a.f.path<b.f.path?-1:a.f.path>b.f.path?1:0))){
+      guardians.add(o);if(guardians.size>=4)break;
+    }
+  }
+  assignGuardians(guardians);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
-  if(start)start.entry=true;
+  if(start){start.entry=true;start.r.arrival=true;}
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];
   const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
   if(home){

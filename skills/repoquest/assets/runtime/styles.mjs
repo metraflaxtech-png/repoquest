@@ -56,24 +56,71 @@ const LANGUAGE_STYLES={
   Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
   CMake:['#4b6b67','#a0836b','#d0c799','cross']
 };
-// The trees, rocks and settlement materials come from the language mix of
-// the files actually mapped. Two projects with the same mix share a landscape;
-// names and hosts aren't used as shortcuts. Biomes still follow folder roles.
-const HABITATS={
-  highland:{name:'Highland',tree:'fir',turf:'#889f83',shadow:'#658574',leaf:'#365e57',crown:'#578268',tip:'#a2b88a',rock:'#8599a0',stone:'#b2b9ac',timber:'#6c6961'},
-  orchard:{name:'Amber',tree:'fruit',turf:'#b8b066',shadow:'#929451',leaf:'#58703f',crown:'#87a554',tip:'#c1cf6c',rock:'#b5a378',stone:'#e9cb9b',timber:'#975d45'},
-  upland:{name:'Copper',tree:'juniper',turf:'#ad9e76',shadow:'#8f8967',leaf:'#3b6a65',crown:'#689486',tip:'#a6c5a4',rock:'#ad8372',stone:'#d4b194',timber:'#875b4d'},
-  marsh:{name:'River',tree:'willow',turf:'#8cae86',shadow:'#719383',leaf:'#346e63',crown:'#5c9a77',tip:'#a1c598',rock:'#88a29a',stone:'#c5c2a1',timber:'#716248'}
+// Climate belongs to the source, not the repository's name. Roofs still mark
+// file languages, and district materials still distinguish tests, docs etc.
+function province(name,tree,landmark,texture,weather,colors){
+  const [turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path]=colors.split(' ');
+  return {name,tree,landmark,texture,weather,turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path};
+}
+const PROVINCES={
+  steppe:province('Saffron Steppe','fir','windmill','furrows','pollen',
+    '#ceb778 #b09260 #795d48 #ad8450 #edc57c #b89471 #ecd3a1 #84583c #527a80 #8ac2bb #e7ca8c'),
+  terraces:province('Jade Terraces','fir','pagoda','terraces','rain',
+    '#74aa93 #528a79 #285e59 #3a816e #a6c99b #62928c #a3c8a5 #665e4e #305e68 #8dc3b2 #c8cf9a'),
+  cloud:province('Cirrus Heights','fruit','skyport','cloud','wind',
+    '#a1c5d6 #86a3be #536b8c #7895b1 #d9e2d5 #869cb9 #dce4e1 #686e87 #546c98 #bbd9ed #e3d2b3'),
+  theatre:province('Amethyst Vale','fruit','amphitheatre','mosaic','dusk',
+    '#b1a1bf #8f7b9f #514b71 #786283 #d5a9ba #917f9c #d4b6c4 #76596b #55597c #ada0c1 #e1bbab'),
+  estuary:province('Mangrove Delta','willow','lighthouse','tidal','mist',
+    '#a2b458 #829542 #3e643c #6d8b46 #d2d473 #94a371 #dad8a0 #7d6849 #41846e #b0d2a1 #d7c482'),
+  mesa:province('Ember Mesa','juniper','furnace','strata','embers',
+    '#c58768 #a26657 #754f4c #a16851 #dfa26f #a56756 #efba8e #73494b #6e5263 #ae8889 #e2b188'),
+  glacier:province('Frostbound Range','fir','icefort','fissures','snow',
+    '#cbd7d2 #a2b8bc #526c76 #7a959b #e8e7dc #83989f #edf1e6 #63757c #4c7185 #a4c8da #aebbbc'),
+  quay:province('Indigo Quays','willow','harbor','planks','squall',
+    '#739db1 #587f94 #3d5c76 #5b8192 #a2c2bc #788e9d #c5c7b6 #6f6260 #36576e #88b6c8 #ccaf90')
 };
 function habitat(files){
-  const votes={highland:0,orchard:0,upland:0,marsh:0};
+  const counts=new Map(),paths=[];
   for(const f of files){
-    if(/^(?:Python|Ruby|Lua|Elixir|Haskell)$/.test(f.language))votes.highland++;
-    if(/^(?:TypeScript|JavaScript|CSS|HTML|Vue|Svelte|Dart|PHP)$/.test(f.language))votes.orchard++;
-    if(/^(?:Rust|C|C[+][+]|C#|Zig|Swift|Scala)$/.test(f.language))votes.upland++;
-    if(/^(?:Go|Java|Kotlin|SQL|R|Julia)$/.test(f.language))votes.marsh++;
+    if(!f.language)continue;
+    const path=f.path.toLowerCase(),aux=/(?:^|\/)(?:tests?|docs?|examples?|fixtures?|vendor|__tests__)(?:\/|$)/.test(path);
+    counts.set(f.language,(counts.get(f.language)||0)+(aux?1:4));
+    if(!aux)paths.push(path);
   }
-  return HABITATS[Object.keys(votes).reduce((a,b)=>votes[a]>=votes[b]?a:b)];
+  const rank=langs=>langs.reduce((n,l)=>n+(counts.get(l)||0),0);
+  const families=[['Python','Ruby','Lua','Elixir','Haskell'],['TypeScript','JavaScript','CSS','HTML','Vue','Svelte','Dart','PHP'],
+    ['Rust','Zig','Swift','Scala'],['C','C++','C#'],['Go','Java','Kotlin','SQL','R','Julia']];
+  let family=0;
+  for(let i=1;i<families.length;i++)if(rank(families[i])>rank(families[family]))family=i;
+  if(family===0)return paths.some(p=>/(?:^|\/)(?:db|models?|orm|templates?|migrations?|forms?|admin)(?:[./_]|$)/.test(p))?PROVINCES.terraces:PROVINCES.steppe;
+  if(family===1){
+    if((counts.get('TypeScript')||0)>(counts.get('JavaScript')||0)||
+      paths.some(p=>/(?:^|\/)(?:app-router|pages-router|server\/app-render|build\/webpack)\b/.test(p)))return PROVINCES.cloud;
+    if(paths.some(p=>/(?:^|\/)(?:packages|components|renderer|reconciler|jsx)(?:\/|[-.])/.test(p)))return PROVINCES.theatre;
+    return PROVINCES.estuary;
+  }
+  return [null,null,PROVINCES.mesa,PROVINCES.glacier,PROVINCES.quay][family];
+}
+const blend=(a,b,q)=>{
+  const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);
+  let n=0;for(const k of [16,8,0])n|=Math.round(((x>>k)&255)*(1-q)+((y>>k)&255)*q)<<k;
+  return '#'+n.toString(16).padStart(6,'0');
+};
+const provincePalettes=new WeakMap();
+function provincePalette(l,p){
+  if(!l||p.province===l)return p;
+  let cache=provincePalettes.get(l);if(!cache){cache=new WeakMap();provincePalettes.set(l,cache);}
+  if(cache.has(p))return cache.get(p);
+  const native=p.sea==='#2d7580',q=native?1:p.sea==='#213958' ? .22 : .42;
+  const mix=(key,color)=>blend(p[key],color,q);
+  const result={...p,native,province:l,sea:mix('sea',l.sea),wave:mix('wave',l.wave),foam:mix('foam',l.stone),
+    shade:mix('shade',l.leaf),cliff:mix('cliff',l.rock),sand:mix('sand',l.stone),leaf:mix('leaf',l.leaf),
+    crown:mix('crown',l.crown),tip:mix('tip',l.tip),path:mix('path',l.path),pathLight:mix('pathLight',blend(l.path,'#fff2ce',.37)),
+    pathDark:mix('pathDark',blend(l.path,l.timber,.42)),
+    grass:p.grass.map((c,i)=>blend(c,l.turf,q*(i===0?1:.66))),
+    grassDark:p.grassDark.map((c,i)=>blend(c,l.shadow,q*(i===0?1:.68)))};
+  cache.set(p,result);return result;
 }
 const UNKNOWN_STYLE=['#665345','#a68d72','#dfc58e','gable'];
 // A prefix tells us how much code we read, not how large the file is.
@@ -95,4 +142,4 @@ function structure(f){
   return 'house';
 }
 
-export { habitat, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
+export { habitat, provincePalette, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };

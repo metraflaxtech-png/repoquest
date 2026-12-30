@@ -1,3 +1,5 @@
+import { FAMOUS_REPOS } from '../skills/repoquest/assets/runtime/picks.mjs';
+export { FAMOUS_REPOS };
 // Public, canonical GitHub identifiers. User-supplied URLs never become fetch URLs.
 export const HEX = /^[a-f0-9]{40}$/i;
 const OWNER = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
@@ -78,15 +80,10 @@ export function coverageNote({scanned_files:n,total_files:m,truncated,tree_sampl
   return count+(n<m?' Binary or non-UTF-8 files were not mapped.':'');
 }
 
-// A local index: nothing contacts GitHub until the visitor chooses a world.
-export const FAMOUS_REPOS=Object.freeze([
-  'pallets/click','psf/requests','expressjs/express','BurntSushi/ripgrep',
-  'spf13/cobra','pallets/flask','jqlang/jq','vitejs/vite',
-  'facebook/react','vuejs/core','sveltejs/svelte','django/django',
-  'fastapi/fastapi','pytest-dev/pytest','astral-sh/ruff','evanw/esbuild',
-  'gohugoio/hugo','charmbracelet/bubbletea','lodash/lodash','prettier/prettier',
-]);
 export function randomRepository(current,random=Math.random){
-  const options=FAMOUS_REPOS.filter(name=>name.toLowerCase()!==current.toLowerCase());
+  const entered=current.toLowerCase();
+  // GitHub now returns react/react for the existing facebook/react picker.
+  const selected=entered==='react/react'?'facebook/react':entered;
+  const options=FAMOUS_REPOS.filter(name=>name.toLowerCase()!==selected);
   return options[Math.floor(random()*options.length)];
 }

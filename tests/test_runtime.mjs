@@ -1,12 +1,15 @@
 // Exercise the shipping runtime, without a browser download. The canvas sink
 // fingerprints draw commands; it is not a substitute for visual browser QA.
 import { runtimeSource as code } from './runtime-source.mjs';
+import { habitat,provincePalette } from '../skills/repoquest/assets/runtime/styles.mjs';
+import { pal } from '../skills/repoquest/assets/runtime/shared.mjs';
 import { createContext, runInContext } from 'node:vm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 function rig(files, options={}) {
   let frame, id=0;
+  const colors=provincePalette(habitat(files.map(f=>({language:'Python',...f}))),pal('overworld'));
   class Bus {
     events=new Map();
     addEventListener(k,f){const a=this.events.get(k)||[];a.push(f);this.events.set(k,a);}
@@ -22,7 +25,7 @@ function rig(files, options={}) {
       if(!this.pixels)return;
       const [x,y,w,h]=v,l=Math.max(0,x+this.ox),r=Math.min(384,x+this.ox+w);
       if(l<r)for(let row=Math.max(0,y+this.oy);row<Math.min(216,y+this.oy+h);row++)
-        this.pixels.fill(this.fillStyle==='#2d7580'?1:0,row*384+l,row*384+r);}
+        this.pixels.fill(this.fillStyle===colors.sea?1:0,row*384+l,row*384+r);}
     fillText(...v){if(this.labels)this.labels.push([...v,this.globalAlpha]);this.add('text',this.fillStyle,this.font,...v);}
     measureText(t){return {width:String(t).length*5};}
     save(){if(this.stack)this.stack.push([this.ox,this.oy]);}
@@ -135,6 +138,9 @@ test('a homepage tour can paint the first frame once without changing normal mou
   assert.equal(r.game.canvas.getContext('2d').rects.length,0);
   r.game.seekTour(0);assert.ok(r.game.canvas.getContext('2d').rects.length>0);
   const ordinary=rig([{path:'main.js'}]);assert.ok(ordinary.game.canvas.getContext('2d').rects.length>0);
+  const still=rig([{path:'main.js'}],{deferInitialPaint:true,still:true});
+  assert.equal(still.game.canvas.getContext('2d').rects.length,0);still.step(0);
+  assert.ok(still.game.canvas.getContext('2d').rects.length>0);
 });
 
 test('actual tour frames repeat, concern distinct scenes, and preserve play state',()=>{
@@ -374,7 +380,8 @@ test('a single lodge opens in a furnished clearing rather than open water',()=>{
   game.fastTravel('main.py');
   const scene=game.canvas.getContext('2d'),count=scene.pixels.reduce((a,b)=>a+b,0);
   assert.ok(count<scene.pixels.length*.12,'exterior is dominated by open water: '+count);
-  assert.ok(scene.rects.filter(([col])=>col==='#42815b'||col==='#71a760').length>50,'forested village edge');
+  const colors=provincePalette(habitat([{path:'main.py',language:'Python'}]),pal('overworld'));
+  assert.ok(scene.rects.filter(([col])=>col===colors.leaf||col===colors.crown).length>50,'forested village edge');
   const frame=()=>game.seekTour(1.75).getContext('2d').trace;
   assert.equal(frame(),frame());
   game.destroy();

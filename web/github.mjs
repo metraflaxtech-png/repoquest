@@ -12,7 +12,7 @@ const SOURCE_ROOTS=new Set(['src','source','lib','app','cmd','pkg','crates','pac
 const VS_CORE=new Set(['src/vs/base','src/vs/editor','src/vs/platform','src/vs/workbench','src/vs/workbench/common']);
 const SKIP_ROOTS=new Set(['test','tests','spec','specs','__tests__','fixtures','testdata','node_modules','vendor','vendors','dist','build','target','generated','third_party','examples','example','docs','doc','assets','images']);
 export const LIMITS=Object.freeze({files:80,fetches:80,perFile:128*1024,bytes:2*1024*1024,
-  treeBytes:8*1024*1024,metaBytes:1024*1024,timeout:15000,concurrency:12,trees:16});
+  treeBytes:8*1024*1024,metaBytes:1024*1024,timeout:15000,fileTimeout:2200,concurrency:24,trees:16});
 export class RateLimitError extends Error {
   constructor(message,retryAt){super(message);this.name='RateLimitError';this.retryAt=retryAt;}
 }
@@ -35,22 +35,67 @@ function quotaError(response,authenticated) {
     ' Prebuilt worlds and the local CLI don’t need this quota.',at);
 }
 class SizeLimitError extends Error {}
-async function readBounded(res,cap,prefix=false) {
+async function readBounded(res,cap,prefix=false,signal,chunk) {
   // Bound decoded, observed bytes; Content-Length can describe compressed wire bytes.
   if(!res.body)return new Uint8Array(0);
   const reader=res.body.getReader(),chunks=[];let length=0;
+  const stop=()=>{reader.cancel(signal.reason).catch(()=>{});};
+  if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
   try{
     for(;;){
-      const {done,value}=await reader.read();if(done)break;
+      const {done,value}=await reader.read();
+      if(signal?.aborted)throw signal.reason;
+      if(done)break;
       if(length+value.byteLength>cap){
         if(!prefix){await reader.cancel();throw new SizeLimitError('Response exceeds the browser size limit. Use the local CLI.');}
         chunks.push(value.subarray(0,cap-length));length=cap;await reader.cancel();break;
       }
-      chunks.push(value);length+=value.byteLength;
+      chunks.push(value);length+=value.byteLength;chunk?.(value);
       if(prefix&&length===cap){await reader.cancel();break;}
     }
-  }finally{reader.releaseLock();}
+  }finally{signal?.removeEventListener('abort',stop);reader.releaseLock();}
   const out=new Uint8Array(length);let offset=0;for(const c of chunks){out.set(c,offset);offset+=c.byteLength;}return out;
+}
+// GitHub can stream a large recursive listing for several seconds. Recognize
+// only complete JSON objects inside its top-level tree array, after its pinned
+// SHA. This observer never supplies the final tree: normal whole-response
+// validation, truncation handling, duplicate checks and byte limits still run.
+function observeTreeRows(sha,row){
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  let head='',ready=false,depth=0,quoted=false,escape=false,part='',stopped=false;
+  return bytes=>{
+    if(stopped)return;
+    try{
+      let text=decoder.decode(bytes,{stream:true});
+      if(!ready){
+        head+=text;const mark=/"tree"\s*:\s*\[/.exec(head);
+        if(!mark){if(head.length>8192)stopped=true;return;}
+        if(mark.index>8192){stopped=true;return;}
+        const outer=JSON.parse(head.slice(0,mark.index)+'"tree":[]}');
+        if(!sameHash(outer.sha,sha)||outer.truncated===true){stopped=true;return;}
+        text=head.slice(mark.index+mark[0].length);head='';ready=true;
+      }
+      let start=0;
+      for(let i=0;i<text.length;i++){
+        const c=text[i];
+        if(!depth){
+          if(c==='{'){depth=1;start=i;part='';}
+          else if(c!==','&&c!==' '&&c!=='\t'&&c!=='\n'&&c!=='\r'){stopped=true;return;}
+          continue;
+        }
+        if(quoted){
+          if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quoted=false;
+        }else if(c==='"')quoted=true;
+        else if(c==='{')depth++;
+        else if(c==='}'&&!--depth){
+          part+=text.slice(start,i+1);
+          if(part.length>16384||row(JSON.parse(part))===false){stopped=true;return;}
+          part='';start=i+1;
+        }
+      }
+      if(depth){part+=text.slice(start);if(part.length>16384)stopped=true;}
+    }catch{stopped=true;} // The actual parser decides whether the body is valid.
+  };
 }
 const cache=new Map();
 export function clearWorldCache(){cache.clear();}
@@ -157,7 +202,7 @@ async function resolveTreeInput(parts,request,prefix,cap){
   return {revision:sha.toLowerCase(),ref:selected.ref,path:parts.slice(selected.segments).join('/')};
 }
 export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,progress=()=>{},limits=LIMITS,
-    revision=null,ref=null,path=null,token='',resolved=()=>{}}={}) {
+    revision=null,ref=null,path=null,token='',resolved=()=>{},preview=null,startedAt=null}={}) {
   let {owner,repo,treeParts}=parseRepo(input);
   if(revision!==null&&!isSha(revision))throw Error('Invalid GitHub revision in world link.');
   if(ref!==null&&!validRef(ref))throw Error('Invalid GitHub branch or tag.');
@@ -167,18 +212,19 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
   limits={...LIMITS,...limits};
   for(const [key,maximum] of Object.entries(LIMITS))
     if(!Number.isSafeInteger(limits[key])||limits[key]<0||limits[key]>maximum||
-       ((key==='concurrency'||key==='trees'||key==='timeout')&&limits[key]===0))
+       ((key==='concurrency'||key==='trees'||key==='timeout'||key==='fileTimeout')&&limits[key]===0))
       throw Error('Browser scan budget exceeds the supported limit.');
   const controller=new AbortController();
   const abort=()=>controller.abort(signal.reason);
   if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
   const timeoutError=new Error('The scan timed out. Try a smaller repository or use the local CLI.');
-  const started=Date.now(),deadline=started+limits.timeout;
-  const timer=setTimeout(()=>controller.abort(timeoutError),limits.timeout);
+  const now=Date.now(),started=Number.isSafeInteger(startedAt)&&startedAt>=0&&startedAt<=now?startedAt:now;
+  const deadline=started+limits.timeout;
+  const timer=setTimeout(()=>controller.abort(timeoutError),Math.max(0,deadline-now));
   let prefix=BASE+owner+'/'+repo+'/',quota=null,remainingApi=null,treeBytes=0,treeReserved=0,treeRequests=0;
   const checkAbort=()=>{if(controller.signal.aborted)throw controller.signal.reason||new DOMException('Scan cancelled.','AbortError');};
   const report=(phase,message,done,total)=>progress(message,{phase,done,total});
-  async function request(url,cap,{raw=false,partial=false,tree=false,originalSize=null,requestSignal=controller.signal,metadata=false}={}) {
+  async function request(url,cap,{raw=false,partial=false,tree=false,originalSize=null,requestSignal=controller.signal,metadata=false,chunk}={}) {
     const checkRequest=()=>{checkAbort();if(requestSignal.aborted)throw requestSignal.reason;};
     checkRequest();if(quota)throw quota;
     const origin=new URL(url).origin;
@@ -208,7 +254,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         // Some quota responses have no exposed rate headers. An ordinary
         // permission denial is not an invitation to retry or provide a token.
         try{
-          const bytes=await readBounded(res,Math.min(cap,8192));
+          const bytes=await readBounded(res,Math.min(cap,8192),false,requestSignal);
           const {message}=JSON.parse(new TextDecoder().decode(bytes));
           limited=typeof message==='string'&&/\brate limit exceeded\b|\bexceeded (?:a |the )?(?:secondary )?rate limit\b/i.test(message);
         }catch{/* A missing or unrecognized error body is still a refusal. */}
@@ -230,19 +276,19 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       if(range!==null&&!/^bytes 0-\d+\/\d+$/.test(range)){await res.body?.cancel();throw Error('GitHub returned an invalid file prefix.');}
       if(range!==null&&(Number(range.split('-')[1].split('/')[0])!==cap-1||Number(range.split('/')[1])!==originalSize)){await res.body?.cancel();throw Error('GitHub returned an invalid file prefix.');}
     }else if(raw&&res.status!==200){await res.body?.cancel();throw Error('GitHub returned an unexpected file response.');}
-    let bytes;try{bytes=await readBounded(res,cap,partial);}
+    let bytes;try{bytes=await readBounded(res,cap,partial,requestSignal,chunk);}
     catch(error){if(tree&&error instanceof SizeLimitError)treeBytes+=cap;checkRequest();throw error;}
     checkRequest();if(tree)treeBytes+=bytes.length;
     if(raw)return bytes;
     try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
     catch{throw Error('GitHub returned unreadable repository metadata. Try later or use the local CLI.');}
   }
-  async function treeRequest(sha,recursive,cap,requestSignal){
+  async function treeRequest(sha,recursive,cap,requestSignal,chunk){
     if(treeRequests>=limits.trees)throw new SizeLimitError('Tree request budget exhausted.');
     const bound=Math.min(cap,limits.treeBytes-treeBytes-treeReserved);
     if(bound<=0)throw new SizeLimitError('Tree byte budget exhausted.');
     treeRequests++;treeReserved+=bound;
-    try{return await request(prefix+'git/trees/'+sha+(recursive?'?recursive=1':''),bound,{tree:true,requestSignal});}
+    try{return await request(prefix+'git/trees/'+sha+(recursive?'?recursive=1':''),bound,{tree:true,requestSignal,chunk});}
     finally{treeReserved-=bound;}
   }
   try{
@@ -282,7 +328,9 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       if(listing?.truncated)sampled=true;
     }else sampled=true;
     const eligible=[],scope=path?path+'/':'';
-    const active=new Map(),finished=new Map();
+    const active=new Map(),finished=new Map(),fileStart=new Map(),earlyFiles=new Map();
+    const fileTimeoutError=new Error('File read deadline reached.'),surveyEnd=new Error('Survey window ended.'),surveyStop=new AbortController();
+    let dropped=0;
     let sourceCount=0,treeTimeLimited=false,seed=null,bytes=0,attempted=0;
     const coreFloor=Math.min(16,limits.files,limits.fetches);
     function add(rows,base,shallow=false){
@@ -328,7 +376,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
           if(matches.length!==1)continue;
           const e=matches[0];
           if(!isSha(e.sha)||!Number.isSafeInteger(e.size)||e.size<=0||e.size>max)continue;
-          seed=e.path;launch(e,e.size);break;
+          seed=e.path;earlyFiles.set(e.path,e);launch(e,e.size,name==='go.mod');break;
         }
       }
       // A completed recursive source root can replace several sequential
@@ -354,15 +402,79 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         Math.max(started+Math.min(6500,limits.timeout*.45),Date.now()+Math.min(2400,limits.timeout*.2)));
       // Count eligible source rows during ingestion; rescanning a completed
       // sibling tree here would delay the first raw-file request.
+      let modulePending=false,moduleCutoff=treeCutoff,treeTimer;
       function stopOptional(){
-        if(Date.now()>=treeCutoff&&sourceCount>=coreFloor&&!treeStop.signal.aborted){treeTimeLimited=true;treeStop.abort(cutoffError);}
+        const now=Date.now(),cutoff=modulePending?moduleCutoff:treeCutoff;
+        if(now<cutoff){
+          clearTimeout(treeTimer);treeTimer=setTimeout(stopOptional,cutoff-now);return;
+        }
+        if(sourceCount>=coreFloor&&!treeStop.signal.aborted){treeTimeLimited=true;treeStop.abort(cutoffError);}
       }
-      const treeTimer=setTimeout(stopOptional,Math.max(0,treeCutoff-Date.now()));
+      treeTimer=setTimeout(stopOptional,Math.max(0,treeCutoff-Date.now()));
       const recursiveTried=new Set();
+      function streamSource(node,deep){
+        if(!deep||fastNodes.length!==1||node!==fastNodes[0]||node.full!=='src'||token||treeParts||
+           revision||ref||path||limits.concurrency<8||limits.files<64||limits.fetches<64||limits.bytes<1024*1024)return;
+        // In an implementation tree, reserve a minority of the survey for
+        // modest complete blobs. Never guess a filename or use a stub.
+        const listed=new Map(),groups=new Map(),areas=new Set(),indexed=new Map(),counts=new Map(),texts=new Map();
+        let firstAt=null,lastPump=-Infinity,covered=0,slow=false;
+        const parse=observeTreeRows(node.sha,e=>{
+          if(e?.type!=='blob'||!['100644','100755'].includes(e.mode)||!safeTreePath(e.path)||!isSha(e.sha)||
+             !Number.isSafeInteger(e.size)||e.size<1||e.size>Math.min(limits.perFile,32*1024))return;
+          const full='src/'+e.path,frags=e.path.split('/');
+          if(!core.canSamplePrefix?.(full)||/\.d\.[cm]?ts$|(?:^|[./_-])(?:test|spec|generated)(?:[./_-]|$)/i.test(full))return;
+          const group=frags.length===1&&/^(?:main|index|app|cli)\.[cm]?[jt]sx?$/.test(e.path)?'src':
+            frags[0]==='vs'&&VS_CORE.has('src/vs/'+frags[1])&&frags.length>2?'src/vs/'+frags[1]:null;
+          if(group&&!listed.has(full)&&(indexed.get(group)||0)<384&&(counts.get(group)||0)<(group==='src'?1:5)){
+            listed.set(full,{...e,path:full});groups.set(full,group);areas.add(group);indexed.set(group,(indexed.get(group)||0)+1);
+          }
+          return earlyFiles.size<22;
+        });
+        function pump(){
+          const now=Date.now();
+          if(now-lastPump<100&&areas.size===covered||controller.signal.aborted||treeStop.signal.aborted||quota||
+             remainingApi!==null&&remainingApi<1||active.size>=8||attempted>=22||!listed.size||
+             [...areas].every(g=>(counts.get(g)||0)>=(g==='src'?1:5)))return;
+          lastPump=now;covered=areas.size;
+          const fits=p=>{
+            const group=groups.get(p),e=listed.get(p);
+            return (counts.get(group)||0)<(group==='src'?1:5)&&bytes+e.size<=Math.min(limits.bytes/3,640*1024);
+          };
+          // Use the same source planner on the observed prefix of the tree.
+          // Verified imports may nominate another *already listed* target.
+          // This schedules bytes only, not final roads or region membership.
+          const plan=browserReadPlan(listed.keys(),meta.name,limits.files,fits,[...earlyFiles.keys()],p=>listed.get(p).size);
+          for(const {e,data,partial,skipped} of finished.values())if(!skipped&&listed.has(e.path)){
+            if(!texts.has(e.path))texts.set(e.path,core.readText(data,partial));
+            const txt=texts.get(e.path);if(txt!==null)plan.observeText(e.path,txt);
+          }
+          while(active.size<8&&attempted<22){
+            const [p]=plan.planBatch(1);if(!p)break;
+            const group=groups.get(p),e=listed.get(p);
+            counts.set(group,(counts.get(group)||0)+1);earlyFiles.set(p,e);launch(e,e.size);
+          }
+        }
+        let buffered=[],count=0;
+        return chunk=>{
+          const now=Date.now();if(firstAt===null)firstAt=now;
+          // A one-piece or rapidly buffered response needs no second parser.
+          // These are references to chunks already held by the bounded reader.
+          if(!slow){
+            if(!buffered)return;
+            if(now-firstAt<100||now-started<2500){
+              count+=chunk.length;if(count>512*1024){buffered=null;return;}
+              buffered.push(chunk);return;
+            }
+            slow=true;for(const prior of buffered)parse(prior);buffered=null;
+          }
+          parse(chunk);pump();
+        };
+      }
       async function readNode(node,deep,cap){
         if(deep)recursiveTried.add(node.full);
         try{
-          const subtree=await treeRequest(node.sha,deep,cap,treeSignal);
+          const subtree=await treeRequest(node.sha,deep,cap,treeSignal,streamSource(node,deep));
           if(subtree.truncated)return false;
           const rows=treeEntries(subtree,node.sha),base=node.full+'/';
           if(deep)add(rows,base);else descend(rows,base);
@@ -380,8 +492,45 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
           // freed slot from their pinned lookups without reducing either
           // root's byte budget or delaying the initial privacy/quota checks.
           const staged=primary.has('cmd')&&primary.has('pkg')&&queue.find(node=>node.full==='staging');
-          let active=fastNodes.length,stageStarted=false;
-          const completed=await Promise.all(fastNodes.map(async node=>{
+          // A Go workspace's well-defined staged hierarchy can be walked in
+          // its own bounded slot while the command and package trees download.
+          // Follow only SHAs found in its pinned parent, never a guessed URL.
+          const early=staged&&seed==='go.mod'&&eligible.some(e=>e.path==='go.work')&&
+            limits.concurrency>=fastNodes.length+2&&remainingApi>=fastNodes.length+7&&
+            limits.trees-treeRequests>=fastNodes.length+5&&limits.treeBytes-treeBytes>=6*1024*1024;
+          const takeNode=node=>{const i=queue.indexOf(node);if(i>=0)queue.splice(i,1);};
+          async function readStagedModules(){
+            const small=64*1024;
+            let node=staged;
+            for(const child of ['src',null]){
+              takeNode(node);if(!await readNode(node,false,small)||treeStop.signal.aborted)return;
+              const direct=queue.filter(n=>n.full.startsWith(node.full+'/')&&
+                n.full.slice(node.full.length+1).indexOf('/')<0);
+              node=child?direct.find(n=>n.full===node.full+'/'+child):direct.length===1?direct[0]:null;
+              if(!node)return;
+            }
+            takeNode(node);if(!await readNode(node,false,small)||treeStop.signal.aborted)return;
+            // API types and their schema/runtime helpers are useful hubs; a
+            // generated client tree is larger and should not displace them.
+            const candidates=queue.filter(n=>n.full===node.full+'/api'||n.full===node.full+'/apimachinery');
+            const free=limits.treeBytes-treeBytes-treeReserved, room=limits.trees-treeRequests;
+            if(free<256*1024||remainingApi<candidates.length+1)return;
+            // These pinned module roots resolve real cross-package imports.
+            // Once their requests have started, allow at most one extra
+            // second for their complete trees, without extending the scan
+            // deadline, request cap, byte cap or any other repository's walk.
+            const modules=candidates.slice(0,room);
+            modulePending=modules.length>0;
+            moduleCutoff=Math.max(treeCutoff,Math.min(treeCutoff+1000,deadline-Math.min(4500,limits.timeout/3)));
+            try{
+              await Promise.all(modules.map(async n=>{
+                takeNode(n);const bound=Math.floor(free*(candidates.length===1?1:n.full.endsWith('/api')?.70:.30));
+                if(!await readNode(n,true,bound)&&!treeStop.signal.aborted)queue.push(n);
+              }));
+            }finally{modulePending=false;stopOptional();}
+          }
+          let active=fastNodes.length,stageStarted=Boolean(early);
+          const [completed]=await Promise.all([Promise.all(fastNodes.map(async node=>{
             const ok=await readNode(node,true,cap);
             if(--active&&ok&&staged&&!stageStarted&&!treeStop.signal.aborted&&
                remainingApi>active+1&&treeRequests<limits.trees&&limits.treeBytes-treeBytes-treeReserved>=3*1024*1024){
@@ -390,7 +539,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
               await readNode(staged,false,3*1024*1024);
             }
             return ok;
-          }));
+          })),early?readStagedModules():null]);
           for(const [index,node] of fastNodes.entries())if(completed[index])queue.splice(queue.indexOf(node),1);
           // Complete implementation roots are enough for these layouts;
           // retain the remaining major staged-module envelope, if any.
@@ -437,12 +586,21 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     const candidates=ownLayout?eligible.filter(e=>!core.generatedOutput(e.path)):eligible;
     const records=new Map(),preparedFacts=new Map(),fileSizes=new Map(),partialFiles=new Set();let accepted=0,timeLimited=false;
     const filesByPath=new Map(candidates.map(e=>[e.path,e]));
+    // Early reads from a subsequently truncated listing spend their budgets
+    // but cannot enter the sample unless the final accepted listing confirms
+    // the exact same path, type, size and blob ID.
+    const seeds=[];
+    for(const [p,e] of earlyFiles){
+      const actual=filesByPath.get(p);if(!actual)continue;
+      if(actual.size!==e.size||!sameHash(actual.sha,e.sha))throw Error('A file did not match its pinned tree entry.');
+      seeds.push(p);
+    }
     const readSize=e=>Math.min(e.size,limits.perFile);
     const canRead=e=>e.size<=limits.perFile||(limits.perFile>0&&core.canSamplePrefix?.(e.path));
     const sampling=candidates.length>Math.min(limits.files,limits.fetches)||candidates.reduce((n,e)=>n+(canRead(e)?readSize(e):0),0)>limits.bytes;
     const capacity=Math.min(limits.files,limits.fetches,candidates.length);
     report('rank','Ranking source files · '+candidates.length+' eligible files discovered',1,4);
-    const plan=sampling&&capacity>=16?browserReadPlan(filesByPath.keys(),meta.name,capacity,p=>{const e=filesByPath.get(p);return canRead(e)&&bytes+readSize(e)<=limits.bytes},seed):core.readPlan(filesByPath.keys(),meta.name,sampling),iter=plan[Symbol.iterator]();
+    const plan=sampling&&capacity>=16?browserReadPlan(filesByPath.keys(),meta.name,capacity,p=>{const e=filesByPath.get(p);return canRead(e)&&bytes+readSize(e)<=limits.bytes},seeds.length>1?seeds:seeds[0]??null,p=>filesByPath.get(p).size):core.readPlan(filesByPath.keys(),meta.name,sampling),iter=plan[Symbol.iterator]();
     const take=n=>plan.planBatch?plan.planBatch(n,true):(()=>{const next=iter.next();return next.done?[]:[next.value];})();
     const total=Math.min(candidates.length,limits.fetches);
     report('fetch','Reading files · 0 / '+total,0,total);
@@ -462,9 +620,9 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         tick=setTimeout(()=>resolve(false),Math.max(1,ms));
       })]);}finally{clearTimeout(tick);}
     }
-    async function readFile(e,size,partial){
+    async function readFile(e,size,partial,requestSignal){
         const url=RAW_ORIGIN+'/'+owner+'/'+repo+'/'+sha+'/'+e.path.split('/').map(encodeURIComponent).join('/');
-        const data=await request(url,size,{raw:true,partial,originalSize:e.size});
+        const data=await request(url,size,{raw:true,partial,originalSize:e.size,requestSignal});
         if(data.length!==size)throw Error('A file did not match its pinned tree entry. Try the local CLI.');
         if(!partial){
           if(!globalThis.crypto?.subtle)throw Error('File verification needs a secure context. Open the HTTPS demo or use a prebuilt world.');
@@ -475,20 +633,46 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         }
         return {e,data,partial};
     }
-    function launch(e,size){
+    function launch(e,size,rootManifest=false){
       bytes+=size;const id=attempted++;
-      const task=readFile(e,size,size<e.size)
-        .then(result=>finished.set(id,result),error=>controller.abort(error))
-        .finally(()=>active.delete(id));
-      active.set(id,task);
+      // The timer covers the response body too. A local file timeout is not a
+      // retry slot: its request and reserved bytes remain spent. A real HTTP
+      // refusal, cancellation or invalid object still fails the entire scan.
+      const single=new AbortController(),requestSignal=AbortSignal.any([controller.signal,surveyStop.signal,single.signal]);
+      // A cold raw-host connection is paid by this early pinned module
+      // manifest. Its loss makes otherwise valid local Go imports ambiguous.
+      // It starts during tree discovery, consumes its normal slot and bytes,
+      // and gets one bounded 5-second window instead of a retry. Callers
+      // selecting a shorter per-file timeout retain that stricter cap.
+      const wait=rootManifest&&limits.fileTimeout===LIMITS.fileTimeout?5000:limits.fileTimeout;
+      const tick=setTimeout(()=>single.abort(fileTimeoutError),Math.min(wait,Math.max(1,deadline-Date.now())));
+      const task=readFile(e,size,size<e.size,requestSignal)
+        .then(result=>finished.set(id,result),error=>{
+          if(error===fileTimeoutError||error===surveyEnd)finished.set(id,{e,skipped:true,expired:error===fileTimeoutError});
+          else controller.abort(error);
+        }).finally(()=>{clearTimeout(tick);active.delete(id);fileStart.delete(id)});
+      active.set(id,task);fileStart.set(id,Date.now());
     }
     function collect(){
       for(const [,result] of [...finished].sort(([i],[j])=>i-j)){
         const {e,data,partial}=result;
+        if(!filesByPath.has(e.path))continue;
+        if(result.skipped){if(result.expired)dropped++;plan.reject?.(e.path);continue}
         records.set(e.path,data);fileSizes.set(e.path,e.size);if(partial)partialFiles.add(e.path);
         const txt=core.readText(data,partial);if(txt!==null){accepted++;const facts=plan.observeText(e.path,txt);if(facts)preparedFacts.set(e.path,facts);}else plan.reject?.(e.path);
       }
       finished.clear();plan.finishBatch?.();
+    }
+    // One immutable snapshot, never a placeholder from a different revision.
+    // The player can see the working map while stragglers finish; source
+    // content, tokens and the live planner never cross into the UI.
+    const largeSurvey=meta.size>LARGE_REPO_KIB&&capacity>=32,softAt=started+Math.min(8500,limits.timeout);
+    let previewSent=false;
+    function buildWorld(interim=false){
+      const world=core.scan(records,{name:meta.name,commit:sha,maxFiles:limits.files,maxBytes:limits.bytes,
+        perFile:limits.perFile,fileSizes,partialFiles,preparedFacts,knownPaths:filesByPath.keys()});
+      if(meta.size>LARGE_REPO_KIB&&world.files.length>=(interim?8:16))world.regions=browserDistricts(world.files,meta.name);
+      return world;
     }
     while(true){
       collect();
@@ -496,7 +680,25 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         if(controller.signal.reason!==timeoutError||signal?.aborted||quota)checkAbort();
         timeLimited=true;break;
       }
-      let room=Math.min(readConcurrency-active.size,limits.files-accepted-active.size,limits.fetches-attempted);
+      if(quota)throw quota;
+      // Finish the useful survey, not a token manifest. With a substantial
+      // sample in hand, don't wait through a second window for slow bytes.
+      if(largeSurvey&&Date.now()>=softAt&&accepted>=Math.ceil(capacity*.85)&&
+         (active.size||!exhausted&&attempted<capacity)){
+        // Let the newest responses land. A file that already held a slot
+        // through multiple waves must not make the whole survey wait again.
+        const recent=[...active].filter(([id])=>Date.now()-fileStart.get(id)<600).map(([,task])=>task);
+        if(recent.length)await waitUntil(Promise.all(recent),Math.min(120,deadline-Date.now()));
+        collect();if(controller.signal.aborted&&controller.signal.reason!==timeoutError)checkAbort();
+        if(quota)throw quota;
+        if(!active.size&&attempted>=capacity&&!controller.signal.aborted)break;
+        timeLimited=true;surveyStop.abort(surveyEnd);break;
+      }
+      // A cold TLS handshake or large tree can eat most of the window.
+      // Only widen a late survey after the normal first wave has returned
+      // real sources. Small surveys and any caller's lower cap stay intact.
+      const width=largeSurvey&&accepted>=8&&Date.now()-started>=4500?Math.min(24,limits.concurrency):readConcurrency;
+      let room=Math.min(width-active.size,limits.files-accepted-active.size,limits.fetches-attempted);
       // A single slow entry point can still reveal the most useful imports.
       // Leave it a few slots, but release them before the overall deadline.
       if(catchUp&&reserve&&active.size&&Date.now()<releaseAt){
@@ -508,41 +710,52 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         const batch=take(room);if(!batch.length){exhausted=true;break;}
         let launched=0;
         for(const p of batch){
-          if(p===seed)continue; // the exhaustive plan can also enumerate the reserved file
+          if(earlyFiles.has(p))continue; // an exhaustive plan can enumerate an already requested path
           const e=filesByPath.get(p),size=readSize(e);
           if(!canRead(e)||bytes+size>limits.bytes){plan.reject?.(p);continue;}
           launch(e,size);launched++;room--;
         }
         if(!launched)plan.finishBatch?.();
       }
+      // Keep the pool busy before building and painting the first frame.
+      if(largeSurvey&&!previewSent&&preview&&accepted>=8&&accepted<capacity&&
+         (active.size||attempted<capacity)){
+        previewSent=true;
+        const first=buildWorld(true);
+        first.repo.truncated=true;first.repo.total_files=candidates.length;
+        if(sampled)first.repo.tree_sampled=true;
+        preview(first);
+      }
       if(!active.size)break;
-      if(catchUp)await Promise.race(active.values());
-      else catchUp=!await waitUntil(Promise.all(active.values()),Math.min(750,(deadline-Date.now())/4));
+      const next=Date.now(),untilSoft=largeSurvey&&next<softAt?softAt-next:Infinity;
+      if(catchUp)await waitUntil(Promise.race(active.values()),Math.min(untilSoft,Math.max(1,deadline-next)));
+      else catchUp=!await waitUntil(Promise.all(active.values()),Math.min(largeSurvey?240:750,untilSoft,(deadline-next)/4));
       report('fetch','Reading files · '+(attempted-active.size)+' / '+total,attempted-active.size,total);
     }
-    if(!timeLimited)checkAbort();else{
+    if(!timeLimited&&!dropped)checkAbort();else{
       // Abort is a hard bound, not permission to publish a misleading map.
       // Keep only bytes verified before it; never invent unfetched files.
       await Promise.all(active.values());collect();
       if(signal?.aborted)throw signal.reason;
       if(quota)throw quota;
+      if(controller.signal.aborted&&controller.signal.reason!==timeoutError)checkAbort();
       const useful=Math.min(8,limits.files,limits.fetches,candidates.filter(canRead).length);
       if(accepted<useful)throw Error('The scan timed out before enough source files could be read for a useful map. Try again, choose a smaller folder, or use the local CLI.');
     }
     report('build','Building the map…',3,4);
-    const world=core.scan(records,{name:meta.name,commit:sha,maxFiles:limits.files,maxBytes:limits.bytes,perFile:limits.perFile,fileSizes,partialFiles,preparedFacts});
-    if(meta.size>LARGE_REPO_KIB&&world.files.length>=16)world.regions=browserDistricts(world.files,meta.name);
-    if(records.size<candidates.length||sampled||timeLimited){
+    const world=buildWorld();
+    if(records.size<candidates.length||sampled||timeLimited||dropped){
       world.repo.truncated=true;world.repo.total_files=candidates.length;
       if(!world.warnings.includes(core.LIMIT_WARNING))world.warnings.unshift(core.LIMIT_WARNING);
     }
+    if(dropped)world.warnings.push(dropped+' source '+(dropped===1?'read was':'reads were')+' omitted at the file time limit.');
     if(timeLimited||treeTimeLimited)world.warnings.push('The browser time budget omitted additional files. Try again for a larger map.');
     if(sampled){world.repo.tree_sampled=true;world.warnings.push('A bounded source-tree sample omitted other folders. File totals are lower bounds.');}
     if(attempted>=limits.fetches&&records.size<candidates.length)world.warnings.push('Browser request budget omitted eligible files; use the local CLI for a larger map.');
     if(!world.files.length)throw Error('No supported text files fit the browser limits. Choose another repository or use the local CLI.');
     if(!timeLimited)checkAbort();else if(signal?.aborted)throw signal.reason;
     report('build','World ready.',4,4);
-    if(!timeLimited&&!treeTimeLimited&&!catchUp){cache.set(key,world);while(cache.size>3)cache.delete(cache.keys().next().value);}
+    if(!timeLimited&&!treeTimeLimited&&!catchUp&&!dropped){cache.set(key,world);while(cache.size>3)cache.delete(cache.keys().next().value);}
     return world;
   }catch(error){controller.abort(error);throw error;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }

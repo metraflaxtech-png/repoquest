@@ -899,3 +899,126 @@ test('systems survey preserves the timeout warning and does not cache interrupte
   assert.ok(net.calls.length-before>2);
   assert.ok(!second.warnings.some(w=>w.includes('time budget')));
 });
+
+test('a single per-file timeout releases its slot, not its attempt or byte charge', {timeout:5000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const files=Object.fromEntries(Array.from({length:12},(_,n)=>['app'+String(n).padStart(2,'0')+'.py',String(n).padStart(8,'#')]));
+  const net=network({files}),stall=Promise.withResolvers(),rawCalls=[];
+  let cancelled=0;
+  const fetcher=async(url,opts)=>{
+    if(url.startsWith('https://raw.')){
+      rawCalls.push(url);if(rawCalls.length===1){stall.resolve();return new Response(new ReadableStream({cancel(){cancelled++}}));}
+    }
+    return net.fetcher(url,opts);
+  };
+  const result=scanGitHub('org/map',{core,fetcher,limits:{files:10,fetches:10,bytes:80,concurrency:1,fileTimeout:100}});
+  await stall.promise;await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(101);const w=await result;
+  assert.equal(rawCalls.length,10);assert.equal(new Set(rawCalls).size,10);assert.equal(cancelled,1);
+  assert.equal(w.files.length,9);assert.ok(!w.files.some(f=>f.path==='app00.py'));
+  assert.match(w.warnings.join(' '),/1 source read was omitted at the file time limit/);
+  assert.equal(w.repo.truncated,true);
+});
+
+test('a pinned Go workspace discovers the API and schema modules while its source tree is pending',{timeout:5000},async()=>{
+  clearWorldCache();const pkg=blob(1),cmd=blob(2),stage=blob(3),src=blob(4),ns=blob(5),api=blob(6),schema=blob(7);
+  const held=Promise.withResolvers(),ready=Promise.withResolvers(),requests=[];
+  const payload={'go.mod':'module test.org/root\nrequire example.org/api v1.0.0\nreplace example.org/api => ./staging/src/example.org/api\n',
+    'go.work':'go 1.22\nuse .\n','cmd/main.go':'package main\nimport "example.org/api"\nfunc main(){api.Visit()}',
+    'pkg/probe.go':'package probe','staging/src/example.org/api/go.mod':'module example.org/api','staging/src/example.org/api/visit.go':'package api\nfunc Visit() {}',
+    'staging/src/example.org/apimachinery/schema.go':'package schema'};
+  const file=(full,path)=>({mode:'100644',type:'blob',path,sha:gitID(raw(payload[full])),size:raw(payload[full]).length});
+  const d=(path,sha)=>({mode:'040000',type:'tree',path,sha});
+  const data=new Map([
+    [TREE,[file('go.mod','go.mod'),file('go.work','go.work'),d('cmd',cmd),d('pkg',pkg),d('staging',stage)]],
+    [cmd,[file('cmd/main.go','main.go')]],[pkg,[file('pkg/probe.go','probe.go')]],
+    [stage,[d('src',src)]],[src,[d('example.org',ns)]],[ns,[d('api',api),d('apimachinery',schema)]],
+    [api,[file('staging/src/example.org/api/go.mod','go.mod'),file('staging/src/example.org/api/visit.go','visit.go')]],[schema,[file('staging/src/example.org/apimachinery/schema.go','schema.go')]],
+  ]);
+  const fetcher=async(url)=>{
+    requests.push(url);const headers={'x-ratelimit-remaining':'47'};
+    if(url===P)return Response.json({private:false,name:'map',size:300000,default_branch:'main'},{headers});
+    if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}],{headers});
+    if(url.startsWith(P+'/git/trees/')){
+      const id=url.split('/').at(-1).split('?')[0];assert.ok(data.has(id));
+      if(id===pkg)await held.promise;if(id===schema)ready.resolve();
+      return Response.json({sha:id,tree:data.get(id)},{headers});
+    }
+    const root='https://raw.githubusercontent.com/org/map/'+SHA+'/';assert.ok(url.startsWith(root));return new Response(payload[url.slice(root.length)]);
+  };
+  const result=scanGitHub('org/map',{core,fetcher});
+  try {await ready.promise}finally{held.resolve()}
+  const world=await result;
+  assert.deepEqual(world.files.find(r=>r.path==='cmd/main.go').imports,['staging/src/example.org/api/visit.go']);
+  for(const id of [api,schema])assert.equal(requests.filter(u=>u===P+'/git/trees/'+id+'?recursive=1').length,1);
+});
+
+test('streaming tree overlap fails closed on untrusted rows, bad endings, truncation, refusal and cancellation', {timeout:10000}, async t=>{
+  t.mock.timers.enable({apis:['Date']});
+  for(const mode of ['complete','malformed','truncated','changed','duplicate','wrong-oid','tail-oid','missing-oid','bad-blob','429','cancel','quota-empty']){
+    clearWorldCache();
+    const src=blob(700),body=raw('export const value=1;'),plain=raw('export const kept=1;');
+    const row=(path,b=body)=>({type:'blob',mode:'100644',sha:gitID(b),size:b.length,path});
+    const api=P+'/git/trees/'+src,prefix='https://raw.githubusercontent.com/org/map/'+SHA+'/';
+    const preview=[],calls=[],raws=[],open=Promise.withResolvers(),controller=new AbortController();
+    let stream,doneListing=false,aborted=false;
+    const fetcher=async(url,init)=>{
+      calls.push(url);
+      if(url===P)return Response.json({private:false,name:'map',default_branch:'main',size:350000});
+      if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+      if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'src',type:'tree',mode:'040000',sha:src}]});
+      if(url===api+'?recursive=1'){
+        return new Response(new ReadableStream({start(c){stream=c;open.resolve();},cancel(){aborted=true;}}),
+          {headers:{'x-ratelimit-remaining': mode==='quota-empty'?'0':'22'}});
+      }
+      if(url===api){
+        assert.ok(['truncated','changed'].includes(mode),mode);
+        return Response.json({sha:src,tree:[row(mode==='changed'?'main.ts':'kept.ts',plain)]});
+      }
+      assert.ok(url.startsWith(prefix));const p=decodeURIComponent(url.slice(prefix.length));raws.push([p,doneListing]);
+      assert.equal(init.headers.Authorization,undefined);
+      if(mode==='429')return new Response(null,{status:429,headers:{'retry-after':'4'}});
+      return new Response(p==='src/kept.ts'?plain:body);
+    };
+    let settled=false;
+    const task=scanGitHub('org/map',{core,fetcher,signal:controller.signal,preview:w=>preview.push(w)})
+      .then(w=>({w}),err=>({err})).finally(()=>{settled=true;});
+    await open.promise;await new Promise(r=>setImmediate(r));
+    t.mock.timers.tick(2600);
+    // Escaped quotes/braces and Unicode must not end a JSON string early.
+    const good='vs/base/common/brace}"é.ts',invalid=[
+      {...row('vs/base/common/symlink.ts'),mode:'120000'},row('vs/base/common/../forbidden.ts'),
+      row('vs/base/common/secrets.ts'),row('vs/base/common/stub.d.ts'),...(mode==='bad-blob'?[{...row('vs/base/common/invalid.ts'),sha:'not-an-oid'}]:[])
+    ];
+    const head=(mode==='missing-oid'?'':',"sha":"'+(mode==='wrong-oid'?blob(701):src)+'"');
+    const packet='{"url":"https://api.github.com/repos/org/map/git/trees/'+src+'"'+head+',"tree":['+JSON.stringify(row('main.ts'))+',';
+    stream.enqueue(raw(packet));await new Promise(r=>setImmediate(r));
+    t.mock.timers.tick(125);
+    // Deliberately split a quoted field and a multibyte UTF-8 code unit.
+    const rows=raw([...invalid,row(good)].map(e=>JSON.stringify(e)).join(','));
+    const i=rows.indexOf(0xc3);stream.enqueue(rows.subarray(0,i+1));
+    await new Promise(r=>setImmediate(r));if(!aborted)stream.enqueue(rows.subarray(i+1));await new Promise(r=>setImmediate(r));
+    assert.deepEqual(preview,[],mode);assert.ok(!settled||mode==='429',mode);
+    if(mode==='429'){
+      assert.equal((await task).err.name,'RateLimitError');assert.ok(aborted);assert.equal(raws.length,1);continue;
+    }
+    if(mode==='cancel'){controller.abort();assert.equal((await task).err.name,'AbortError');assert.ok(aborted);continue;}
+    if(['wrong-oid','missing-oid','quota-empty'].includes(mode))assert.deepEqual(raws,[],mode);
+    else assert.deepEqual(raws,[['src/main.ts',false],['src/'+good,false]],mode);
+    doneListing=true;
+    const suffix=mode==='malformed'?',{"path":':(mode==='duplicate'?','+JSON.stringify(row('main.ts')):'')+
+      '],"truncated":'+(['truncated','changed'].includes(mode)?'true':'false')+(mode==='tail-oid'?',"sha":"'+blob(701)+'"':'')+'}';
+    stream.enqueue(raw(suffix));stream.close();const {w,err}=await task;
+    assert.deepEqual(preview,[],mode);
+    if(mode==='complete'||mode==='missing-oid'){assert.ok(w,err?.message);assert.ok(w.files.find(f=>f.path==='src/'+good));}
+    else if(mode==='truncated')assert.deepEqual(w.files.map(f=>f.path),['src/kept.ts']);
+    else if(mode==='wrong-oid'||mode==='tail-oid')assert.match(err.message,/pinned file tree/);
+    else if(mode==='bad-blob')assert.match(err.message,/invalid file entry/);
+    else if(mode==='quota-empty')assert.equal(err.name,'RateLimitError');
+    else if(mode==='changed')assert.match(err.message,/pinned tree entry/);
+    else if(mode==='duplicate')assert.match(err.message,/duplicate/);
+    else assert.match(err.message,/unreadable repository metadata/);
+    assert.equal(new Set(raws.map(x=>x[0])).size,raws.length,mode);
+    assert.equal(calls.filter(u=>u===api+'?recursive=1').length,1,mode);
+  }
+});

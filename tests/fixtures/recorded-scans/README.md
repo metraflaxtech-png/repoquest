@@ -55,3 +55,33 @@ an entire upstream checkout or a live network timing. To regenerate, run
 with the upstream Git archive for the exact commit. The recorder checks the
 archive's commit annotation and includes its licence. The transport replay
 verifies projected bytes using their own IDs, not the original Git blob IDs.
+
+The VS Code spread replay also exercises a slow browser scan. It applies the
+four recorded metadata durations from a cold v1.3.2 paste (3.108, 0.842,
+0.581 and 3.679 seconds) to this projection, then stalls two raw responses.
+The unit test uses virtual time. For actual browser-wall timings through the
+form, worker, preview frame and playable canvas, stage the site and run
+`python web/check_survey_window.py SITE --browser CHROME`. This intercepts
+all hosts; raw request delays are controlled, not a recording of the CDN.
+Cancellation, an HTTP refusal and a bad blob must remove the preview without
+changing the prior game's route or export. CI runs those behavior checks
+without a machine-speed assertion. Neither replay replaces live release QA.
+
+The three `*.imports.json.gz` fixtures hold literal import references, local
+configuration, Go declaration/selector facts and the discovered path inventory
+for 80-file source surveys. They do not contain upstream implementation bodies.
+Expected edges were recorded from the original Git blobs with the browser's
+128 KiB prefix limit, 2 MiB total source budget and 12-file response waves.
+These fixtures check the graph, not network time or a claim that every live run
+selects the same files. For an independent byte-for-byte replay, set
+`REPOQUEST_IMPORT_SOURCES` to a directory with `next`, `react` and `kube` Git
+object stores containing the revisions/blobs in the fixtures. Then run
+`node --test tests/test_import_replays.mjs`. No network is used.
+
+The cold streaming variant uses the observed 1.461-second response-start
+and 3.679-second completion of the source-tree request. It exposes that
+fixture's exact bytes to the real worker in twelve controlled chunks. Use
+`--buffered` for the adverse all-at-once response or `--quick` for UI
+behavior without wall-clock assertions. Streamed rows never publish a
+half-validated tree; the scanner still checks the completed listing and
+ordinary blob verification before emitting any preview.

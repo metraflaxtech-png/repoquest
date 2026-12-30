@@ -17,7 +17,7 @@ LIMIT = 32 * 1024 * 1024
 
 
 
-RUNTIME_MODULES = ("shared", "styles", "layout", "guardians", "dialogue", "render", "expedition", "game")
+RUNTIME_MODULES = ("picks", "shared", "styles", "guardians", "layout", "dialogue", "render", "expedition", "game")
 _BINDINGS = r"[A-Za-z_$][A-Za-z0-9_$]*(?:, [A-Za-z_$][A-Za-z0-9_$]*)*"
 _IMPORT = re.compile(rf"import {{ ({_BINDINGS}) }} from '\./([a-z]+)\.mjs';")
 _EXPORT = re.compile(rf"export {{ ({_BINDINGS}) }};")

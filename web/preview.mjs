@@ -30,8 +30,12 @@ export function workerTour({world,theme,win}){
   };
 }
 export function previewLoop({controller,canvas,button,viewport,doc,win,palette=()=>undefined,paletteInput=null,onFrame=()=>{},onFail=()=>{}}){
-  const context=canvas.getContext('2d'),motion=win.matchMedia('(prefers-reduced-motion: reduce)');
-  if(!context)throw Error('Canvas unavailable');
+  // A worker frame already owns a complete bitmap. Transfer it directly to
+  // the postcard instead of copying it through a second 2D drawing surface.
+  // The DOM renderer still uses the ordinary 2D fallback.
+  const bitmap=controller.offthread?canvas.getContext('bitmaprenderer'):null;
+  const context=bitmap?null:canvas.getContext('2d'),motion=win.matchMedia('(prefers-reduced-motion: reduce)');
+  if(!bitmap&&!context)throw Error('Canvas unavailable');
   let stopped=false,paused=motion.matches,inView=true,id=0,last=null,t=0,delay=200,busy=false,painted=false,refreshPending=false;
   function visible(){return !stopped&&!paused&&!doc.hidden&&inView;}
   function cancel(){if(id)win.clearTimeout(id);id=0;last=null;}
@@ -46,7 +50,8 @@ export function previewLoop({controller,canvas,button,viewport,doc,win,palette=(
     function finish(source){
       try{
         if(!stopped&&(!painted||visible()||force)){
-          context.imageSmoothingEnabled=false;context.drawImage(source,0,0,canvas.width,canvas.height);
+          if(bitmap)bitmap.transferFromImageBitmap(source);
+          else{context.imageSmoothingEnabled=false;context.drawImage(source,0,0,canvas.width,canvas.height);}
           if(!painted){painted=true;onFrame();}
         }
       }finally{source.close?.();busy=false;}

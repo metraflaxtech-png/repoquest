@@ -129,6 +129,20 @@ noscript{display:block;max-width:38em;margin:4rem auto;padding:1rem}
 (function () {
 'use strict';
 const modules = Object.create(null);
+modules.picks = (() => {
+// A local index: nothing contacts GitHub until the visitor chooses a world.
+const FAMOUS_REPOS=Object.freeze([
+  'pallets/click','psf/requests','expressjs/express','BurntSushi/ripgrep',
+  'spf13/cobra','pallets/flask','jqlang/jq','vitejs/vite',
+  'facebook/react','vuejs/core','sveltejs/svelte','django/django',
+  'fastapi/fastapi','pytest-dev/pytest','astral-sh/ruff','evanw/esbuild',
+  'gohugoio/hugo','charmbracelet/bubbletea','lodash/lodash','prettier/prettier',
+]);
+// The example and React's canonical GitHub name also have share cards.
+const SHARE_REPOS=Object.freeze([...FAMOUS_REPOS,'vercel/next.js','react/react']);
+
+return { FAMOUS_REPOS, SHARE_REPOS };
+})();
 modules.shared = (() => {
 // Small geometry, palette and DOM helpers shared by the map and its controls.
 
@@ -168,8 +182,8 @@ function canvasText(c,value,x,y,max){
     c.fillRect(Math.floor(a),Math.floor(y+1),Math.max(1,Math.round(b-a)-1),1);
   }
 }
-function sprite(c,s,x,y,k,colors,flip=false){const width=s[0].length;
-  for(let j=0;j<s.length;j++){const row=s[j];for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(x+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(x+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
+function sprite(c,s,x,y,k,colors,flip=false,rowShift=null){const width=s[0].length;
+  for(let j=0;j<s.length;j++){const row=s[j],left=rowShift?x+k*rowShift(j):x;for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(left+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(left+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
 
 return { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };
 })();
@@ -232,24 +246,71 @@ const LANGUAGE_STYLES={
   Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
   CMake:['#4b6b67','#a0836b','#d0c799','cross']
 };
-// The trees, rocks and settlement materials come from the language mix of
-// the files actually mapped. Two projects with the same mix share a landscape;
-// names and hosts aren't used as shortcuts. Biomes still follow folder roles.
-const HABITATS={
-  highland:{name:'Highland',tree:'fir',turf:'#889f83',shadow:'#658574',leaf:'#365e57',crown:'#578268',tip:'#a2b88a',rock:'#8599a0',stone:'#b2b9ac',timber:'#6c6961'},
-  orchard:{name:'Amber',tree:'fruit',turf:'#b8b066',shadow:'#929451',leaf:'#58703f',crown:'#87a554',tip:'#c1cf6c',rock:'#b5a378',stone:'#e9cb9b',timber:'#975d45'},
-  upland:{name:'Copper',tree:'juniper',turf:'#ad9e76',shadow:'#8f8967',leaf:'#3b6a65',crown:'#689486',tip:'#a6c5a4',rock:'#ad8372',stone:'#d4b194',timber:'#875b4d'},
-  marsh:{name:'River',tree:'willow',turf:'#8cae86',shadow:'#719383',leaf:'#346e63',crown:'#5c9a77',tip:'#a1c598',rock:'#88a29a',stone:'#c5c2a1',timber:'#716248'}
+// Climate belongs to the source, not the repository's name. Roofs still mark
+// file languages, and district materials still distinguish tests, docs etc.
+function province(name,tree,landmark,texture,weather,colors){
+  const [turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path]=colors.split(' ');
+  return {name,tree,landmark,texture,weather,turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path};
+}
+const PROVINCES={
+  steppe:province('Saffron Steppe','fir','windmill','furrows','pollen',
+    '#ceb778 #b09260 #795d48 #ad8450 #edc57c #b89471 #ecd3a1 #84583c #527a80 #8ac2bb #e7ca8c'),
+  terraces:province('Jade Terraces','fir','pagoda','terraces','rain',
+    '#74aa93 #528a79 #285e59 #3a816e #a6c99b #62928c #a3c8a5 #665e4e #305e68 #8dc3b2 #c8cf9a'),
+  cloud:province('Cirrus Heights','fruit','skyport','cloud','wind',
+    '#a1c5d6 #86a3be #536b8c #7895b1 #d9e2d5 #869cb9 #dce4e1 #686e87 #546c98 #bbd9ed #e3d2b3'),
+  theatre:province('Amethyst Vale','fruit','amphitheatre','mosaic','dusk',
+    '#b1a1bf #8f7b9f #514b71 #786283 #d5a9ba #917f9c #d4b6c4 #76596b #55597c #ada0c1 #e1bbab'),
+  estuary:province('Mangrove Delta','willow','lighthouse','tidal','mist',
+    '#a2b458 #829542 #3e643c #6d8b46 #d2d473 #94a371 #dad8a0 #7d6849 #41846e #b0d2a1 #d7c482'),
+  mesa:province('Ember Mesa','juniper','furnace','strata','embers',
+    '#c58768 #a26657 #754f4c #a16851 #dfa26f #a56756 #efba8e #73494b #6e5263 #ae8889 #e2b188'),
+  glacier:province('Frostbound Range','fir','icefort','fissures','snow',
+    '#cbd7d2 #a2b8bc #526c76 #7a959b #e8e7dc #83989f #edf1e6 #63757c #4c7185 #a4c8da #aebbbc'),
+  quay:province('Indigo Quays','willow','harbor','planks','squall',
+    '#739db1 #587f94 #3d5c76 #5b8192 #a2c2bc #788e9d #c5c7b6 #6f6260 #36576e #88b6c8 #ccaf90')
 };
 function habitat(files){
-  const votes={highland:0,orchard:0,upland:0,marsh:0};
+  const counts=new Map(),paths=[];
   for(const f of files){
-    if(/^(?:Python|Ruby|Lua|Elixir|Haskell)$/.test(f.language))votes.highland++;
-    if(/^(?:TypeScript|JavaScript|CSS|HTML|Vue|Svelte|Dart|PHP)$/.test(f.language))votes.orchard++;
-    if(/^(?:Rust|C|C[+][+]|C#|Zig|Swift|Scala)$/.test(f.language))votes.upland++;
-    if(/^(?:Go|Java|Kotlin|SQL|R|Julia)$/.test(f.language))votes.marsh++;
+    if(!f.language)continue;
+    const path=f.path.toLowerCase(),aux=/(?:^|\/)(?:tests?|docs?|examples?|fixtures?|vendor|__tests__)(?:\/|$)/.test(path);
+    counts.set(f.language,(counts.get(f.language)||0)+(aux?1:4));
+    if(!aux)paths.push(path);
   }
-  return HABITATS[Object.keys(votes).reduce((a,b)=>votes[a]>=votes[b]?a:b)];
+  const rank=langs=>langs.reduce((n,l)=>n+(counts.get(l)||0),0);
+  const families=[['Python','Ruby','Lua','Elixir','Haskell'],['TypeScript','JavaScript','CSS','HTML','Vue','Svelte','Dart','PHP'],
+    ['Rust','Zig','Swift','Scala'],['C','C++','C#'],['Go','Java','Kotlin','SQL','R','Julia']];
+  let family=0;
+  for(let i=1;i<families.length;i++)if(rank(families[i])>rank(families[family]))family=i;
+  if(family===0)return paths.some(p=>/(?:^|\/)(?:db|models?|orm|templates?|migrations?|forms?|admin)(?:[./_]|$)/.test(p))?PROVINCES.terraces:PROVINCES.steppe;
+  if(family===1){
+    if((counts.get('TypeScript')||0)>(counts.get('JavaScript')||0)||
+      paths.some(p=>/(?:^|\/)(?:app-router|pages-router|server\/app-render|build\/webpack)\b/.test(p)))return PROVINCES.cloud;
+    if(paths.some(p=>/(?:^|\/)(?:packages|components|renderer|reconciler|jsx)(?:\/|[-.])/.test(p)))return PROVINCES.theatre;
+    return PROVINCES.estuary;
+  }
+  return [null,null,PROVINCES.mesa,PROVINCES.glacier,PROVINCES.quay][family];
+}
+const blend=(a,b,q)=>{
+  const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);
+  let n=0;for(const k of [16,8,0])n|=Math.round(((x>>k)&255)*(1-q)+((y>>k)&255)*q)<<k;
+  return '#'+n.toString(16).padStart(6,'0');
+};
+const provincePalettes=new WeakMap();
+function provincePalette(l,p){
+  if(!l||p.province===l)return p;
+  let cache=provincePalettes.get(l);if(!cache){cache=new WeakMap();provincePalettes.set(l,cache);}
+  if(cache.has(p))return cache.get(p);
+  const native=p.sea==='#2d7580',q=native?1:p.sea==='#213958' ? .22 : .42;
+  const mix=(key,color)=>blend(p[key],color,q);
+  const result={...p,native,province:l,sea:mix('sea',l.sea),wave:mix('wave',l.wave),foam:mix('foam',l.stone),
+    shade:mix('shade',l.leaf),cliff:mix('cliff',l.rock),sand:mix('sand',l.stone),leaf:mix('leaf',l.leaf),
+    crown:mix('crown',l.crown),tip:mix('tip',l.tip),path:mix('path',l.path),pathLight:mix('pathLight',blend(l.path,'#fff2ce',.37)),
+    pathDark:mix('pathDark',blend(l.path,l.timber,.42)),
+    grass:p.grass.map((c,i)=>blend(c,l.turf,q*(i===0?1:.66))),
+    grassDark:p.grassDark.map((c,i)=>blend(c,l.shadow,q*(i===0?1:.68)))};
+  cache.set(p,result);return result;
 }
 const UNKNOWN_STYLE=['#665345','#a68d72','#dfc58e','gable'];
 // A prefix tells us how much code we read, not how large the file is.
@@ -271,12 +332,224 @@ function structure(f){
   return 'house';
 }
 
-return { habitat, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
+return { habitat, provincePalette, largeLodge, compareSize, BODIES, HEADS, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure };
+})();
+modules.guardians = (() => {
+// Choose a guardian and build challenges solely from mapped repository facts.
+const { hash, list, noise } = modules.shared;
+
+// Hand-drawn plates. Keep the same species in the field guide and on the map.
+const GUARDIANS=[
+  {name:'Cinderwing',ink:'#3e263d',shadow:'#843956',body:'#df6857',light:'#ffc66f',spark:'#fff1b1',sky:'#412b43',rows:[
+    '...h.....h....','...hh...hh....','...bbi.ibbb...','..ibbbbbbbbi..','.ibhebbbhebi.','ibbbbbbbbbbi..','ibbbllbbbbbi..','..iillllbi....','...ibllllbi...','..ibbbllbbbi..','.ibbbbllbbbi..','.ibbbbiibbbi..','..ibbi..ibbi..','..hhi...ihhi..']},
+  {name:'Prism moth',ink:'#302948',shadow:'#675398',body:'#a57bd6',light:'#f5a9c8',spark:'#fff3a9',sky:'#332c52',rows:[
+    '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
+  {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
+    '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
+,
+  {name:'Kiln tortoise',ink:'#3e323c',shadow:'#77504c',body:'#bb7954',light:'#f6bc75',spark:'#fff2af',sky:'#463841',rows:[
+    '...........ihhi.........','...........ibbi.........','......iii.iilli.........','....iihhhihhhhhii.......',
+    '...ihbbblbbbhbbbhi......','..ihbbblbbbhhbbbbbi.....','.ihhbhlbbblbbbhbbbbi....',
+    '.ibbilbbbbibbbbhbbbi.ii.','ihbblbbbblbbbbblbbbiihhi','illllbbbblbbbbllllbbhhei',
+    '.iblhbbblbhbbblhbbbbbbi.','..iiilllllllllliilllii..','...iblbi......iblbi.....',
+    '..ihbbhi.....ihbbhi.....']},
+  {name:'Folio owl',ink:'#302b40',shadow:'#68516a',body:'#be8b79',light:'#f4d6a2',spark:'#ffe782',sky:'#433646',rows:[
+    '...ii...........ii...','...ihi.........ihi...','...ibhii.....iihbi...','....ibhhii.iihhbi....',
+    '....ihhhhhhbhhhhi....','...ihbbeehbbheebhi...','...ihbiiihhbhiiihi...',
+    '...ibhhhhblblhhhbi...','...ibblblbblblbbbi...','..ihbbllibblillbbhi..',
+    '.ihbblibbihibbblbbhi.','ihbblibbblhlbbbilbbhi','ibblibbbblhlbbbilbbbi',
+    '.ibiiihhbblbbhhiiibi.','..ii..ibbblbbbi...i..','......iibblbbii......',
+    '.....ihhi...ihhi.....']},
+  {name:'Frost hare',ink:'#324752',shadow:'#6f92a4',body:'#bacfc9',light:'#f6f2d7',spark:'#f3bb73',sky:'#344954',rows:[
+    '.......ii......ii.....','......ihbi....ihbi....','......ihbbi..ihbi.....','......ihbli.ihbbi.....',
+    '.......ibblihbbi......','........ibhhbbi.......','......iihhhbbbii......',
+    '.....ihhhhbbbehbi.....','....ihhhhbbbbbbhhi....','..iihhhhbbblblhhhi....',
+    '.ihhhbbbbbblllbi......','ihhhhbbbbbbllllbi.....','ibbbhbblbbbllblbi.....',
+    '.illbbbiilllbbllbi....','..ibblbi....ibllbi....','..ihbbhii...ihhhhi....']},
+  {name:'Copper millipede',ink:'#463747',shadow:'#88595a',body:'#c68759',light:'#efcc8e',spark:'#b6e8ca',sky:'#463744',rows:[
+    '......h.................','.....hi....ih...........','.....bi...ihi...........',
+    '...iihhhhhibi...........','..ihhebhbehbli..........','.ihhbbbhhbbbbi..........',
+    '.ihbblllllbbbi..........','..illihhhlibbbi.........','.....ibhhblihbbi........',
+    '....iblbhlbihbbbi.......','..hhbibbhbbiihhbbi......','...ii.ilbblbibhhbbi.....',
+    '.....hilibblbiihhbbi....','......hiiibbbliibbblbi..','.........iiliiibbbbilhi.',
+    '........hi..hi.iilii.ihi','...............hi..hi...']},
+  {name:'Mossback colossus',ink:'#2d4042',shadow:'#536f69',body:'#94a18b',light:'#cbd698',spark:'#ffe6a3',sky:'#304548',rows:[
+    '.......hii..h........','......ihhiiihi.......','.....ihhhhhbbi.......','.....ibhebebbi.......',
+    '.....ibblillbi.......','...iiibbbllbbiii.....','..ihhhihhhhihhhbi....',
+    '.ihhbbibhhbibbblbi...','ihbbblibbbblbbbblbi..','ibbbliiblhblibblbbi..',
+    'illbbiibblblilliibi..','.iblbi.ibbblli.ibbbi.','..iii.iibbilii..iii..',
+    '.....ibbbi.ibbi......','.....ibbli.iblli.....','....ihbblbiibbbli....',
+    '....illllliilllli....']},
+  {name:'Sundial heron',ink:'#26334c',shadow:'#536789',body:'#7ab0be',light:'#ead8a3',spark:'#ffe46f',sky:'#354760',rows:[
+    '....ii................','.....ihhi.............','......ihhbii..........','......ibebhhiiiiiii...',
+    '.......ibbbiihhhhhhi..','.........ibbi.........','.........ihbi.........','........ihbbi.........',
+    '.....iiihbbbi.........','..iihbbbbllbi.........','ihhbbbblllbi..........','.iihhbbllbi...........',
+    '...iihlbi.............','.....ibl..i...........','.....ih..ihi..........','.....ih.ih............',
+    '.....ihi..............','.....ih...............','....ihhhi.............']},
+  {name:'Saltglass ray',ink:'#462f55',shadow:'#805c92',body:'#cb8aab',light:'#f2c9be',spark:'#c2ffed',sky:'#54374e',rows:[
+    '.ii.................ii.','.ihi...............ihi.','.ibhi.....i.......ihbi.',
+    '.ibbhi...ihi.....ihbbi.','..ibbhiiihbhii.iihbbi..','..ibblhhbbbbbihhlbbbi..',
+    '...ibllbbebebbbllbbi...','....ibllbbhbblllbbi....','.....iiilbhblliii......',
+    '........iibbi..........','..........ihi..........','...........ihi.........',
+    '............ibii.......','.............ibhi......','...............ihi.....']},
+  {name:'Pennant knight',ink:'#30374b',shadow:'#626387',body:'#a6a3c2',light:'#efd792',spark:'#e58069',sky:'#403d57',rows:[
+    '.......iiee.......i..','......ieehi.......hi.','.......ibbi.......hi.',
+    '......ibhhbi......hi.','......iheehi......hi.','.......ibbi.......hi.',
+    '...iiiiihhhiii....hi.','..ihhbhihbhhbbii..hi.','.ihblbhillblbbbhiiihi',
+    '.ibhebhillblbi.ihihi.','.ibbhbhihhhbbi....hi.','..ibbhilibbbli....hi.',
+    '...ibiiibblbbi....hi.','....i..iblilbi....hi.','......ihbi.ibli...hi.',
+    '.....ihhhi.ihhhi..hi.']},
+  {name:'Beacon medusa',ink:'#173e51',shadow:'#376c91',body:'#53a9bd',light:'#b0e9dc',spark:'#ffb76e',sky:'#254556',rows:[
+    '.........ii.........','.......ihhhhi.......','.....ihhbbhbbi......','....ihbbhbbhbbi.....',
+    '...ihbbhbbbbblbi....','..ihbbhbbebbeblbi...','.ihhbhhbbbbbbbllbi..',
+    'ihhhhhhbhhhbhhhhbbi.','.iihiiillliiihiiii..','...ibi.ihbi..ibl....',
+    '...ihi..ibi...ibi...','..ihi...ihi...ihi...','..iei..ihi.....ibi..',
+    '...i...ieii....iei..','........ii......i...']}
+];
+const gaits=['beat','fan','coil','chimney','watch','listen','ripple','heave','peck','glide','salute','pulse'];
+GUARDIANS.forEach((g,i)=>{g.gait=gaits[i];});
+function preferred(o){
+  const p=o.f.path.toLowerCase(),base=p.split('/').pop(),role=o.role;
+  // Use the job recorded by the path before a generic size-based castle.
+  // A large test or parser doesn't turn into the same golem as a large engine.
+  if(role==='lab'||/(?:^|[./_-])(?:tests?|specs?|__tests__|benchmarks?)(?:[./_-]|$)/.test(p))return GUARDIANS[5];
+  if(role==='library'||/^(?:Markdown|Text)$/.test(o.f.language)||/(?:^|\/)(?:docs?|documentation|guides?)(?:\/|$)/.test(p))return GUARDIANS[4];
+  if(role==='forge'||/^(?:Config|Make|Docker|JSON|YAML|TOML|CMake)$/.test(o.f.language)||/(?:^|[./_-])(?:build|config|workflow|setup)(?:[./_-]|$)/.test(p))return GUARDIANS[3];
+  if(/(?:pars(?:e|er|ing)|compil(?:e|er)|tokeni[sz]|codec|serializ|grammar|syntax|lexer|tokenizer|decode|encode)/.test(base))return GUARDIANS[6];
+  if(role==='market'||/(?:^|[./_-])(?:http|network|routes?|router|urls?|clients?|requests?|proxy|transport)(?:[./_-]|$)/.test(p))return GUARDIANS[2];
+  if(/(?:^|[./_-])(?:ui|views?|widgets?|templates?|render(?:er)?|components?|pages?)(?:[./_-]|$)/.test(p))return GUARDIANS[1];
+  if(role==='tower'||/^(?:main|cli|index|app|__main__|entry|server)\.[^.]+$/.test(base))return GUARDIANS[0];
+  if(/(?:cron|schedul|timer|clock|date(?:time)?|interval)/.test(base))return GUARDIANS[8];
+  if(/(?:schema|model|query|database|stor(?:e|age)|cache)/.test(base))return GUARDIANS[9];
+  if(/(?:command|option|argument|prompt|shell|terminal)/.test(base))return GUARDIANS[10];
+  if(/(?:event|stream|listen|socket|signal|channel|dispatch)/.test(base))return GUARDIANS[11];
+  return GUARDIANS[7];
+}
+function guardian(o){return o.species||preferred(o);}
+// Award the strongest semantic matches first so a generic engine cannot
+// take the parser's millipede. Resolve ties without locale or traversal order.
+function assignGuardians(objects){
+  const order=[...objects].sort((a,b)=>Number(preferred(a)===GUARDIANS[7])-Number(preferred(b)===GUARDIANS[7])||
+    (a.f.path<b.f.path?-1:a.f.path>b.f.path?1:0)),used=new Set();
+  const affinity={Python:[4,10,5],JavaScript:[11,2,1],TypeScript:[1,10,9],Rust:[6,3,10],
+    Go:[11,2,8],C:[3,7,8],'C++':[7,6,8],Ruby:[9,4,0],Java:[10,9,3]};
+  const district=[[7,10],[5,8],[4,9],[3,6],[1,11],[0,10],[2,9]];
+  for(const o of order){
+    if(used.size===GUARDIANS.length)used.clear();
+    const role=preferred(o),lang=Object.hasOwn(affinity,o.f.language)?affinity[o.f.language]:[],bio=district[o.r.bio]||[],
+      heavy=(o.f.bytes||0)>131072||(o.f.lines||0)>=900,seed=hash(o.f.path);
+    let best=-Infinity;
+    for(const [i,g] of GUARDIANS.entries()){
+      if(used.has(g))continue;
+      const score=(g===role?100:0)+(lang.includes(i)?10-lang.indexOf(i):0)+(bio.includes(i)?6:0)+
+        ((heavy?[7,3,6,10]:[1,5,8,11]).includes(i)?4:0)+noise(i,93,seed)/4294967296;
+      if(score>best){best=score;o.species=g;}
+    }
+    used.add(o.species);
+  }
+}
+function bossQuestions(a,o,latest){
+  const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
+  const names=x=>list(x.symbols).map(v=>v&&v.name),exportsOf=x=>list(x.exports);
+  const valid=x=>typeof x==='string'&&x.trim().length>0;
+  const ordered=(seq,salt)=>[...new Set(seq)].map(v=>[noise(hash(v),salt,o.s),v])
+    .sort(([a,x],[b,y])=>a-b||(x<y?-1:x>y?1:0)).map(pair=>pair[1]);
+  const pool=[];
+  function fact(type,prompt,answers,universe,backups=[]){
+    const good=new Set(answers.filter(valid));if(!good.size)return;
+    const salt=hash(type),fold=v=>v.trim().toLowerCase(),goodValues=new Set([...good].map(fold));
+    // The accessible/canvas prompt includes a round label as well as the question.
+    const visible=prompt.toLowerCase()+' round 1 of 1. round 1 of 2. round 2 of 2. round 1 of 3. round 2 of 3. round 3 of 3.';
+    const correct=ordered([...good].filter(v=>!visible.includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
+    if(!correct)return;
+    // A second true import, symbol, or equivalent folder is never a decoy.
+    // Keep decoys in the same category, drawn only from this scanned map.
+    const decoys=xs=>ordered(xs.filter(v=>valid(v)&&!goodValues.has(fold(v))&&!prompt.toLowerCase().includes(fold(v))),salt+1);
+    let candidates=decoys(universe).concat(decoys(backups));
+    if(type==='lines'||type==='todos'){
+      const n=Number(correct);
+      if(!n)return; // Zero has no plausible relative-distance alternatives.
+      candidates=candidates.filter(v=>{
+        const gap=Math.abs(Number(v)-n)/n;
+        return gap>=.1&&gap<=.4;
+      });
+      // When the map has counts on both sides, don't make the right count
+      // stand out just by being the largest or the smallest.
+      const lower=candidates.find(v=>Number(v)<n),upper=candidates.find(v=>Number(v)>n);
+      if(lower&&upper)candidates=[lower,upper,...candidates];
+    }
+    const distinct=new Map();
+    for(const v of candidates){
+      if(!distinct.has(fold(v)))distinct.set(fold(v),v);
+      if(distinct.size===3)break;
+    }
+    if(distinct.size===3){pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});return true;}
+  }
+  // A guide is not a plausible Python import. Prefer paths from actual roads
+  // between comparable languages, then other files of the answer's kind.
+  const family=r=>{
+    if(!r)return null;
+    const lang=r.language;
+    if(lang==='JavaScript'||lang==='TypeScript')return 'JS/TS';
+    if(lang==='C'||lang==='C++')return 'C/C++';
+    return valid(lang)?lang:null;
+  };
+  const familyAt=p=>family(a.lookup.get(p)?.f);
+  function road(field,prompt){
+    const good=list(f[field]).filter(p=>p!==f.path&&a.lookup.has(p));
+    if(!good.length)return;
+    const kinds=new Set(good.map(familyAt).filter(Boolean));
+    const origin=family(f),witnessed=new Set(),inbound=field==='imported_by';
+    const compatible=other.filter(p=>kinds.has(familyAt(p)));
+    for(const row of files){
+      if(inbound){
+        if(kinds.has(family(row))&&list(row.imports).some(p=>origin&&familyAt(p)===origin))witnessed.add(row.path);
+      }else if(origin&&family(row)===origin){
+        for(const p of list(row.imports))if(kinds.has(familyAt(p)))witnessed.add(p);
+      }
+    }
+    fact(field,prompt,good,compatible.filter(p=>witnessed.has(p)),compatible);
+  }
+  road('imports','Which file does this one import on the map?');
+  road('imported_by','Which file imports this one on the map?');
+  if(!exportsOf(f).some(valid)||!fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf)))
+    fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
+  fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
+  const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):null;
+  fact('todos','How many TODO / FIXME markers were recorded?',[count(f.todos)],files.map(r=>count(r.todos)));
+  if(f.scanned_bytes==null)fact('lines','How many lines did the scan count?',[count(f.lines)],
+    files.filter(r=>r.scanned_bytes==null).map(r=>count(r.lines)));
+  // Prefer the structure of the code over a count. The file seed varies
+  // questions within each group; counts with too few nearby facts are omitted.
+  const rank={imports:0,imported_by:0,export:1,symbol:1,subject:2,todos:3,lines:3};
+  pool.sort((x,y)=>rank[x.type]-rank[y.type]||
+    noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
+  return pool.slice(0,3);
+}
+const roundPrompt=b=>'Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt;
+
+function tourChallenges(a,world){
+  const latestSubject=new Map();
+  for(const v of list(world.history&&world.history.last_changed)){
+    if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
+      latestSubject.set(v.path,v.subject);
+  }
+  // Only wardens with an honest four-way challenge appear on this map.
+  const challenges=new Map();
+  for(const o of a.guardians){
+    const rows=bossQuestions(a,o,latestSubject);
+    if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
+  }
+  return {latestSubject,challenges};
+}
+return { GUARDIANS, assignGuardians, bossQuestions, guardian, roundPrompt, tourChallenges };
 })();
 modules.layout = (() => {
 // Pack files into districts, route their imports, and find walkable paths.
 const { clamp, hash, list, noise, owns } = modules.shared;
 const { habitat, largeLodge, compareSize, LANGUAGE_STYLES, UNKNOWN_STYLE, costume, structure } = modules.styles;
+
+const { assignGuardians } = modules.guardians;
 
 // The district crest follows the folder's purpose. Named districts take
 // precedence over their file extensions (a test in Python is still a test).
@@ -477,9 +750,17 @@ function makeAtlas(w){
   const guardianGiant=largest(candidates),guardianHub=busiest(candidates);
   if(guardianGiant)guardians.add(guardianGiant);
   if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
+  // Large, densely split codebases deserve a full party even if the sampled
+  // modules are small. Pick real implementation files, never padding fixtures.
+  if(candidates.length>=20&&guardians.size<4){
+    for(const o of candidates.slice().sort((a,b)=>compareSize(a.f,b.f)||(a.f.path<b.f.path?-1:a.f.path>b.f.path?1:0))){
+      guardians.add(o);if(guardians.size>=4)break;
+    }
+  }
+  assignGuardians(guardians);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
-  if(start)start.entry=true;
+  if(start){start.entry=true;start.r.arrival=true;}
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];
   const people=list(history.contributors).slice(0,5), dead=list(history.deleted).slice(0,5);
   if(home){
@@ -540,148 +821,6 @@ function walkingPath(player,x,y,canWalk){
 
 return { inBox, landAt, makeAtlas, npcPos, roadRadius, streets, walkingPath };
 })();
-modules.guardians = (() => {
-// Choose a guardian and build challenges solely from mapped repository facts.
-const { hash, list, noise } = modules.shared;
-
-// A guardian's palette, shape and gait are seeded by its file path.
-const GUARDIANS=[
-  {name:'Cinderwing',ink:'#3e263d',shadow:'#843956',body:'#df6857',light:'#ffc66f',spark:'#fff1b1',sky:'#412b43',rows:[
-    '...h.....h....','...hh...hh....','...bbi.ibbb...','..ibbbbbbbbi..','.ibhebbbhebi.','ibbbbbbbbbbi..','ibbbllbbbbbi..','..iillllbi....','...ibllllbi...','..ibbbllbbbi..','.ibbbbllbbbi..','.ibbbbiibbbi..','..ibbi..ibbi..','..hhi...ihhi..']},
-  {name:'Prism moth',ink:'#302948',shadow:'#675398',body:'#a57bd6',light:'#f5a9c8',spark:'#fff3a9',sky:'#332c52',rows:[
-    '.h........h.','..hh....hh..','...hi..ih...','....ibbi....','...ibbbbi...','..ieebbeei..','...ibllbi...','....ihhi....','...ibllbi...','...ibhhbi...','....ibbi....','....ihhi....','.....ii.....']},
-  {name:'Tide basilisk',ink:'#193847',shadow:'#287070',body:'#4bbbaa',light:'#a1e3aa',spark:'#ffdc84',sky:'#1c424e',rows:[
-    '..h...h......','..hh..hh.....','..ibbbibi....','.ibbbbbbbbi..','ibbebbbbebi..','ibbbbllllbbi.','.iiilllllbbi.','....illlbbbi.','...ibllbbbi..','..ibbllbbi...','.ibbllbbbi...','.ibbbllbbbi..','..ibbbllbbbi.','...iiibbbbbi.','......iiiiii.']}
-,
-  {name:'Kiln tortoise',ink:'#3e323c',shadow:'#77504c',body:'#bb7954',light:'#f6bc75',spark:'#fff2af',sky:'#463841',rows:[
-    '...........ihhi.........','...........ibbi.........','......iii.iilli.........','....iihhhihhhhhii.......',
-    '...ihbbblbbbhbbbhi......','..ihbbblbbbhhbbbbbi.....','.ihhbhlbbblbbbhbbbbi....',
-    '.ibbilbbbbibbbbhbbbi.ii.','ihbblbbbblbbbbblbbbiihhi','illllbbbblbbbbllllbbhhei',
-    '.iblhbbblbhbbblhbbbbbbi.','..iiilllllllllliilllii..','...iblbi......iblbi.....',
-    '..ihbbhi.....ihbbhi.....']},
-  {name:'Folio owl',ink:'#302b40',shadow:'#68516a',body:'#be8b79',light:'#f4d6a2',spark:'#ffe782',sky:'#433646',rows:[
-    '...ii...........ii...','...ihi.........ihi...','...ibhii.....iihbi...','....ibhhii.iihhbi....',
-    '....ihhhhhhbhhhhi....','...ihbbeehbbheebhi...','...ihbiiihhbhiiihi...',
-    '...ibhhhhblblhhhbi...','...ibblblbblblbbbi...','..ihbbllibblillbbhi..',
-    '.ihbblibbihibbblbbhi.','ihbblibbblhlbbbilbbhi','ibblibbbblhlbbbilbbbi',
-    '.ibiiihhbblbbhhiiibi.','..ii..ibbblbbbi...i..','......iibblbbii......',
-    '.....ihhi...ihhi.....']},
-  {name:'Frost hare',ink:'#324752',shadow:'#6f92a4',body:'#bacfc9',light:'#f6f2d7',spark:'#f3bb73',sky:'#344954',rows:[
-    '.......ii......ii.....','......ihbi....ihbi....','......ihbbi..ihbi.....','......ihbli.ihbbi.....',
-    '.......ibblihbbi......','........ibhhbbi.......','......iihhhbbbii......',
-    '.....ihhhhbbbehbi.....','....ihhhhbbbbbbhhi....','..iihhhhbbblblhhhi....',
-    '.ihhhbbbbbblllbi......','ihhhhbbbbbbllllbi.....','ibbbhbblbbbllblbi.....',
-    '.illbbbiilllbbllbi....','..ibblbi....ibllbi....','..ihbbhii...ihhhhi....']},
-  {name:'Copper millipede',ink:'#463747',shadow:'#88595a',body:'#c68759',light:'#efcc8e',spark:'#b6e8ca',sky:'#463744',rows:[
-    '......h.................','.....hi....ih...........','.....bi...ihi...........',
-    '...iihhhhhibi...........','..ihhebhbehbli..........','.ihhbbbhhbbbbi..........',
-    '.ihbblllllbbbi..........','..illihhhlibbbi.........','.....ibhhblihbbi........',
-    '....iblbhlbihbbbi.......','..hhbibbhbbiihhbbi......','...ii.ilbblbibhhbbi.....',
-    '.....hilibblbiihhbbi....','......hiiibbbliibbblbi..','.........iiliiibbbbilhi.',
-    '........hi..hi.iilii.ihi','...............hi..hi...']},
-  {name:'Mossback colossus',ink:'#2d4042',shadow:'#536f69',body:'#94a18b',light:'#cbd698',spark:'#ffe6a3',sky:'#304548',rows:[
-    '.......hii..h........','......ihhiiihi.......','.....ihhhhhbbi.......','.....ibhebebbi.......',
-    '.....ibblillbi.......','...iiibbbllbbiii.....','..ihhhihhhhihhhbi....',
-    '.ihhbbibhhbibbblbi...','ihbbblibbbblbbbblbi..','ibbbliiblhblibblbbi..',
-    'illbbiibblblilliibi..','.iblbi.ibbblli.ibbbi.','..iii.iibbilii..iii..',
-    '.....ibbbi.ibbi......','.....ibbli.iblli.....','....ihbblbiibbbli....',
-    '....illllliilllli....']}
-];
-function guardian(o){
-  const p=o.f.path.toLowerCase(),base=p.split('/').pop(),role=o.role;
-  // Use the job recorded by the path before a generic size-based castle.
-  // A large test or parser doesn't turn into the same golem as a large engine.
-  if(role==='lab'||/(?:^|[./_-])(?:tests?|specs?|__tests__|benchmarks?)(?:[./_-]|$)/.test(p))return GUARDIANS[5];
-  if(role==='library'||/^(?:Markdown|Text)$/.test(o.f.language)||/(?:^|\/)(?:docs?|documentation|guides?)(?:\/|$)/.test(p))return GUARDIANS[4];
-  if(role==='forge'||/^(?:Config|Make|Docker|JSON|YAML|TOML|CMake)$/.test(o.f.language)||/(?:^|[./_-])(?:build|config|workflow|setup)(?:[./_-]|$)/.test(p))return GUARDIANS[3];
-  if(/(?:pars(?:e|er|ing)|compil(?:e|er)|tokeni[sz]|codec|serializ|grammar|syntax|lexer|tokenizer|decode|encode)/.test(base))return GUARDIANS[6];
-  if(role==='market'||/(?:^|[./_-])(?:http|network|routes?|router|urls?|clients?|requests?|proxy|transport)(?:[./_-]|$)/.test(p))return GUARDIANS[2];
-  if(/(?:^|[./_-])(?:ui|views?|widgets?|templates?|render(?:er)?|components?|pages?)(?:[./_-]|$)/.test(p))return GUARDIANS[1];
-  if(role==='tower'||/^(?:main|cli|index|app|__main__|entry|server)\.[^.]+$/.test(base))return GUARDIANS[0];
-  return GUARDIANS[7];
-}
-function bossQuestions(a,o,latest){
-  const files=a.objects.map(h=>h.f),f=o.f,paths=files.map(r=>r.path),other=paths.filter(p=>p!==f.path);
-  const names=x=>list(x.symbols).map(v=>v&&v.name),exportsOf=x=>list(x.exports);
-  const valid=x=>typeof x==='string'&&x.trim().length>0;
-  const ordered=(seq,salt)=>[...new Set(seq)].map(v=>[noise(hash(v),salt,o.s),v])
-    .sort(([a,x],[b,y])=>a-b||(x<y?-1:x>y?1:0)).map(pair=>pair[1]);
-  const pool=[];
-  function fact(type,prompt,answers,universe,backups=[]){
-    const good=new Set(answers.filter(valid));if(!good.size)return;
-    const salt=hash(type),fold=v=>v.trim().toLowerCase(),goodValues=new Set([...good].map(fold));
-    // The accessible/canvas prompt includes a round label as well as the question.
-    const visible=prompt.toLowerCase()+' round 1 of 1. round 1 of 2. round 2 of 2. round 1 of 3. round 2 of 3. round 3 of 3.';
-    const correct=ordered([...good].filter(v=>!visible.includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
-    if(!correct)return;
-    // A second true import, symbol, or equivalent folder is never a decoy.
-    // Keep decoys in the same category, drawn only from this scanned map.
-    const decoys=xs=>ordered(xs.filter(v=>valid(v)&&!goodValues.has(fold(v))&&!prompt.toLowerCase().includes(fold(v))),salt+1);
-    let candidates=decoys(universe).concat(decoys(backups));
-    if(type==='lines'||type==='todos'){
-      const n=Number(correct);
-      if(!n)return; // Zero has no plausible relative-distance alternatives.
-      candidates=candidates.filter(v=>{
-        const gap=Math.abs(Number(v)-n)/n;
-        return gap>=.1&&gap<=.4;
-      });
-      // When the map has counts on both sides, don't make the right count
-      // stand out just by being the largest or the smallest.
-      const lower=candidates.find(v=>Number(v)<n),upper=candidates.find(v=>Number(v)>n);
-      if(lower&&upper)candidates=[lower,upper,...candidates];
-    }
-    const distinct=new Map();
-    for(const v of candidates){
-      if(!distinct.has(fold(v)))distinct.set(fold(v),v);
-      if(distinct.size===3)break;
-    }
-    if(distinct.size===3){pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});return true;}
-  }
-  // A guide is not a plausible Python import. Prefer paths from actual roads
-  // between comparable languages, then other files of the answer's kind.
-  const family=r=>{
-    if(!r)return null;
-    const lang=r.language;
-    if(lang==='JavaScript'||lang==='TypeScript')return 'JS/TS';
-    if(lang==='C'||lang==='C++')return 'C/C++';
-    return valid(lang)?lang:null;
-  };
-  const familyAt=p=>family(a.lookup.get(p)?.f);
-  function road(field,prompt){
-    const good=list(f[field]).filter(p=>p!==f.path&&a.lookup.has(p));
-    if(!good.length)return;
-    const kinds=new Set(good.map(familyAt).filter(Boolean));
-    const origin=family(f),witnessed=new Set(),inbound=field==='imported_by';
-    const compatible=other.filter(p=>kinds.has(familyAt(p)));
-    for(const row of files){
-      if(inbound){
-        if(kinds.has(family(row))&&list(row.imports).some(p=>origin&&familyAt(p)===origin))witnessed.add(row.path);
-      }else if(origin&&family(row)===origin){
-        for(const p of list(row.imports))if(kinds.has(familyAt(p)))witnessed.add(p);
-      }
-    }
-    fact(field,prompt,good,compatible.filter(p=>witnessed.has(p)),compatible);
-  }
-  road('imports','Which file does this one import on the map?');
-  road('imported_by','Which file imports this one on the map?');
-  if(!exportsOf(f).some(valid)||!fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf)))
-    fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
-  fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
-  const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):null;
-  fact('todos','How many TODO / FIXME markers were recorded?',[count(f.todos)],files.map(r=>count(r.todos)));
-  if(f.scanned_bytes==null)fact('lines','How many lines did the scan count?',[count(f.lines)],
-    files.filter(r=>r.scanned_bytes==null).map(r=>count(r.lines)));
-  // Prefer the structure of the code over a count. The file seed varies
-  // questions within each group; counts with too few nearby facts are omitted.
-  const rank={imports:0,imported_by:0,export:1,symbol:1,subject:2,todos:3,lines:3};
-  pool.sort((x,y)=>rank[x.type]-rank[y.type]||
-    noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
-  return pool.slice(0,3);
-}
-const roundPrompt=b=>'Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt;
-
-return { bossQuestions, guardian, roundPrompt };
-})();
 modules.dialogue = (() => {
 // Turn one file’s observed facts into keeper dialogue and field notes.
 const { list } = modules.shared;
@@ -728,7 +867,7 @@ return { observedLines, HISTORY_REDACTION, keeperNotes };
 modules.render = (() => {
 // Draw the overworld, its inhabitants, guardian encounters and tour frames.
 const { H, W, canvasText, clamp, cut, leaf, list, noise, rect, sprite } = modules.shared;
-const { BODIES, HEADS } = modules.styles;
+const { BODIES, HEADS, provincePalette } = modules.styles;
 const { npcPos, roadRadius, streets } = modules.layout;
 const { guardian } = modules.guardians;
 
@@ -990,29 +1129,9 @@ function building(c,o,t,p,night,baked=false){
       rect(c,wx-3,y-9,7,9,'#926d4c');rect(c,wx-4,y-8,9,6,'#a9835b');
       rect(c,wx-4,y-7,9,1,dark);rect(c,wx-4,y-4,9,1,dark);break;
   }
-  if(o.entry){
-    const cx=x-half+2,cy=top-12;
-    // The entry keep has a visible local skyline, not just another flag.
-    // Highland stone and an open clock lantern; in an orchard, a sun mill
-    // with ivory canvas, four lattice sails, and a copper stair pavilion.
-    if(fired){
-      rect(c,cx-5,cy-7,11,22,edge);rect(c,cx-4,cy-6,8,20,m.rockLight);
-      roof(c,cx,cy-6,6,8,'dome',colors);rect(c,cx-3,cy+4,3,6,dark);
-      for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
-        rect(c,cx+dx*i,cy+dy*i,2,2,dark);
-        if(i>=5){const side=dx*dy;rect(c,cx+dx*i+(side>0?-2:1),cy+dy*i,3,2,i%3?'#f4d7a3':m.timber);}
-      }
-      rect(c,cx-1,cy-1,4,4,dark);rect(c,cx,cy,2,2,light);
-    }else{
-      rect(c,cx-5,cy-3,12,21,edge);rect(c,cx-4,cy-4,8,20,m.rockLight);
-      for(const d of [-5,4]){rect(c,cx+d,cy-10,3,9,dark);rect(c,cx+d,cy-10,2,2,light);}
-      rect(c,cx-2,cy-8,5,7,m.timber);rect(c,cx-1,cy-7,3,4,'#f5ca79');
-      roof(c,cx+1,cy-9,7,13,'spire',colors);
-      rect(c,cx+1,cy-28,1,7,edge);rect(c,cx+2,cy-28,9,2,light);rect(c,cx+2,cy-26,6,2,mid);
-      rect(c,cx-2,cy+2,6,6,dark);rect(c,cx-1,cy+3,4,4,'#f3dfaa');rect(c,cx+1,cy+3,1,2,dark);
-    }
-
-  }
+  // The arrival address remains an ordinary, walkable lodge. Its skyline
+  // repeats the emblem at the district quay without covering the doorway.
+  if(o.entry)worldLandmark(c,x,top-7,o.r.landscape.landmark,p);
   if(role==='castle'){const cx=x+half-7,cy=top-16;
     rect(c,cx-1,cy,5,9,wallShadow);rect(c,cx-2,cy,7,2,dark);}
   guildSign(c,o);
@@ -1031,32 +1150,36 @@ function lodgeLife(c,o,t){
   }else if(role==='castle')smoke(c,x+half-6,top-17,t,s,2);
   else if(role==='house'&&design%5===3)smoke(c,x-half+4,top-16-design%7,t,s);
 }
-// Rasterize static masonry and a keeper's few animation cels only on a miss.
-// A single bounded sheet per running world avoids hundreds of tiny canvases.
-// Headless drawing without OffscreenCanvas follows exactly the same paint code.
-const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20]};
-function tileSheet(s){
-  const cols=12,rows=12,tw=72,th=88,aw=cols*tw,ah=rows*th;
+// Blitting from a large sheet while other cels are being added forces some
+// canvases to snapshot the entire sheet between actors. Keep small, immutable
+// plates instead. The ring bounds retained pixels and closes evicted bitmaps.
+const TILE_CLIP={b:[1,2,70,77],k:[18,43,37,35],t:[14,36,45,43],g:[10,39,51,44],v:[28,58,16,20],p:[25,50,24,29]};
+function clearTiles(s){
+  if(!s.tiles)return;
+  for(const image of s.tiles.images.values())image.close?.();
+  s.tiles=null;
+}
+function releaseArt(s){
+  clearTiles(s);s.ground?.image?.close?.();s.depth?.backImage?.close?.();s.depth?.frontImage?.close?.();
+  s.ground=null;s.depth=null;
+}
+function tileSheet(s,context){
   if(!s.c.canvas||typeof OffscreenCanvas==='undefined')return null;
   if(!s.tiles||s.tiles.theme!==s.theme){
-    const canvas=new OffscreenCanvas(aw,ah),ctx=canvas.getContext('2d');
-    if(!ctx)return null;
-    s.tiles={theme:s.theme,canvas,ctx,keys:new Map(),slots:[],cursor:0};
+    clearTiles(s);s.tiles={theme:s.theme,images:new Map(),slots:[],cursor:0};
   }
   const pool=s.tiles;
   return (key,x,y,draw)=>{
-    let i=pool.keys.get(key);
-    if(i===undefined){
-      i=pool.cursor;pool.cursor=(i+1)%(cols*rows);
-      if(pool.slots[i]!==undefined)pool.keys.delete(pool.slots[i]);
-      pool.slots[i]=key;pool.keys.set(key,i);
-      const px=i%cols*tw,py=Math.floor(i/cols)*th;
-      pool.ctx.setTransform(1,0,0,1,px,py);pool.ctx.clearRect(0,0,tw,th);
-      draw(pool.ctx);
+    const [l,u,w,h]=TILE_CLIP[key[0]];let image=pool.images.get(key);
+    if(!image){
+      const plate=new OffscreenCanvas(w,h),g=plate.getContext('2d');
+      g.setTransform(1,0,0,1,-l,-u);draw(g);
+      image=typeof plate.transferToImageBitmap==='function'?plate.transferToImageBitmap():plate;
+      const old=pool.slots[pool.cursor];
+      if(old!==undefined){pool.images.get(old).close?.();pool.images.delete(old);}
+      pool.slots[pool.cursor]=key;pool.cursor=(pool.cursor+1)%160;pool.images.set(key,image);
     }
-    // Don't blend an entire transparent tile to move a nine-pixel portal.
-    const [l,u,w,h]=TILE_CLIP[key[0]];
-    s.c.drawImage(pool.canvas,i%cols*tw+l,Math.floor(i/cols)*th+u,w,h,x-36+l,y-74+u,w,h);
+    context().drawImage(image,x-36+l,y-74+u);
   };
 }
 const DYES=['#975754','#5678a4','#735690','#358477','#9f6f38','#5f7963','#a35779','#5c7281'];
@@ -1071,14 +1194,12 @@ const materialCache=new WeakMap();
 function materials(r,p){
   let cache=materialCache.get(r);if(!cache){cache=new WeakMap();materialCache.set(r,cache);}
   let m=cache.get(p);if(m)return m;
-  const l=r.landscape,native=p.sea==='#2d7580',land=r.bio,wood=land===0&&native;
+  const l=r.landscape,native=p.native??(p.sea==='#2d7580'),land=r.bio,wood=land===0&&native;
   m={ground:wood?l.turf:p.grass[land],low:wood?l.shadow:p.grassDark[land],
     rim:land===1?'#edf2e6':land===2?'#f0cf94':p.sand,leaf:wood?l.leaf:p.leaf,
     crown:wood?l.crown:p.crown,tip:wood?l.tip:p.tip,stone:native?l.rock:p.cliff,
     rockLight:native?l.stone:p.sand,timber:native?l.timber:p.cliff,
-    path:land===0&&native&&l.tree==='fir'?'#abb1a0':p.path,
-    pathRim:land===0&&native&&l.tree==='fir'?'#83948b':p.pathDark,
-    pathSun:land===0&&native&&l.tree==='fir'?'#c9ccb3':p.pathLight};
+    path:p.path,pathRim:p.pathDark,pathSun:p.pathLight};
   cache.set(p,m);return m;
 }
 function shoreline(c,r,p,cam){
@@ -1113,6 +1234,18 @@ function bed(c,r,a,p,x,y,t){
   // ribbons and cobbles read as connected materials from walking height.
   const n=noise(x>>4,y>>4,a.seed),v=noise(x>>5,y>>5,a.seed^72);
   x+=2+(n&7);y+=3+(n>>>4&7);
+  if(v%5===0){ // Cached, low-contrast patterned substrate under district props.
+    const texture=r.landscape.texture;
+    if(texture==='furrows'){for(let i=0;i<3;i++)rect(c,x-5+i*4,y-i,2,4,m.low);}
+    if(texture==='terraces'){rect(c,x-7,y,8,1,m.low);rect(c,x+1,y-2,6,2,m.low);rect(c,x-6,y+2,9,1,m.rim);}
+    if(texture==='cloud'){rect(c,x-6,y,12,2,m.rockLight);rect(c,x-3,y-2,6,3,m.rockLight);}
+    if(texture==='mosaic'){rect(c,x-6,y-1,5,3,m.low);rect(c,x+1,y-1,4,3,m.rockLight);rect(c,x-2,y+3,5,2,m.low);}
+    if(texture==='tidal'){rect(c,x-6,y,13,1,m.low);rect(c,x-4,y+2,7,1,p.wave);rect(c,x+4,y-2,4,1,m.low);}
+    if(texture==='strata'){for(let i=0;i<3;i++)rect(c,x-7+2*i,y-i*2,12-i*2,1,i===1?m.rockLight:m.low);}
+    if(texture==='fissures'){for(let i=0;i<4;i++)rect(c,x-6+i*3,y+(i%2),4,1,m.low);}
+    if(texture==='planks'){for(let i=0;i<3;i++)rect(c,x-5,y-3+i*3,10,1,m.low);rect(c,x-4,y-2,1,5,m.low);}
+    return;
+  }
   if(bio===2||bio===1){if(n%3===0)drift(c,x,y,n,m,bio===1);
     else if(n%13===0)boulder(c,x,y,m,bio===1);return;}
   if(bio===3||bio===5){if(v%4===0){
@@ -1375,7 +1508,64 @@ function civic(c,x,y,kind,p,t){
     roof(c,x,y-25,10,8,'gable',[ink,tile,'#a8bed0']);pole(10,34,'#c48359');
   }
 }
-function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);civic(c,x,y,r.bio,p,t);
+// Eight masonry silhouettes, drawn in game pixels. Even without colour the
+// balloon, sails, beacon and switchback keep have different skylines.
+function worldLandmark(c,x,y,kind,p){
+  const l=p.province,ink=p.ink,stone=l?l.stone:p.sand,rock=l?l.rock:p.cliff,
+    metal=l?l.timber:p.shade,white='#f8eaca',gold='#eeb85e';
+  const b=(dx,dy,w,h,col)=>rect(c,x+dx,y+dy,w,h,col);
+  if(kind==='skyport'){
+    // Passenger capsule hanging beneath a striped lifting envelope.
+    b(-10,-27,20,3,ink);b(-14,-24,28,4,ink);b(-16,-20,32,7,ink);b(-12,-13,24,3,ink);
+    b(-9,-26,18,2,white);b(-13,-23,26,4,'#bd916d');b(-15,-19,30,5,'#dbb988');b(-10,-14,20,3,'#a87561');
+    for(const d of [-7,0,7]){b(d-1,-24,3,12,'#f1dbab');b(d,-25,1,14,white);}
+    for(const d of [-8,7])b(d,-11,1,6,ink);
+    b(-10,-6,20,2,ink);b(-8,-4,16,4,metal);b(-6,-4,11,1,gold);b(-1,-7,3,2,white);
+  }else if(kind==='pagoda'){
+    // Tiled eaves with turned-up ends and a gilded finial.
+    for(let i=0;i<3;i++){const h=6+i*5,yy=-18+i*7;
+      b(-h+3,yy,2*h-6,6,stone);for(const d of [-h+4,0,h-5])b(d,yy,2,6,metal);
+      b(-h-2,yy-2,2*h+4,3,ink);b(-h+1,yy-4,2*h-2,2,'#3c776e');
+      b(-h+5,yy-6,2*h-10,2,p.crown);b(-h-3,yy-4,2,3,gold);b(h+1,yy-4,2,3,gold);}
+    b(-1,-30,2,6,metal);b(-2,-27,4,2,gold);b(-15,0,30,2,rock);
+  }else if(kind==='amphitheatre'){
+    // A crescent of fluted arches around a stepped stage.
+    for(let i=0;i<7;i++){const dx=-16+i*5,dy=-8-Math.abs(i-3)*3;
+      b(dx,dy,4,-dy,rock);b(dx,dy,2,-dy,stone);b(dx-1,dy-2,6,3,white);if(i<6)b(dx+3,dy,4,3,stone);}
+    for(let i=0;i<3;i++)b(-9-i*3,-4+2*i,18+i*6,2,i%2?rock:stone);
+    for(const d of [-15,15]){b(d,-29,1,10,metal);b(d+1,-28,5,4,'#a5698b');}
+  }else if(kind==='icefort'){
+    for(let i=0;i<9;i++){const w=18-i*2;b(-w,-2*i,2*w+1,3,i>5?'#eff3ed':rock);b(-w,-2*i,w,2,stone);}
+    for(const d of [-12,4]){b(d,-20,8,19,rock);b(d+1,-18,3,17,stone);
+      for(let i=0;i<3;i++)b(d-1+i*3,-23,2,4,white);b(d+3,-16,2,5,ink);}
+    b(-4,-27,9,17,metal);b(-5,-29,11,4,stone);b(-3,-31,2,5,white);b(2,-31,2,5,white);
+    b(-3,-7,6,8,ink);
+  }else if(kind==='furnace'){
+    for(const [dx,h] of [[-13,16],[-6,27],[7,22]]){b(dx,-h,6,h,metal);b(dx+1,-h,2,h,rock);
+      b(dx-1,-h-2,8,3,stone);b(dx,-h-3,6,1,'#f2c277');}
+    b(-15,-10,30,11,ink);b(-13,-13,26,3,rock);b(-11,-11,23,10,metal);
+    for(const d of [-8,0,7]){b(d,-8,5,8,ink);b(d+1,-6,3,6,'#da7744');b(d+1,-3,2,3,gold);}
+  }else if(kind==='harbor'){
+    b(-18,-2,36,3,metal);for(const d of [-15,-6,9,15])b(d,-1,2,4,rock);
+    // Naked rigging and an asymmetric sail frame the loading crane.
+    b(-3,-27,2,24,ink);b(-4,-26,3,2,gold);
+    for(let i=0;i<9;i++)b(-2,-23+i*2,2+i,2,i%3?white:stone);
+    b(-13,-18,2,15,metal);for(let i=0;i<6;i++)b(-12,-16+i*2,1+i,2,rock);
+    b(-15,-6,23,3,p.ink);b(-12,-3,18,2,rock);
+    b(12,-20,3,18,metal);b(6,-21,12,3,rock);b(7,-18,1,7,ink);b(5,-12,4,3,gold);
+  }else if(kind==='lighthouse'){
+    b(-14,-2,29,4,rock);b(-9,-6,19,5,stone);
+    for(let i=0;i<5;i++){const w=4+Math.floor(i/2);b(-w,-22+i*4,w*2+1,4,i%2?'#ad6950':white);}
+    b(-8,-24,17,3,ink);b(-6,-30,13,6,metal);b(-4,-29,3,4,gold);b(0,-29,4,4,white);
+    b(-8,-31,16,2,ink);b(-5,-33,10,2,'#b56b51');b(-1,-35,2,3,gold);b(-2,-6,4,5,metal);
+  }else{
+    b(-7,-18,15,19,metal);b(-5,-17,10,18,stone);b(-8,-19,17,3,ink);b(-5,-22,11,4,rock);
+    for(const [dx,dy] of [[1,1],[-1,-1],[1,-1],[-1,1]])for(let i=1;i<12;i++){
+      b(dx*i,-14+dy*i,2,2,metal);if(i>=5)b(dx*i+(dx*dy>0?-2:1),-14+dy*i,3,2,i%3?white:rock);}
+    b(-2,-16,5,5,gold);b(-1,-15,2,2,metal);b(-2,-4,5,5,ink);
+  }
+}
+function vista(c,r,p,t){const x=r.x+110,y=r.y+29;rect(c,x-17,y-2,35,5,materials(r,p).low);if(r.arrival)worldLandmark(c,x,y,r.landscape.landmark,p);else civic(c,x,y,r.bio,p,t);
   // A direction board at the quay, never on a traversable lane.
   rect(c,r.x+33,r.gate-14,2,11,p.cliff);rect(c,r.x+29,r.gate-15,10,4,p.ink);
   rect(c,r.x+30,r.gate-14,8,2,p.sand);rect(c,r.x+38,r.gate-14,2,1,p.sand);
@@ -1405,28 +1595,28 @@ function bird(c,x,y,t,seed){
   rect(c,x-1,y,4,1,'#f2e4c0');rect(c,x+2,y+1,2,1,'#b09d86');
   for(const side of [-1,1]){rect(c,x+side*2,y+up-1,2,1,'#e7dabc');rect(c,x+side*4,y+up-2,2,1,'#aeb49e');}
 }
-function ambient(c,a,r,t,near,actors,night,p){
+function ambient(context,a,r,t,near,actors,night,p){
   const seed=noise(r.id,52,a.seed);
   // Visitors are scenery, not keepers. They keep to the public quay and
   // never intercept a door, interaction, or pathfinding hit test.
   const distance=Math.max(2,r.w-86),phase=(t*(6+r.id%4)+seed%distance)%(distance*2);
   const vx=r.x+42+Math.min(phase,2*distance-phase),vy=r.gate+2;
   if(near(vx,vy)){const facing=phase<distance?1:-1;
-    actors.push({y:vy,draw:()=>{const stride=Math.floor(t*3)%2;
+    actors.push({y:vy,draw:()=>{const c=context(),stride=Math.floor(t*3)%2;
       rect(c,vx-4,vy,9,2,p.grassDark[r.bio]);rect(c,vx-3,vy-3+stride,2,4,'#665545');
       rect(c,vx+1,vy-2-stride,2,4,'#665545');rect(c,vx-3,vy-9,7,7,DYES[(r.id+3)%8]);
       rect(c,vx-2,vy-13,5,5,'#d9ad82');rect(c,vx-3,vy-14,7,3,'#b6925d');rect(c,vx-4+facing,vy-12,9,1,'#8c704a');}});
   }
   // A small local patrol near the district vista, away from lodge doors.
   const x=r.x+49+Math.sin(t*.8+seed%9)*15,y=r.y+30+Math.cos(t*.6+seed%7)*5;
-  if(near(x,y))actors.push({y,draw:()=>critter(c,x,y,t,seed)});
+  if(near(x,y))actors.push({y,draw:()=>critter(context(),x,y,t,seed)});
   for(let i=0;i<2;i++){
     const n=noise(i,r.id,a.seed),x=r.x+20+n%(r.w-40)+Math.sin(t*.42+n%11)*20,
       y=r.y+16+(n>>>9)%Math.max(8,Math.floor(Math.min(34,r.h/5)))+Math.cos(t*.7+n%7)*6;
     if(!near(x,y))continue;
-    if(night){actors.push({y,draw:()=>{const flicker=Math.floor(t*4+n)%5;
+    if(night){actors.push({y,draw:()=>{const c=context(),flicker=Math.floor(t*4+n)%5;
       if(flicker<3){c.globalAlpha=.22;rect(c,x-2,y-2,5,5,'#f6d98b');c.globalAlpha=1;rect(c,x,y,1,1,'#fff1ad');}}});}
-    else actors.push({y:y+20,draw:()=>bird(c,x,y-14,t,n)});
+    else actors.push({y:y+20,draw:()=>bird(context(),x,y-14,t,n)});
   }
 }
 function ferryWater(c,b,p,cam,t){
@@ -1451,15 +1641,17 @@ function relic(c,o){const {x,y}=o, statue=o.kind==='statue';rect(c,x-5,y-1,11,3,
   if(statue){rect(c,x-2,y-14,5,5,'#697c78');rect(c,x-2,y-15,4,2,'#bdc0a3');rect(c,x-4,y-10,8,7,'#8da298');rect(c,x-4,y-10,2,7,'#bfbd9c');}
   else{rect(c,x-4,y-8,8,6,'#82918a');rect(c,x-3,y-10,6,3,'#a7af9c');rect(c,x-2,y-7,4,1,'#5a716b');}}
 function creature(c,o,x,y,k,t,cleared=false){
-  const g=guardian(o),kind=g.name==='Cinderwing'?0:g.name==='Prism moth'?1:g.name==='Tide basilisk'?2:3,phase=t*2.5+(o.s%53)/9,bob=Math.round(Math.sin(phase)*1.3),
-    lift=Math.round((Math.sin(phase)+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
+  const g=guardian(o),kind=g.gait,phase=t*2.5+(o.s%53)/9,beat=Math.sin(phase),
+    airborne=kind==='beat'||kind==='fan'||kind==='glide'||kind==='pulse',
+    bob=airborne?Math.round(beat*(kind==='pulse'?1.8:1.1)):0,
+    lift=Math.round((Math.sin(phase*(kind==='fan'?2:1))+1)*1.8),base=y+(cleared?2*k:0)-k*bob;
   const block=(dx,dy,w,h,color)=>rect(c,x+dx*k,base+dy*k,w*k,h*k,color);
   rect(c,x-7*k,y+k,14*k,2*k,g.shadow);
-  if(kind<2){
+  if(kind==='beat'||kind==='fan'){
     // A leathery stepped wing and a patterned fan have different silhouettes.
     for(const sign of [-1,1]){
       const bar=(dx,dy,w,h,color)=>block(sign<0?-dx-w:dx,dy,w,h,color);
-      if(!kind){
+      if(kind==='beat'){
         bar(4,-9,5,3,g.ink);bar(7,-12-lift,5,7,g.ink);bar(10,-15-lift,4,6,g.ink);bar(13,-16-lift,2,4,g.light);
         bar(7,-10-lift,4,4,g.shadow);bar(10,-13-lift,3,3,g.body);bar(8,-9-lift,1,4,g.light);
       }else{
@@ -1468,16 +1660,30 @@ function creature(c,o,x,y,k,t,cleared=false){
         bar(4,-5,6,5,g.shadow);bar(6,-4,2,2,g.light);bar(6,-1,1,3,g.light);
       }
     }
-  }else if(kind===2){
+  }else if(kind==='coil'){
     const sway=Math.round(Math.sin(phase)*2);
     block(3,-4,7,4,g.shadow);block(8,-6,6,5,g.body);block(12,-8+sway,4,6,g.shadow);
     block(14,-10+sway,3,5,g.body);block(15,-12+sway,2,3,g.light);
     for(let i=0;i<3;i++)block(5+i,-9+i*2,3,2,g.light);
   }
-  if(g.name==='Kiln tortoise'&&!cleared){const w=Math.floor((t*2)%3);
+  if(kind==='chimney'&&!cleared){const w=Math.floor((phase%(2*Math.PI))*3/Math.PI)%4;
     block(0,-15-w,2,2,g.light);block(1,-18-w,1,1,g.spark);}
+  // Articulate only the moving body part. Hooves and tower feet stay on the
+  // ground, and the little sprite in the field uses the same poses as the plate.
+  let shift=null;
+  if(kind==='watch')shift=j=>j<7?Math.round(beat*1.6):0;               // owl turns its head
+  if(kind==='listen')shift=j=>j<5?Math.round((5-j)*beat*.45):0;        // ears swivel
+  if(kind==='ripple')shift=j=>Math.round(Math.sin(phase+j*.56)*1.4);   // legs ripple in sequence
+  if(kind==='heave')shift=j=>j<12?Math.round(beat*(12-j)/7):0;        // rock shoulders roll
+  if(kind==='peck')shift=j=>j<8?Math.round(Math.max(0,beat)*(8-j)*.55):0;
+  if(kind==='glide')shift=j=>j>8?Math.round(Math.sin(phase+j*.35)*(j-8)*.6):0;
+  if(kind==='salute')shift=j=>j<3?Math.round(Math.sin(phase+j*.65)*(3-j)):0;
+  if(kind==='pulse')shift=j=>j>=9?Math.round(Math.sin(phase+j*.7)*(j-8)*.5):0;
+  if(kind==='glide')for(const d of [-1,1])block(d*10-1,-12-lift,3,4,g.light);
+  if(kind==='salute'){block(9,-16,1,14,g.light);block(10,-16,4+lift,3,g.spark);}
+  if(kind==='heave'&&beat>.7&&!cleared){block(-8,-18,1,2,g.light);block(-10,-14,2,1,g.spark);}
   sprite(c,g.rows,x-Math.floor(g.rows[0].length/2)*k,base-g.rows.length*k,k,
-    {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark});
+    {i:g.ink,b:g.body,h:g.light,l:g.shadow,e:cleared?g.shadow:g.spark},false,shift);
 }
 function boss(c,o,t,defeated){creature(c,o,o.x-o.half-9,o.y+4,1.35,t,defeated);}
 // This painted encounter belongs to the same state as the accessible
@@ -1538,8 +1744,12 @@ function mapCaption(c,s,cam){
   const {player,a}=s,voice=s.speaking===o,n=npcPos(o);
   const distance=Math.hypot(player.x-o.x,player.y-o.y-6);
   if(distance>=32)return;
-  const str=cut(voice?(list(o.f.symbols)[0]||{}).name||leaf(o.f.path):leaf(o.f.path),18);
-  c.font='bold 8px monospace';const w=Math.ceil(c.measureText(str).width)+8,h=12;
+  c.font='bold 8px monospace';
+  if(s.captionLodge!==o||s.captionVoice!==voice){
+    s.captionText=cut(voice?(list(o.f.symbols)[0]||{}).name||leaf(o.f.path):leaf(o.f.path),18);
+    s.captionWidth=Math.ceil(c.measureText(s.captionText).width)+8;
+  }
+  const str=s.captionText,w=s.captionWidth,h=12;
   const r=o.r,anchor=voice?n.x:o.x;
   // Look for clear ground once per caption rather than testing every
   // building every frame. Prefer the lane just below the door or keeper.
@@ -1576,44 +1786,31 @@ function mapCaption(c,s,cam){
     c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';canvasText(c,str,left+w/2,y+9);c.restore();return;
   }
 }
-function render(s,t){
-  const {c,a,player,p}=s,w=c.canvas?c.canvas.width:W,h=c.canvas?c.canvas.height:H;
-  if(s.still)t=0;
-  const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
-  s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
-  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
-  const visible=visibleAt(cam);
-  function ground(g,v,regions){
-    hinterland(g,a,p,v,0);
-    for(const b of a.bridges)ferryWater(g,b,p,v,0);
-    for(const r of regions)terrain(g,a,r,p,v,0);
-    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
-  }
-  // A small world-aligned overscan lets the camera move pixel by pixel
-  // without repainting every lawn. Live bridge glints never invalidate it.
-  const rim=32;
-  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
-    let bg=s.ground;
-    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
-      const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
-    }
-    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
-      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
-      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
-    }
-    c.drawImage(bg.canvas,bg.x,bg.y);
-  }else ground(c,cam,visible);
-  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
-    // Reflection pairs deliberately avoid the bridge deck in either direction.
-    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
-      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
-      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
-  }
-  const actors=[],tile=tileSheet(s);
+// A small, fixed number of screen-space marks. No particle lists, shadows
+// or full-screen filters, and the reduced-motion frame is completely static.
+function skyMarks(c,cam,p,t,seed){
+  const weather=p.province.weather,w=cam.w+16,h=cam.h+12;
+  const rain=weather==='rain'||weather==='squall',wind=weather==='wind'||weather==='mist',snow=weather==='snow';
+  const rising=weather==='embers'||weather==='pollen',speed=rain?46:snow?13:rising?-7:2;
+  c.save();c.globalAlpha=rain?.58:wind?.45:.72;
+  for(let i=0;i<(rain?17:9);i++){
+    const x=cam.x-8+((i*83+(seed&255)+(wind?12:rain?-9:3)*t)%w+w)%w;
+    const y=cam.y-6+((i*47+((seed>>>8)&255)+speed*t)%h+h)%h;
+    if(rain){rect(c,x,y,1,3,p.foam);rect(c,x-1,y+3,1,2,p.foam);}
+    else if(wind){rect(c,x,y,weather==='mist'?12:5,1,p.foam);rect(c,x+3,y-1,4,1,p.foam);}
+    else if(snow){rect(c,x,y,3,1,'#fff9e9');rect(c,x+1,y-1,1,3,'#fff9e9');}
+    else{rect(c,x,y,2,1,weather==='embers'?'#ffd582':weather==='pollen'?'#fff1aa':'#f4bfd1');
+      if(i%3===1)rect(c,x+1,y-1,1,2,p.foam);}
+  }c.restore();
+}
+// All non-player actors in depth order. The tiny figures use discrete
+// animation cels; neither the walking camera nor the weather is quantized.
+function sceneActors(s,p,t,visible,near){
+  const a=s.a,actors=[],tile=tileSheet(s,()=>c);let c=s.c;
   for(const r of visible){
     if(near(r.x+110,r.y+29))actors.push({y:r.y+29,draw:()=>vista(c,r,p,t)});
     for(const q of r.squares)if(near(q.x,q.y))actors.push({y:q.y-7,draw:()=>q.n%3!==2?civic(c,q.x,q.y-10,r.bio,p,t):squareFurnishing(c,q,p,t,s.theme==='night')});
-    ambient(c,a,r,t,near,actors,s.theme==='night',p);
+    ambient(()=>c,a,r,t,near,actors,s.theme==='night',p);
     for(const d of r.deco)if(near(d.x,d.y))actors.push({y:d.y,draw:()=>{
       if(!tile){tree(c,d,r,p,t);return;}
       const sway=Math.round(Math.sin(t*1.6+d.n%13)),flicker=r.bio===5?Math.floor(t*3+d.n)%2:0;
@@ -1646,6 +1843,71 @@ function render(s,t){
     }
     for(const o of a.relics)if(o.r===r&&near(o.x,o.y))actors.push({y:o.y,draw:()=>relic(c,o)});
   }
+  actors.sort((a,b)=>a.y-b.y);
+  return {actors,use(ctx){c=ctx;}};
+}
+function depthLayers(s,cam,p,t,visibleAt){
+  const rim=16,c=s.c,step=Math.floor(t*10),depth=s.player.y+.1;
+  let z=s.depth;
+  if(!z||z.owner!==c||z.w!==cam.w+2*rim||z.h!==cam.h+2*rim){
+    if(z?.owner===c){z.backImage?.close?.();z.frontImage?.close?.();}
+    const w=cam.w+2*rim,h=cam.h+2*rim;
+    z=s.depth={owner:c,w,h,back:new OffscreenCanvas(w,h),front:new OffscreenCanvas(w,h)};
+  }
+  const moved=z.x===undefined||cam.x<z.x||cam.y<z.y||cam.x+cam.w>z.x+z.w||cam.y+cam.h>z.y+z.h;
+  if(moved||z.step!==step||z.theme!==s.theme||z.chests!==s.chests.size||z.seals!==s.beaten.size||depth<z.lo||depth>=z.hi){
+    if(moved){z.x=cam.x-rim;z.y=cam.y-rim;}
+    const v={x:z.x,y:z.y,w:z.w,h:z.h},near=(x,y,m=36)=>x>=v.x-m&&x<=v.x+v.w+m&&y>=v.y-m&&y<=v.y+v.h+m;
+    const rows=sceneActors(s,p,step/10,visibleAt(v),near);
+    let i=0;z.lo=-Infinity;z.hi=Infinity;
+    for(const side of ['back','front']){
+      const target=z[side],g=target.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,z.w,z.h);
+      g.setTransform(1,0,0,1,-v.x,-v.y);rows.use(g);
+      while(i<rows.actors.length){
+        const actor=rows.actors[i];
+        if(side==='back'&&actor.y>depth){z.hi=actor.y;break;}
+        if(side==='back')z.lo=actor.y;actor.draw();i++;
+      }
+      const key=side+'Image';z[key]?.close?.();z[key]=target.transferToImageBitmap?.()||target;
+    }
+    Object.assign(z,{step,theme:s.theme,chests:s.chests.size,seals:s.beaten.size});
+  }
+  return z;
+}
+function render(s,t){
+  const {c,a,player}=s,p=provincePalette(a.start?.r.landscape,s.p),w=c.canvas?c.canvas.width:W,h=c.canvas?c.canvas.height:H;
+  if(s.still)t=0;
+  const cam={w,h,x:Math.round(a.width<w?(a.width-w)/2:clamp(player.x-w*.5,6,a.width-w+8)),y:Math.round(a.height<h?(a.height-h)/2:clamp(player.y-h*.55,-4,a.height-h+4))},near=(x,y,m=36)=>x>=cam.x-m&&x<=cam.x+w+m&&y>=cam.y-m&&y<=cam.y+h+m;
+  s.cam=cam;c.setTransform(1,0,0,1,0,0);rect(c,0,0,w,h,p.sea);c.save();c.translate(-cam.x,-cam.y);
+  const visibleAt=v=>a.regions.filter(r=>r.x<=v.x+v.w+24&&r.x+r.w>=v.x-24&&r.y<=v.y+v.h+32&&r.y+r.h>=v.y-24);
+  const visible=visibleAt(cam);
+  function ground(g,v,regions){
+    hinterland(g,a,p,v,0);
+    for(const b of a.bridges)ferryWater(g,b,p,v,0);
+    for(const r of regions)terrain(g,a,r,p,v,0);
+    for(const b of a.bridges)if(b.x<v.x+v.w&&b.x+b.w>v.x&&b.y<v.y+v.h&&b.y+b.h>v.y)bridge(g,b,p,v);
+  }
+  // A small world-aligned overscan lets the camera move pixel by pixel
+  // without repainting every lawn. Live bridge glints never invalidate it.
+  const rim=32;
+  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
+    let bg=s.ground;
+    if(!bg||bg.canvas.width!==w+rim*2||bg.canvas.height!==h+rim*2){
+      bg?.image?.close?.();const buffer=new OffscreenCanvas(w+rim*2,h+rim*2);bg=s.ground={canvas:buffer,ctx:buffer.getContext('2d')};
+    }
+    if(bg.theme!==s.theme||cam.x<bg.x||cam.y<bg.y||cam.x+w>bg.x+bg.canvas.width||cam.y+h>bg.y+bg.canvas.height){
+      const v={x:cam.x-rim,y:cam.y-rim,w:bg.canvas.width,h:bg.canvas.height};
+      Object.assign(bg,{x:v.x,y:v.y,theme:s.theme});bg.ctx.setTransform(1,0,0,1,-v.x,-v.y);ground(bg.ctx,v,visibleAt(v));
+      bg.image?.close?.();bg.image=bg.canvas.transferToImageBitmap?.()||bg.canvas;
+    }
+    c.drawImage(bg.image,bg.x,bg.y);
+  }else ground(c,cam,visible);
+  for(const b of a.bridges)if(near(b.x+b.w/2,b.y+b.h/2,76)){
+    // Reflection pairs deliberately avoid the bridge deck in either direction.
+    for(const side of [-1,1]){const d=12+(Math.floor(t*2)+b.row)%5;
+      const xx=b.x+b.w/2+(b.horiz?-2:side*d),yy=b.y+b.h/2+(b.horiz?side*d:-2);
+      rect(c,xx,yy,3,1,p.wave);rect(c,xx+4,yy-1,2,1,p.foam);}
+  }
   // Highlight observed import routes, never inferred connections between neighbours.
   const current=s.routeOrigin;
   if(current){c.save();c.beginPath();c.rect(cam.x,cam.y,cam.w,cam.h);c.clip();c.lineJoin='round';c.lineCap='round';
@@ -1654,14 +1916,26 @@ function render(s,t){
     for(const trail of s.trails){c.lineWidth=trail.width;c.beginPath();trail.points.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.stroke();}c.restore();}
   if(!s.still&&s.theme!=='night'){const dusk=(1-Math.cos(t*Math.PI/70))*.065;
     c.save();c.globalAlpha=dusk;rect(c,cam.x,cam.y,cam.w,cam.h,'#aa663d');c.restore();}
-  actors.push({y:player.y+.1,draw:()=>person(c,player.x,player.y,player.dir,player.walk&&Math.floor(t*7)%2,null,t)});
-  actors.sort((x,y)=>x.y-y.y);for(const item of actors)item.draw();
+  const stride=player.walk&&Math.floor(t*7)%2?1:0,hero=()=>{
+    if(!c.canvas||typeof OffscreenCanvas==='undefined'){person(c,player.x,player.y,player.dir,stride,null,t);return;}
+    const breath=Number(!stride&&Math.floor(t*1.5)%4===2),tile=tileSheet(s,()=>c);
+    tile('p:'+player.dir+stride+breath,player.x,player.y,g=>person(g,36,74,player.dir,stride,null,t));
+  };
+  if(c.canvas&&typeof OffscreenCanvas!=='undefined'){
+    const z=depthLayers(s,cam,p,t,visibleAt);
+    c.drawImage(z.backImage,z.x,z.y);hero();c.drawImage(z.frontImage,z.x,z.y);
+  }else{
+    const rows=sceneActors(s,p,t,visible,near);let drew=false;
+    for(const item of rows.actors){if(!drew&&item.y>player.y+.1){hero();drew=true;}item.draw();}
+    if(!drew)hero();
+  }
   if(s.guideBattle&&s.encounter?.phase==='victory'){
     const b=s.encounter,o=b.o,age=Math.max(0,t-b.effectAt);
     if(s.still||age<.55){const radius=s.still?5:3+age*16,g=guardian(o);
       for(let i=0;i<6;i++){const angle=i*Math.PI/3;
         rect(c,o.x-o.half-9+Math.cos(angle)*radius,o.y-14+Math.sin(angle)*radius,2,2,g.spark);}}
   }
+  if(p.province)skyMarks(c,cam,p,t,a.seed);
   mapCaption(c,s,cam);
   c.restore();
   if(s.encounter&&!s.tourMessage&&!s.guideBattle){c.save();c.translate(Math.floor((w-W)/2),Math.floor((h-H)/2));battle(c,s.encounter,t,s.still);c.restore();}
@@ -1692,6 +1966,7 @@ function tourCaption(c,message,w,h){
   for(const line of body){canvasText(c,line,x,y);y+=10;}c.restore();
 }
 function mapPaint(c,a,x,y,w,h,p,player){
+  p=provincePalette(a.start?.r.landscape,p);
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
   for(const b of a.bridges)rect(c,ox+b.x*scale,oy+b.y*scale,Math.max(1,b.w*scale),Math.max(1,b.h*scale),p.pathDark);
   for(const r of a.regions){rect(c,ox+r.x*scale,oy+r.y*scale,Math.max(1,r.w*scale),Math.max(1,r.h*scale),materials(r,p).ground);
@@ -1699,10 +1974,11 @@ function mapPaint(c,a,x,y,w,h,p,player){
   if(player){const px=ox+player.x*scale,py=oy+player.y*scale;rect(c,px-2,py-2,5,5,'#263c3c');rect(c,px-1,py-1,3,3,'#ffe39b');}
 }
 
-return { building, civic, creature, mapPaint, person, render, tourCaption };
+return { building, civic, creature, worldLandmark, mapPaint, person, render, releaseArt, tourCaption };
 })();
 modules.expedition = (() => {
 // Keep public source links, local discoveries and opt-in sound separate from terrain.
+const { SHARE_REPOS } = modules.picks;
 const { hash, list } = modules.shared;
 
 // Public provenance is explicit. Local directory names never become outbound links.
@@ -1717,7 +1993,10 @@ function publicSource(repo){
   if(folder!==undefined&&(!safePath(folder)||source.kind!=='scan'))return null;
   if(ref!==undefined&&(typeof ref!=='string'||ref.length>512||/[\x00-\x1f\x7f]/.test(ref)||source.kind!=='scan'))return null;
   const commit=repo.commit.toLowerCase();
-  let share;try{share='https://metraflaxtech-png.github.io/repoquest/?repo='+full+'&rev='+commit+(source.kind==='scan'?'&scan=1':'')+
+  // Pages paths are case-sensitive; repository identifiers are not.
+  const pick=SHARE_REPOS.find(name=>name.toLowerCase()===full.toLowerCase());
+  const route=pick?'r/'+pick+'/?rev=':'?repo='+full+'&rev=';
+  let share;try{share='https://metraflaxtech-png.github.io/repoquest/'+route+commit+(source.kind==='scan'?'&scan=1':'')+
     (folder?'&path='+encodeURIComponent(folder):'')+(ref?'&ref='+encodeURIComponent(ref):'');}catch{return null;}
   return {
     share,
@@ -1807,10 +2086,10 @@ modules.game = (() => {
 // Bind one mapped world to its canvas, accessible controls and quest journal.
 const { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } = modules.shared;
 const { inBox, landAt, makeAtlas, npcPos, walkingPath } = modules.layout;
-const { bossQuestions, guardian, roundPrompt } = modules.guardians;
+const { guardian, roundPrompt, tourChallenges } = modules.guardians;
 const { largeLodge } = modules.styles;
 const { observedLines, HISTORY_REDACTION, keeperNotes } = modules.dialogue;
-const { mapPaint, render } = modules.render;
+const { releaseArt, mapPaint, render } = modules.render;
 const { journal, publicSource, soundscape } = modules.expedition;
 
 // Shared by the hosted atlas and downloaded worlds. Store only a dismissal flag,
@@ -1832,20 +2111,6 @@ function saveWelcome(){
 }
 
 function biomeName(r){return r.bio===0&&r.landscape?.name?r.landscape.name+' '+BIOMES[r.bio]:BIOMES[r.bio];}
-function tourChallenges(a,world){
-  const latestSubject=new Map();
-  for(const v of list(world.history&&world.history.last_changed)){
-    if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&!/[\x00-\x1f\x7f]/.test(v.subject)&&!latestSubject.has(v.path))
-      latestSubject.set(v.path,v.subject);
-  }
-  // Only wardens with an honest four-way challenge appear on this map.
-  const challenges=new Map();
-  for(const o of a.guardians){
-    const rows=bossQuestions(a,o,latestSubject);
-    if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
-  }
-  return {latestSubject,challenges};
-}
 // One set of camera poses drives the live game, exports and the worker postcard.
 function tourPose(s,seconds){
   const {a,player}=s;
@@ -1867,7 +2132,7 @@ function tourPose(s,seconds){
 function tourRenderer({world,theme='overworld',canvas}){
   const a=makeAtlas(world);tourChallenges(a,world);
   const start=a.start||{x:0,y:0},player={x:start.x,y:start.y+16,dir:'down',walk:false};
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
+  const s={a,player,c:canvas.getContext('2d',{alpha:false}),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,
     hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,still:false,tourMessage:null};
   if(!s.c)throw Error('Canvas unavailable');
   return (seconds,still=false,palette=theme)=>{
@@ -1985,7 +2250,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   const start=a.start||{x:0,y:0};const player={x:start.x,y:start.y+16,dir:'down',walk:false};
   const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const compact=window.matchMedia?.('(pointer: coarse), (max-width: 760px)');
-  const s={a,player,c:canvas.getContext('2d'),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
+  const s={a,player,c:canvas.getContext('2d',{alpha:false}),p:pal(theme),theme,cam:{x:0,y:0},routeOrigin:null,hintObj:null,chests:new Set(),beaten:new Set(),encounter:null,guideBattle:!!compact?.matches,still:!!motion?.matches,tourMessage:null};
   let inspected=null,currentRegion=null,nearObj=null,nearRelic=null,view='welcome',selection=null,last=0,clock=0,raf=0,dead=false,touring=false,savedTour=null,lastPlace='',panelVersion=0,restoreGuideFocus=false;
   if(motion?.addEventListener)on(motion,'change',e=>{s.still=e.matches;paint();});
   if(compact?.addEventListener)on(compact,'change',e=>{s.guideBattle=e.matches;paint();});
@@ -2177,15 +2442,17 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   function refreshPosition(){
     const r=landAt(a,player.x,player.y);
     if(r&&!touring&&!districts.has(r.key)){districts.add(r.key);save();}
-    currentRegion=r||null;nearObj=null;nearRelic=null;let min=34;
-    if(r){for(const o of r.homes){const distance=Math.hypot(player.x-o.x,player.y-o.y-6);if(distance<min){nearObj=o;min=distance;}}}
-    let relDist=14;for(const o of a.relics){const distance=Math.hypot(player.x-o.x,player.y-o.y);if(distance<relDist){nearRelic=o;relDist=distance;}}
+    currentRegion=r||null;nearObj=null;nearRelic=null;let min=34*34;
+    if(r){for(const o of r.homes){const dx=player.x-o.x,dy=player.y-o.y-6,d=dx*dx+dy*dy;if(d<min){nearObj=o;min=d;}}}
+    let relDist=14*14;for(const o of a.relics){const dx=player.x-o.x,dy=player.y-o.y,d=dx*dx+dy*dy;if(d<relDist){nearRelic=o;relDist=d;}}
     s.hintObj=nearRelic?null:nearObj;
     const loc=r?title(r.key)+' / '+biomeName(r):a.start?'Bridge crossing':'Uncharted waters';
     if(lastPlace!==loc){regionText.textContent=loc;lastPlace=loc;}
-    inspect.disabled=!nearObj&&!nearRelic;
-    inspect.textContent=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
-    maphint.textContent=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
+    const disabled=!nearObj&&!nearRelic,verb=nearRelic?'Inspect archive [E]':nearObj?({npc:'Talk [E]',chest:'Open chest [E]',portal:'Enter portal [E]',boss:'Meet warden [E]',file:'Inspect [E]'}[nearAction(nearObj)]):'Inspect [E]';
+    const hint=nearRelic?(nearRelic.kind==='grave'?'Gravestone nearby':'Statue nearby'):nearObj?'At '+leaf(nearObj.f.path):'Look for a lodge door';
+    if(inspect.disabled!==disabled)inspect.disabled=disabled;
+    if(inspect.textContent!==verb)inspect.textContent=verb;
+    if(maphint.textContent!==hint)maphint.textContent=hint;
   }
   function chooseDistrict(e){
     if(!a.start||s.encounter)return;
@@ -2238,13 +2505,15 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   });
   function setTheme(key){if(!owns(THEMES,key))return false;s.theme=key;s.p=pal(key);shell.dataset.theme=key;swatch.value=key;paint();return true;}
   on(swatch,'change',()=>setTheme(swatch.value));
-  let minimapX=null,minimapY=null,minimapTheme=null;
-  function paint(){render(s,clock);
+  let minimapX=null,minimapY=null,minimapTheme=null,initialPaintPending=deferInitialPaint;
+  function paint(){render(s,clock);initialPaintPending=false;
     // The chart has no ambient animation. Redraw only when its mark or
     // palette changes, rather than repainting every district on every idle frame.
-    if(player.x!==minimapX||player.y!==minimapY||s.theme!==minimapTheme){
+    const scale=Math.min((mini.width-6)/a.width,(mini.height-6)/a.height),
+      px=Math.floor((mini.width-a.width*scale)/2+player.x*scale),py=Math.floor((mini.height-a.height*scale)/2+player.y*scale);
+    if(px!==minimapX||py!==minimapY||s.theme!==minimapTheme){
       mapPaint(mini.getContext('2d'),a,0,0,mini.width,mini.height,s.p,player);
-      minimapX=player.x;minimapY=player.y;minimapTheme=s.theme;
+      minimapX=px;minimapY=py;minimapTheme=s.theme;
     }
   }
   function tick(ts){if(dead)return;welcomeFrame(ts);const dt=last?clamp((ts-last)/1000,0,.08):0;last=ts;if(!touring){clock+=dt;player.walk=false;
@@ -2259,7 +2528,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
       distance-=amount;
     }refreshPosition();}
     audio.tick(player.walk);
-    if(!document.hidden&&(!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
+    if(!document.hidden&&(initialPaintPending||!s.still||player.walk))paint();}raf=requestAnimationFrame(tick);}
   function endTour(){if(!touring)return;touring=false;Object.assign(player,savedTour.player);s.routeOrigin=savedTour.route;clock=savedTour.clock;s.tourMessage=null;s.speaking=tab==='Field guide'&&view==='npc'?inspected:null;refreshPosition();paint();}
   function seekTour(seconds){if(!a.start){paint();return canvas;}if(!touring){walkQueue=[];savedTour={player:{...player},route:s.routeOrigin,clock};keys.clear();touring=true;}
     const pose=tourPose(s,seconds);
@@ -2268,7 +2537,8 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
   function captureFrameAt(elapsed=0){
     const out=el('canvas');out.width=W;out.height=H;
     const t=(s.encounter?s.encounter.effectAt:0)+clamp(Number(elapsed)||0,0,60);
-    render({...s,c:out.getContext('2d'),guideBattle:false},t);return out;
+    const scene={...s,c:out.getContext('2d'),guideBattle:false,tiles:null,depth:null,ground:null};
+    try{render(scene,t);}finally{releaseArt(scene);}return out;
   }
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
@@ -2277,8 +2547,8 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
     c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';canvasText(c,cut(world.repo.name||'Untitled repository',39),48,116,854);
     rect(c,48,143,553,301,'#c8b38d');
     const postcard=el('canvas');postcard.width=W;postcard.height=H;
-    const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
-    render(scene,0.8);c.drawImage(postcard,51,146,547,295);
+    const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null,tiles:null,depth:null,ground:null};
+    try{render(scene,0.8);}finally{releaseArt(scene);}c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
     const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+biomeName(region):'COASTAL CROSSING',56).toUpperCase(),63,429,518);
     rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
@@ -2303,7 +2573,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false,d
       if(cw!==canvas.width||ch!==canvas.height){canvas.width=cw;canvas.height=ch;paint();}
     });observer.observe(stage);
   }
-  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
+  function destroy(){tipObserver?.disconnect();if(observer)observer.disconnect();if(dead)return;dead=true;releaseArt(s);audio.stop();cancelAnimationFrame(raf);for(const off of listeners)off();keys.clear();shell.remove();}
   const api={canvas,destroy,setTheme,exportCard,captureFrameAt,seekTour,flythrough:seekTour,endTour,fastTravel,
     getState:()=>({theme:s.theme,path:inspected?inspected.f.path:null,region:currentRegion?currentRegion.key:null,position:{x:player.x,y:player.y,direction:player.dir},
       boss:s.encounter?{path:s.encounter.o.f.path,kind:guardian(s.encounter.o).name,phase:s.encounter.phase,attempts:s.encounter.attempts,

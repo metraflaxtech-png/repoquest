@@ -12,6 +12,8 @@
 
 [Click 지도](https://metraflaxtech-png.github.io/repoquest/?repo=pallets/click)를 열어 보세요. 다른 공개 저장소를 탐험하려면 주소 끝을 `?repo=owner/name`으로 바꾸면 됩니다. 내 README에 배지를 달려면 아래의 `owner/name`을 바꾸세요.
 
+유명 저장소 무작위 선택 및 Next.js의 **Copy link**는 저장소별 일러스트 미리보기를 사용합니다(예: [Next.js](https://metraflaxtech-png.github.io/repoquest/r/vercel/next.js/)). 각 세계는 고유한 풍경을 가지며 12가지 수호자 디자인에서 역할별로 배정됩니다.
+
 [![Explore in RepoQuest](https://metraflaxtech-png.github.io/repoquest/badge.svg)](https://metraflaxtech-png.github.io/repoquest/?repo=metraflaxtech-png/repoquest)
 
 ```md
@@ -61,7 +63,7 @@
 
 <p align="center"><strong>Click의 실제 수호자 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 서로 다른 세 문제를 맞히면 승리"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.2/demo.mp4">v1.3.2 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">v1.3.3 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
 
 <a id="quickstart"></a>
 

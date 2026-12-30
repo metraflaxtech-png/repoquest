@@ -210,8 +210,14 @@ def capture(site, frames, click_checkout, browser_path=None):
             hero = page.locator('#preview-scene')
             hero.wait_for()
             page.wait_for_function("""() => {
-                const canvas=document.querySelector('#preview-scene'), ctx=canvas.getContext('2d');
-                const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                const canvas=document.querySelector('#preview-scene');
+                // Read the displayed pixels on a separate surface: the
+                // worker-backed preview owns a bitmaprenderer context.
+                const sample=document.createElement('canvas');
+                sample.width=canvas.width;sample.height=canvas.height;
+                const ctx=sample.getContext('2d');
+                ctx.drawImage(canvas,0,0);
+                const pixels=ctx.getImageData(0,0,sample.width,sample.height).data;
                 return new Set(new Uint32Array(pixels.buffer).filter((_, i) => i % 211 === 0)).size > 8;
             }""")
             featured = next(r for r in json.loads((site / 'gallery.json').read_text('utf-8')) if r['slug']=='repoquest')
