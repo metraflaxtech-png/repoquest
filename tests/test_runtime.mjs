@@ -451,3 +451,49 @@ test('single-file guardian uses short answers rather than invented distractors',
   assert.deepEqual(seen,new Set(['folder','todos','language']));assert.equal(r.game.getState().boss.phase,'victory');
   r.game.destroy();
 });
+
+test('guardian road decoys prefer observed, language-compatible roads in the named direction',()=>{
+  for(const inbound of [false,true]){
+    const target={path:'pkg/focus.py',language:'Python',lines:200,todos:0};
+    const files=[target,{path:'pkg/real.py'}, {path:'pkg/one.py'}, {path:'pkg/two.py'},
+      {path:'pkg/bridge.py'}, {path:'pkg/unused.py'}, {path:'CONTRIBUTING.md',language:'Markdown'},
+      {path:'report.html',language:'HTML'}, {path:'scripts/tool.js',language:'JavaScript'}];
+    if(inbound){
+      target.imported_by=['pkg/real.py'];files[1].imports=[target.path];
+      files[2].imports=['pkg/bridge.py'];files[3].imports=['pkg/bridge.py'];
+    }else{
+      target.imports=['pkg/real.py'];files[4].imports=['pkg/one.py','pkg/two.py'];
+      files[8].imports=['report.html'];
+    }
+    const r=rig(files);r.game.fastTravel(target.path);r.click('Challenge the warden');
+    assert.equal(r.game.getState().boss.questionType,inbound?'imported_by':'imports');
+    const first=r.root.find(e=>e.dataset.rqAction==='boss-answer');
+    const opts=first.parent.kids.filter(e=>e.dataset.rqAction==='boss-answer').map(e=>e.textContent).sort();
+    assert.deepEqual(opts,['pkg/one.py','pkg/real.py','pkg/two.py']);r.game.destroy();
+  }
+});
+
+test('guardian uses a short answer when only implausible road distractors exist',()=>{
+  const main={path:'main.py',lines:100,imports:['only.py']}, docs={path:'guide.md',language:'Markdown'};
+  const r=rig([main,{path:'only.py'},docs]);r.game.fastTravel(main.path);r.click('Challenge the warden');
+  let found=false;
+  for(let i=0;i<3;i++){
+    const b=r.game.getState().boss;
+    if(b.questionType==='imports'){assert.equal(b.inputMode,'text');found=true;}
+    answerRound(r,main);
+  }
+  assert.ok(found);r.game.destroy();
+});
+
+test('first choice group names the round and question; each wrong attempt has distinct feedback',()=>{
+  const main={path:'src/app.py',lines:200,imports:['lib/target.py']};
+  const r=rig([main,{path:'lib/target.py'},{path:'src/other.py'}]);
+  r.game.fastTravel(main.path);r.click('Challenge the warden');
+  const label='Round 1 of 3. Which file does this one import on the map?';
+  const live=r.root.find(e=>e.attrs['aria-live']==='polite');
+  assert.ok(live.textContent.includes(label));const btn=()=>r.button('src/other.py');
+  assert.equal(btn().parent.attrs.role,'group');assert.equal(btn().parent.attrs['aria-label'],label);
+  btn().send('click');const first=live.textContent;btn().send('click');
+  assert.match(first,/shield held/i);assert.notEqual(live.textContent,first);assert.ok(live.textContent.includes(label));
+  r.game.destroy();
+});

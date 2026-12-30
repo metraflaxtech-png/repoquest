@@ -660,16 +660,43 @@
     const ordered=(seq,salt)=>[...new Set(seq)].map(v=>[noise(hash(v),salt,o.s),v])
       .sort(([a,x],[b,y])=>a-b||(x<y?-1:x>y?1:0)).map(pair=>pair[1]);
     const pool=[];
-    function fact(type,prompt,answers,universe){
+    function fact(type,prompt,answers,universe,backups=[]){
       const good=new Set(answers.filter(valid));if(!good.size)return;
       const salt=hash(type),correct=ordered(good,salt)[0];
       // A second true import, symbol, or equivalent folder is never a decoy.
       // Keep decoys in the same category, drawn only from this scanned map.
-      const others=ordered(universe.filter(v=>valid(v)&&!good.has(v)),salt+1).slice(0,2);
+      const decoys=xs=>ordered(xs.filter(v=>valid(v)&&!good.has(v)),salt+1);
+      const others=decoys(universe).slice(0,2);
+      if(others.length<2)others.push(...decoys(backups).filter(v=>!others.includes(v)).slice(0,2-others.length));
       pool.push({type,prompt,good,options:others.length?ordered([correct,...others],salt+2):[]});
     }
-    fact('imports','Which file does this one import on the map?',list(f.imports).filter(p=>p!==f.path&&a.lookup.has(p)),other);
-    fact('imported_by','Which file imports this one on the map?',list(f.imported_by).filter(p=>p!==f.path&&a.lookup.has(p)),other);
+    // A guide is not a plausible Python import. Prefer paths from actual roads
+    // between comparable languages, then other files of the answer's kind.
+    const family=r=>{
+      if(!r)return null;
+      const lang=r.language;
+      if(lang==='JavaScript'||lang==='TypeScript')return 'JS/TS';
+      if(lang==='C'||lang==='C++')return 'C/C++';
+      return valid(lang)?lang:null;
+    };
+    const familyAt=p=>family(a.lookup.get(p)?.f);
+    function road(field,prompt){
+      const good=list(f[field]).filter(p=>p!==f.path&&a.lookup.has(p));
+      if(!good.length)return;
+      const kinds=new Set(good.map(familyAt).filter(Boolean));
+      const origin=family(f),witnessed=new Set(),inbound=field==='imported_by';
+      const compatible=other.filter(p=>kinds.has(familyAt(p)));
+      for(const row of files){
+        if(inbound){
+          if(kinds.has(family(row))&&list(row.imports).some(p=>origin&&familyAt(p)===origin))witnessed.add(row.path);
+        }else if(origin&&family(row)===origin){
+          for(const p of list(row.imports))if(kinds.has(familyAt(p)))witnessed.add(p);
+        }
+      }
+      fact(field,prompt,good,compatible.filter(p=>witnessed.has(p)),compatible);
+    }
+    road('imports','Which file does this one import on the map?');
+    road('imported_by','Which file imports this one on the map?');
     if(exportsOf(f).some(valid))fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf));
     else fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
     fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
@@ -690,6 +717,7 @@
       noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
     return pool.slice(0,3);
   }
+  const roundPrompt=b=>'Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt;
   // This painted encounter belongs to the same state as the accessible
   // controls. Captures see real answers and victories, never an invented win.
   function battle(c,b,t,still){
@@ -976,8 +1004,11 @@
         content.append(el('div','rq-kicker','RUNE '+(b.round+1)+' OF '+b.questions.length),el('p','rq-dialogue',q.prompt));
         if(b.phase==='wrong')content.append(el('p','rq-copy','The shield held. Check the file facts and try again.'));
         if(b.phase==='hit')content.append(el('p','rq-copy','Rune broken: '+b.answers[b.answers.length-1]+'.'));
+        const group=el('div');
+        if(q.options.length){group.setAttribute('role','group');group.setAttribute('aria-label',roundPrompt(b));content.append(group);}
         const buttons=q.options.map(answer=>{
-          const button=action(answer,()=>{if(panelVersion===born)answerBoss(b,answer,q);},true);button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;return button;});
+          const button=btn(answer,()=>{if(panelVersion===born)answerBoss(b,answer,q);},'rq-rowbtn');
+          button.dataset.rqAction='boss-answer';button.dataset.rqAnswer=answer;group.append(button);return button;});
         let target=buttons[Math.max(0,q.options.indexOf(b.selected))];
         if(!q.options.length){
           const input=el('input','rq-search');input.type='text';input.dataset.rqAction='boss-input';
@@ -1009,7 +1040,7 @@
       const round=cleared?questions.length-1:0;
       s.encounter={o,questions,question:questions[round],round,answered:cleared?questions.length:0,answers:[],
         phase:cleared?'cleared':'question',attempts:0,selected:null,effectAt:clock,xp:0};
-      say(guardian(o).name+' guards '+o.f.path+'.');panel();paint();
+      say(guardian(o).name+' guards '+o.f.path+'. '+(cleared?'This seal is already open.':roundPrompt(s.encounter)));panel();paint();
     }
     function leaveBoss(b){if(s.encounter!==b)return;s.encounter=null;view='file';panel();paint();canvas.focus();}
     function answerBoss(b,answer,q=b.question){
@@ -1025,9 +1056,9 @@
           say('Victory. '+guardian(b.o).name+' yields the seal.'+(b.xp?' '+b.xp+' XP.':''));
         }else{
           b.round++;b.question=b.questions[b.round];b.phase='hit';b.selected=null;
-          say('Rune broken. Round '+(b.round+1)+' of '+b.questions.length+'. '+b.question.prompt);
+          say('Rune broken. '+roundPrompt(b));
         }
-      }else{b.phase='wrong';say('The shield held. Try another answer.');}
+      }else{b.phase='wrong';say('The shield held on attempt '+b.attempts+'. Try another answer. '+roundPrompt(b));}
       panel();paint();
     }
     function stand(o,dy=14){player.x=o.x;player.y=o.y+dy;player.dir='up';player.walk=false;}
