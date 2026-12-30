@@ -253,12 +253,20 @@ class Readmes(unittest.TestCase):
         self.assertLessEqual(len(world["files"]),80)
         core=[r for r in world["files"] if r["path"].startswith("src/click/")]
         self.assertGreaterEqual(sum(len(r["imports"]) for r in core),10)
+        witness=manifest["click_road_witness"]
+        origin=next(x for x in core if x["path"]==witness["origin"])
+        self.assertEqual(witness["origin"],"src/click/__init__.py")
+        self.assertEqual(witness["destination"],"src/click/decorators.py")
+        self.assertIn(witness["destination"],origin["imports"])
+        self.assertEqual(witness["core_roads"],sum(len(x["imports"]) for x in core))
+        self.assertEqual((witness["selected_files"],witness["eligible_files"]),(world["repo"]["scanned_files"],world["repo"]["total_files"]))
         rounds=proof["rounds"]
         self.assertEqual([r["round"] for r in rounds],[1,2,3])
         self.assertEqual(len({r["field"] for r in rounds}),3)
         q0=rounds[0]["question"]
         for i,r in enumerate(rounds,1):
             field=r["field"]
+            self.assertTrue(r["prompt"].strip())
             if field in ("imports","imported_by"): actual=set(f[field])-{f["path"]}
             elif field=="export":actual=set(f.get("exports",[]))
             elif field=="symbol":actual={x["name"] for x in f["symbols"]}

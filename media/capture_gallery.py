@@ -76,11 +76,16 @@ def write_plan(checkout, worlds, output):
             if not core or roads < 10 or len(world["files"]) > 80:
                 raise ValueError("Click showcase must be a source-first capped real scan with roads")
             biggest = max((f for f in core if f["imports"] or f["imported_by"]), key=lambda f: f["lines"])
+            origin = next(f for f in core if f["path"] == "src/click/__init__.py")
+            if not origin["imports"] or origin["imports"][0] != "src/click/decorators.py":
+                raise ValueError("expected recorded Click source road witness is absent")
         rows[slug] = {
             "commit": pin["commit"],
             "source_html_sha256": digest,
             "largest": {"path": biggest["path"]},
         }
+        if slug=="click":
+            rows[slug]["road_witness"]={"origin":origin["path"],"destination":origin["imports"][0],"core_roads":roads,"selected_files":len(world["files"]),"eligible_files":world["repo"]["total_files"]}
     assets = checkout / "skills/repoquest/assets"
     data = {
         "worlds": rows,
@@ -143,7 +148,7 @@ def inspect_image(p):
 
 def make_gif(movie, target):
     # Four worlds, wrong shield, true hit/victory; no overlays or captions added.
-    starts = (0, 12, 22, 32, 63, 65, 69, 73)
+    starts = (0, 17, 22, 32, 63, 65, 69, 73)
     # Dense new terrain can push a 12-second, 8 fps scene over the 3 MiB
     # README budget. Shorten/lower the sampling rate before sacrificing width.
     for fps, shotframes, colors in ((8, 16, 256), (6, 12, 256), (6, 9, 192), (6, 8, 128)):
@@ -384,7 +389,7 @@ def run():
         contact = Image.new("RGB", (384 * 4, 216 * 4))
         for row, slug in enumerate(HERO):
             with Image.open(media / (slug + ".webp")) as im:
-                for col, k in enumerate((0, 37, 66, 105)):
+                for col, k in enumerate((0, 37, 85, 105) if slug=="click" else (0, 37, 66, 105)):
                     im.seek(k)
                     contact.paste(
                         im.convert("RGB").resize((384, 216), Image.Resampling.NEAREST), (384 * col, 216 * row)
@@ -408,7 +413,7 @@ def run():
                     "xp": s["xp"], "quests_done": s["questsDone"], "attempts": arena["attempts"], "cleared": arena["cleared"]}
         rounds = []
         for f in facts:
-            r = {k: f[k] for k in ("round", "field", "values", "choices", "correct_answer")}
+            r = {k: f[k] for k in ("round", "field", "values", "choices", "correct_answer", "prompt")}
             r.update(question=state(f["question_state"]), correct=state(f["correct_state"]))
             if "wrong_answer" in f:
                 r.update(wrong_answer=f["wrong_answer"], wrong=state(f["wrong_state"]))
@@ -433,6 +438,7 @@ def run():
             "images": images,
             "videos": vids,
             "boss_receipt": receipt,
+            "click_road_witness": meta["click"]["road_witness"],
         }
         portable.update(recording_identity(manifest, battle))
         (media / "capture-manifest.json").write_text(json.dumps(portable, indent=2) + "\n", encoding="utf-8")

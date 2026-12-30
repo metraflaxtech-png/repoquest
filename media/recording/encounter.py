@@ -81,6 +81,25 @@ def collect(job, media, reader, frames):
         if kind in ("todos", "language", "lines"): return {str(f[kind])}
         raise ValueError("unexpected visible question type: " + str(kind))
 
+    prompts = {
+        "imports": "Which file does this one import on the map?",
+        "imported_by": "Which file imports this one on the map?",
+        "export": "Which name is recorded as an export here?",
+        "symbol": "Which declaration is recorded in this file?",
+        "folder": "Which folder holds this file? (root = .)",
+        "subject": "What is its latest recorded commit subject?",
+        "todos": "How many TODO / FIXME markers were recorded?",
+        "language": "What language does the atlas assign here?",
+        "lines": "How many lines did the scan count?",
+    }
+    def real_choices(kind):
+        if kind in ("imports", "imported_by"): return real - {f["path"]}
+        if kind == "export": return {v for r in w["files"] for v in r.get("exports", [])}
+        if kind == "symbol": return {v["name"] for r in w["files"] for v in r.get("symbols", [])}
+        if kind == "folder": return {r["path"].rsplit("/",1)[0] if "/" in r["path"] else "." for r in w["files"]}
+        if kind == "subject": return {r["subject"] for r in (w.get("history") or {}).get("last_changed", [])}
+        if kind in ("todos", "lines", "language"): return {str(r[kind]) for r in w["files"]}
+        return set()
     seen = set()
     for round_no in range(1, 4):
         q = action("snapshot")
@@ -95,13 +114,15 @@ def collect(job, media, reader, frames):
         opts = q["choices"]
         if len(opts) < 2 or len({str(o["value"]) for o in opts}) != len(opts):
             raise ValueError("Click showcase requires distinct genuine choice alternatives")
+        if q.get("prompt") != prompts.get(kind) or any(str(o["value"]) != o["text"] or str(o["value"]) not in real_choices(kind) for o in opts):
+            raise ValueError("visible prompt/option not tied to an actual same-repository fact")
         matches = [o for o in opts if str(o["value"]) in actual]
         if len(matches) != 1:
             raise ValueError("cannot independently verify unique answer from real scan")
         good = matches[0]
         wrong = next(o for o in opts if o != good)
         proof = {"round": round_no, "path": f["path"], "field": kind, "values": sorted(actual),
-                 "choices": [o["value"] for o in opts], "correct_answer": good["value"], "question_state": state}
+                 "choices": [o["value"] for o in opts], "correct_answer": good["value"], "prompt": q["prompt"], "question_state": state}
         take("question-" + str(round_no), 2)
         if round_no == 1:
             miss = action("answer", wrong["value"])["state"]
