@@ -20,7 +20,23 @@ function pal(name){return owns(THEMES,name)?THEMES[name]:THEMES.overworld;}
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;}
 function btn(label,fn,cls){const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;}
 function rect(c,x,y,w,h,color){if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.floor(w),Math.floor(h));}
+// At native map resolution some platform monospace fonts rasterize underscores
+// below a whole pixel. Paint the glyph explicitly at its measured advance,
+// including centered/right-aligned captions and max-width-compressed labels.
+function canvasText(c,value,x,y,max){
+  const str=String(value);
+  if(max===undefined)c.fillText(str,x,y);else c.fillText(str,x,y,max);
+  if(!str.includes('_'))return;
+  const width=c.measureText(str).width;
+  const scale=max===undefined||width<=max?1:max/width;
+  const align=c.textAlign,left=x-(align==='center'?width*scale/2:align==='right'||align==='end'?width*scale:0);
+  for(let i=0;i<str.length;i++)if(str[i]==='_'){
+    const a=left+c.measureText(str.slice(0,i)).width*scale;
+    const b=left+c.measureText(str.slice(0,i+1)).width*scale;
+    c.fillRect(Math.floor(a),Math.floor(y+1),Math.max(1,Math.round(b-a)-1),1);
+  }
+}
 function sprite(c,s,x,y,k,colors,flip=false){const width=s[0].length;
   for(let j=0;j<s.length;j++){const row=s[j];for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(x+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(x+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
 
-export { BIOMES, H, THEMES, W, btn, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };
+export { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };

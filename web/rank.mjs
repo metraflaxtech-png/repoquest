@@ -6,14 +6,18 @@ const sampleFolders=wordset('doc docs documentation example examples sample samp
 const testFolders=wordset('test tests spec specs __tests__ fixtures __fixtures__ benchmarks benches');
 const projectFiles=wordset('Markdown Text YAML JSON TOML XML Config Make Docker CMake');
 export const canSamplePrefix = path => {const lang=eligible(path);return Boolean(lang&&!projectFiles.has(lang))};
+const auxiliaryFolders=wordset('typings vscode-dts generated __generated__ codegen');
+const districts=new Set(['base','platform','editor','workbench']);
 const entryStems=wordset('main __main__ index __init__ lib mod cli app');
 function priority(path, name){
   const parts=path.toLowerCase().split('/'), file=parts.pop(), lang=eligible(path);
   const root=parts[0]||'.', stem=file.replace(/\.[^.]+$/,'');
-  const group=['crates','packages'].includes(root)&&parts.length>1?root+'/'+parts[1]:root;
+  const district=parts[0]==='src'&&parts[1]==='vs'&&districts.has(parts[2]);
+  const group=district?parts.slice(0,3).join('/'):['crates','packages'].includes(root)&&parts.length>1?root+'/'+parts[1]:root;
   const entry=entryStems.has(stem)||stem===name||file==='go.mod';
   let tier;
-  if (parts.some(p=>sampleFolders.has(p)) || lang==='Markdown' || lang==='Text') tier=4;
+  if (/\.d\.(?:ts|mts|cts)$|\.pyi$|[.-](?:gen|generated)\.[^.]+$/.test(file)||parts.some(p=>auxiliaryFolders.has(p))) tier=5;
+  else if (parts.some(p=>sampleFolders.has(p)) || lang==='Markdown' || lang==='Text') tier=4;
   else if (parts.some(p=>testFolders.has(p)) || /(?:^test[_-]|(?:[._-](?:spec|test))$)/.test(stem)) tier=2;
   else if (file==='go.mod') tier=0; // local Go import roots
   else if (projectFiles.has(lang)) tier=3;
@@ -30,7 +34,7 @@ export function readPlan(paths,name,sampling){
   const eligibleTargets=new Set(), promoted=new Set(), treeDirs=new Map(), modules=new Map(), hints=new Map();
   const key=String(name).trim().toLowerCase();
   if(sampling){
-    const groups=Array.from({length:5},()=>new Map());
+    const groups=Array.from({length:6},()=>new Map());
     for(const p of lexical){
       const a=priority(p,key), g=groups[a.tier];
       if(a.tier<=1)eligibleTargets.add(p);
@@ -59,7 +63,7 @@ export function readPlan(paths,name,sampling){
   let si=0, ti=0, oi=0;
   const regular=sampling?ordered:lexical,pending=new Map();
   return {
-    planBatch(count){
+    planBatch(count,fill=false){
       if(!Number.isInteger(count)||count<1)throw Error('invalid batch size');
       const batch=[];
       while(live.size&&batch.length<count){
@@ -69,7 +73,7 @@ export function readPlan(paths,name,sampling){
           else if(index+1<bucket.length)seeds.push([bucket,index+1]);
           continue;
         }
-        if(pending.size)break; // Resolve seed retries before walking other files.
+        if(pending.size&&!fill)break; // Resolve seed retries before walking other files.
         const p=ti<nextTargets.length?nextTargets[ti++]:regular[oi++];
         if(live.delete(p))batch.push(p);
       }

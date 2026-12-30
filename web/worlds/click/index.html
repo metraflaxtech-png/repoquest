@@ -141,10 +141,26 @@ function pal(name){return owns(THEMES,name)?THEMES[name]:THEMES.overworld;}
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;}
 function btn(label,fn,cls){const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;}
 function rect(c,x,y,w,h,color){if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.floor(w),Math.floor(h));}
+// At native map resolution some platform monospace fonts rasterize underscores
+// below a whole pixel. Paint the glyph explicitly at its measured advance,
+// including centered/right-aligned captions and max-width-compressed labels.
+function canvasText(c,value,x,y,max){
+  const str=String(value);
+  if(max===undefined)c.fillText(str,x,y);else c.fillText(str,x,y,max);
+  if(!str.includes('_'))return;
+  const width=c.measureText(str).width;
+  const scale=max===undefined||width<=max?1:max/width;
+  const align=c.textAlign,left=x-(align==='center'?width*scale/2:align==='right'||align==='end'?width*scale:0);
+  for(let i=0;i<str.length;i++)if(str[i]==='_'){
+    const a=left+c.measureText(str.slice(0,i)).width*scale;
+    const b=left+c.measureText(str.slice(0,i+1)).width*scale;
+    c.fillRect(Math.floor(a),Math.floor(y+1),Math.max(1,Math.round(b-a)-1),1);
+  }
+}
 function sprite(c,s,x,y,k,colors,flip=false){const width=s[0].length;
   for(let j=0;j<s.length;j++){const row=s[j];for(let i=0;i<row.length;){const ch=row[i];let end=i+1;while(end<row.length&&row[end]===ch)end++;if(colors[ch]){const px=Math.floor(x+(flip?width-end:i)*k),py=Math.floor(y+j*k);rect(c,px,py,Math.floor(x+(flip?width-i:end)*k)-px,Math.floor(y+(j+1)*k)-py,colors[ch]);}i=end;}}}
 
-return { BIOMES, H, THEMES, W, btn, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };
+return { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, hash, leaf, list, noise, owns, pal, rect, replace, sprite, title };
 })();
 modules.styles = (() => {
 // Language palettes, building roles and deterministic keeper costumes.
@@ -293,6 +309,20 @@ function countTraffic(regions,objects,lookup,shelves,bridges){
   for(const b of bridges)b.traffic=b.horiz?cross[b.row][b.col-1]:vertical[b.row-1];
 }
 const roadRadius=n=>n>0?Math.min(6,2+Math.floor(Math.log2(n))):1;
+// Imported copies and generated artefacts remain on the map, but shouldn't
+// stand in for the project being explored. Prefer implementation over docs
+// and test suites; an atlas containing only docs or tests can still have seals.
+function guardianTier(f){
+  const path=f.path.toLowerCase(),parts=path.split('/'),name=parts.pop();
+  if(parts.some(p=>/^(?:_?vendors?|vendored|third[_-]?party|node_modules|_?generated|__generated__|fixtures?|__fixtures__|testdata|test_data|dist|build|coverage)$/.test(p))||
+    /(?:^|\/)patched\/pip(?:\/|$)/.test(path)||
+    /(?:[.](?:generated|gen|min|bundle)[.]|[.]pb[.]go$|_pb2(?:_grpc)?[.]py$)/.test(name)||
+    /^(?:get-pip(?:env)?[.]py|package-lock[.]json|pnpm-lock[.]yaml|yarn[.]lock|cargo[.]lock)$/.test(name))return 2;
+  if(parts.some(p=>/^(?:docs?|documentation|guides?|manual|wiki|_?examples?|samples?|demos?|tutorials?|tests?|testing|specs?|__tests__|benchmarks?|benches|typings)$/.test(p))||
+    /[.]d[.]ts$/.test(name)||/(?:^test[_.-]|[_.-]test[_.-]|[.]spec[.])/.test(name)||
+    /^(?:Markdown|Text|YAML|JSON|TOML|XML|Config|Make|Docker|CMake)$/.test(f.language))return 1;
+  return 0;
+}
 function makeAtlas(w){
   const seed=hash((w.repo.name||'')+'@'+(w.repo.commit||'')), files=list(w.files).filter(f=>f&&typeof f.path==='string'), grouped=new Map();
   for(const f of files){const i=f.path.indexOf('/'), key=i<0?'.':f.path.slice(0,i);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
@@ -391,14 +421,19 @@ function makeAtlas(w){
         r.deco.push({x:x+57+j*32+v%6,y:y-3-v%14,n:v});}}
   }
   assignCrests(objects);countTraffic(regions,objects,lookup,shelves,bridges);
-  const ranked=(fn)=>objects.reduce((best,o)=>!best||fn(o)>fn(best)?o:best,null);
-  const giant=objects.reduce((best,o)=>!best||compareSize(o.f,best.f)<0?o:best,null), hub=ranked(o=>list(o.f.imported_by).length);
-  // Keep secondary encounters rare: at most four castle-size modules in this
-  // atlas, plus the headline giant and (if distinct) the dependency hub.
-  const guardians=new Set(objects.filter(o=>largeLodge(o.f)||o.f.lines>=450).sort((p,q)=>compareSize(p.f,q.f)||
+  const largest=rows=>rows.reduce((best,o)=>!best||compareSize(o.f,best.f)<0?o:best,null);
+  const busiest=rows=>rows.reduce((best,o)=>!best||list(o.f.imported_by).length>list(best.f.imported_by).length?o:best,null);
+  const giant=largest(objects),hub=busiest(objects);
+  const eligible=objects.filter(o=>guardianTier(o.f)<2),source=eligible.filter(o=>guardianTier(o.f)===0);
+  const candidates=source.length?source:eligible;
+  // Keep secondary encounters rare: at most four castle-size project files,
+  // plus the largest and busiest eligible lodges. Preserve the actual map
+  // giant and hub for size reporting and dependency ledgers.
+  const guardians=new Set(candidates.filter(o=>largeLodge(o.f)||o.f.lines>=450).sort((p,q)=>compareSize(p.f,q.f)||
     (p.f.path<q.f.path?-1:p.f.path>q.f.path?1:0)).slice(0,4));
-  if(giant)guardians.add(giant);
-  if(hub&&list(hub.f.imported_by).length)guardians.add(hub);
+  const guardianGiant=largest(candidates),guardianHub=busiest(candidates);
+  if(guardianGiant)guardians.add(guardianGiant);
+  if(guardianHub&&list(guardianHub.f.imported_by).length)guardians.add(guardianHub);
   const cycles=new Map();for(const grp of list(w.cycles)){const g=list(grp).filter(p=>lookup.has(p));for(let i=0;i<g.length;i++)cycles.set(g[i],g[(i+1)%g.length]);}
   const start=landing?lookup.get(landing.path):null;
   const home=start?start.r:regions[0],history=w.history||{}, relics=[];
@@ -485,17 +520,32 @@ function bossQuestions(a,o,latest){
   function fact(type,prompt,answers,universe,backups=[]){
     const good=new Set(answers.filter(valid));if(!good.size)return;
     const salt=hash(type),fold=v=>v.trim().toLowerCase(),goodValues=new Set([...good].map(fold));
-    const correct=ordered([...good].filter(v=>!prompt.toLowerCase().includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
+    // The accessible/canvas prompt includes a round label as well as the question.
+    const visible=prompt.toLowerCase()+' round 1 of 1. round 1 of 2. round 2 of 2. round 1 of 3. round 2 of 3. round 3 of 3.';
+    const correct=ordered([...good].filter(v=>!visible.includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
     if(!correct)return;
     // A second true import, symbol, or equivalent folder is never a decoy.
     // Keep decoys in the same category, drawn only from this scanned map.
     const decoys=xs=>ordered(xs.filter(v=>valid(v)&&!goodValues.has(fold(v))&&!prompt.toLowerCase().includes(fold(v))),salt+1);
+    let candidates=decoys(universe).concat(decoys(backups));
+    if(type==='lines'||type==='todos'){
+      const n=Number(correct);
+      if(!n)return; // Zero has no plausible relative-distance alternatives.
+      candidates=candidates.filter(v=>{
+        const gap=Math.abs(Number(v)-n)/n;
+        return gap>=.1&&gap<=.4;
+      });
+      // When the map has counts on both sides, don't make the right count
+      // stand out just by being the largest or the smallest.
+      const lower=candidates.find(v=>Number(v)<n),upper=candidates.find(v=>Number(v)>n);
+      if(lower&&upper)candidates=[lower,upper,...candidates];
+    }
     const distinct=new Map();
-    for(const v of decoys(universe).concat(decoys(backups))){
+    for(const v of candidates){
       if(!distinct.has(fold(v)))distinct.set(fold(v),v);
       if(distinct.size===3)break;
     }
-    if(distinct.size===3)pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});
+    if(distinct.size===3){pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});return true;}
   }
   // A guide is not a plausible Python import. Prefer paths from actual roads
   // between comparable languages, then other files of the answer's kind.
@@ -524,16 +574,17 @@ function bossQuestions(a,o,latest){
   }
   road('imports','Which file does this one import on the map?');
   road('imported_by','Which file imports this one on the map?');
-  if(exportsOf(f).some(valid))fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf));
-  else fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
+  if(!exportsOf(f).some(valid)||!fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf)))
+    fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
   fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
   const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):null;
   fact('todos','How many TODO / FIXME markers were recorded?',[count(f.todos)],files.map(r=>count(r.todos)));
   if(f.scanned_bytes==null)fact('lines','How many lines did the scan count?',[count(f.lines)],
     files.filter(r=>r.scanned_bytes==null).map(r=>count(r.lines)));
-  // Prefer questions that offer real alternatives. Lead with a dependency
-  // when possible; the file seed varies the rest of the encounter.
-  pool.sort((x,y)=>Number(!['imports','imported_by'].includes(x.type))-Number(!['imports','imported_by'].includes(y.type))||
+  // Prefer the structure of the code over a count. The file seed varies
+  // questions within each group; counts with too few nearby facts are omitted.
+  const rank={imports:0,imported_by:0,export:1,symbol:1,subject:2,todos:3,lines:3};
+  pool.sort((x,y)=>rank[x.type]-rank[y.type]||
     noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
   return pool.slice(0,3);
 }
@@ -586,7 +637,7 @@ return { observedLines, HISTORY_REDACTION, keeperNotes };
 })();
 modules.render = (() => {
 // Draw the overworld, its inhabitants, guardian encounters and tour frames.
-const { H, W, clamp, cut, leaf, list, noise, rect, sprite } = modules.shared;
+const { H, W, canvasText, clamp, cut, leaf, list, noise, rect, sprite } = modules.shared;
 const { BODIES, HEADS } = modules.styles;
 const { npcPos, roadRadius, streets } = modules.layout;
 const { guardian } = modules.guardians;
@@ -1110,7 +1161,7 @@ function battle(c,b,t,still){
       rect(c,75+Math.cos(u)*d,91+Math.sin(u)*d,2,2,hit?g.spark:g.light);}
   }
   c.textAlign='left';
-  const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;c.fillText(str,x,y,max);};
+  const line=(str,x,y,size,col,max,bold=false)=>{c.font=(bold?'bold ':'')+size+'px monospace';c.fillStyle=col;canvasText(c,str,x,y,max);};
   line('GUARDIAN / '+String(b.o.s%3+1).padStart(2,'0'),18,42,8,g.light,112,true);
   line(g.name.toUpperCase(),18,148,10,paper,113,true);
   line(won?'SEAL OPEN':'SEALS LEFT: '+(b.questions.length-b.answered),18,165,8,muted,110);
@@ -1175,7 +1226,7 @@ function mapCaption(c,s,cam){
     rect(c,left,y,w,h,'#263d3e');
     if(voice){rect(c,left+1,y+1,w-2,h-2,'#f3dfac');rect(c,clamp(n.x,left+3,right-5),y-2,3,3,'#263d3e');}
     else rect(c,left+1,y,w-2,1,'#f4cc83');
-    c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';c.fillText(str,left+w/2,y+9);c.restore();return;
+    c.fillStyle=voice?'#3a4a40':'#fff0cb';c.textAlign='center';canvasText(c,str,left+w/2,y+9);c.restore();return;
   }
 }
 function render(s,t){
@@ -1256,8 +1307,8 @@ function tourCaption(c,message,w,h){
   c.font='9px monospace';const body=wrap(message.body,maxBody),top=h-14-10*(heads.length+body.length)-4;
   rect(c,8,top,w-16,h-8-top,'#263a3d');rect(c,8,top,3,h-8-top,'#ebc17c');
   let y=top+11;c.font='bold 8px monospace';c.fillStyle='#eac182';
-  for(const line of heads){c.fillText(line,x,y);y+=10;}c.font='9px monospace';c.fillStyle='#fff3dc';
-  for(const line of body){c.fillText(line,x,y);y+=10;}c.restore();
+  for(const line of heads){canvasText(c,line,x,y);y+=10;}c.font='9px monospace';c.fillStyle='#fff3dc';
+  for(const line of body){canvasText(c,line,x,y);y+=10;}c.restore();
 }
 function mapPaint(c,a,x,y,w,h,p,player){
   rect(c,x,y,w,h,p.shade);const scale=Math.min((w-6)/a.width,(h-6)/a.height),ox=x+(w-a.width*scale)/2,oy=y+(h-a.height*scale)/2;
@@ -1373,7 +1424,7 @@ return { journal, publicSource, soundscape };
 })();
 modules.game = (() => {
 // Bind one mapped world to its canvas, accessible controls and quest journal.
-const { BIOMES, H, THEMES, W, btn, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } = modules.shared;
+const { BIOMES, H, THEMES, W, btn, canvasText, clamp, cut, el, leaf, list, owns, pal, rect, replace, title } = modules.shared;
 const { inBox, landAt, makeAtlas, npcPos, walkingPath } = modules.layout;
 const { bossQuestions, guardian, roundPrompt } = modules.guardians;
 const { largeLodge } = modules.styles;
@@ -1470,7 +1521,7 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   const qs=[];
   function quest(id,label,desc,path,done){if(path&&a.lookup.has(path))qs.push({id,label,desc,path,done});}
   if(a.start){
-    const f=a.start.f.path,bossPath=a.giant.f.path, hubPath=a.hub.f.path;
+    const f=a.start.f.path,bossPath=(a.guardians.has(a.giant)?a.giant:[...a.guardians][0])?.f.path,hubPath=a.hub.f.path;
     quest('start','Sign the guestbook','Inspect the entry lodge at '+f+'.',f,()=>visited.has(f));
     quest('talk','Meet the keeper','Speak to the file keeper at '+f+'.',f,()=>talked.has(f));
     quest('ledger','Read the ledger','Read the dependency ledger for '+hubPath+'.',hubPath,()=>read.has(hubPath));
@@ -1741,20 +1792,20 @@ function mount({world,theme='overworld',root,lore=null,scanNotesInHeader=false}=
   function exportCard(){
     const out=el('canvas');out.width=960;out.height=540;const c=out.getContext('2d');c.imageSmoothingEnabled=false;
     rect(c,0,0,960,540,'#1c3134');rect(c,17,17,926,506,'#809991');rect(c,19,19,922,502,'#21393b');rect(c,28,28,904,484,'#21393b');
-    c.fillStyle='#dfbf84';c.font='bold 15px monospace';c.fillText('R E P O Q U E S T     /     F I E L D   A T L A S',48,62);
-    c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';c.fillText(cut(world.repo.name||'Untitled repository',39),48,116,854);
+    c.fillStyle='#dfbf84';c.font='bold 15px monospace';canvasText(c,'R E P O Q U E S T     /     F I E L D   A T L A S',48,62);
+    c.fillStyle='#fff0d2';c.font='bold 37px Georgia, serif';canvasText(c,cut(world.repo.name||'Untitled repository',39),48,116,854);
     rect(c,48,143,553,301,'#c8b38d');
     const postcard=el('canvas');postcard.width=W;postcard.height=H;
     const scene={...s,c:postcard.getContext('2d'),tourMessage:null,speaking:null,hintObj:null,encounter:null};
     render(scene,0.8);c.drawImage(postcard,51,146,547,295);
     rect(c,51,409,547,32,'#273e3d');c.font='bold 12px monospace';c.fillStyle='#e4ce9d';
-    const region=landAt(a,player.x,player.y);c.fillText('PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
-    rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';c.fillText('EXPEDITION REGISTER',646,162);
+    const region=landAt(a,player.x,player.y);canvasText(c,'PLATE 01   '+cut(region?title(region.key)+'  /  '+BIOMES[region.bio]:'COASTAL CROSSING',56).toUpperCase(),63,429,518);
+    rect(c,622,144,1,298,'#6d8680');c.fillStyle='#e4c285';c.font='bold 13px monospace';canvasText(c,'EXPEDITION REGISTER',646,162);
     const numbers=[[talked.size+' / '+a.objects.length,'KEEPERS MET'],[districts.size+' / '+a.regions.length,'DISTRICTS VISITED'],[s.beaten.size+' / '+a.guardians.size,'GUARDIANS BEATEN'],[qs.filter(q=>q.done()).length+' / '+qs.length,'QUESTS']];
-    numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';c.fillText(v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';c.fillText(k,xx,y+18);});
-    c.fillStyle='#e4c285';c.font='bold 11px monospace';c.fillText('CHART INDEX',646,316);rect(c,645,326,253,117,'#95a594');mapPaint(c,a,647,328,249,113,s.p,a.start?player:null);
-    c.fillStyle='#d9c396';c.font='13px monospace';c.fillText('◆  '+(allSeals()?'ALL SEALS OPEN':completed?'EXPEDITION COMPLETE':'EXPLORER’S EDITION')+'  /  '+s.theme.toUpperCase(),49,482);
-    c.textAlign='right';c.fillText(world.repo.commit?String(world.repo.commit).slice(0,12):'LOCAL CHART',910,482);
+    numbers.forEach(([v,k],i)=>{const xx=646+i%2*141,y=202+Math.floor(i/2)*62;c.fillStyle='#fff0d2';c.font='bold 29px Georgia, serif';canvasText(c,v,xx,y);c.fillStyle='#afc0ac';c.font='12px monospace';canvasText(c,k,xx,y+18);});
+    c.fillStyle='#e4c285';c.font='bold 11px monospace';canvasText(c,'CHART INDEX',646,316);rect(c,645,326,253,117,'#95a594');mapPaint(c,a,647,328,249,113,s.p,a.start?player:null);
+    c.fillStyle='#d9c396';c.font='13px monospace';canvasText(c,'◆  '+(allSeals()?'ALL SEALS OPEN':completed?'EXPEDITION COMPLETE':'EXPLORER’S EDITION')+'  /  '+s.theme.toUpperCase(),49,482);
+    c.textAlign='right';canvasText(c,world.repo.commit?String(world.repo.commit).slice(0,12):'LOCAL CHART',910,482);
     return out;
   }
   function downloadCard(){const c=exportCard(),link=el('a');link.download='repoquest-card.png';link.href=c.toDataURL('image/png');link.click();}

@@ -120,3 +120,15 @@ test('a large source prefix keeps its full-size landmark and ranks by known blob
   for(const o of [giant,other]){assert.equal(o.role,'castle');assert.ok(a.guardians.has(o));
     assert.equal(o.half,21);assert.equal(o.wall,26);}
 });
+
+test('canvas underscores stay visible in scaled labels and centered captions',async()=>{
+  const {canvasText}=await import('../skills/repoquest/assets/runtime/shared.mjs');
+  const strokes=[],labels=[];
+  const c={textAlign:'center',measureText:s=>({width:s.length*6}),
+    fillText(...v){labels.push(v)},fillRect(...v){strokes.push(v)}};
+  canvasText(c,'a__b',100,25,12);
+  assert.deepEqual(labels,[['a__b',100,25,12]]);
+  assert.deepEqual(strokes,[[97,26,2,1],[100,26,2,1]]);
+  c.textAlign='right';canvasText(c,'x_y',50,30);
+  assert.deepEqual(strokes.at(-1),[38,31,5,1]);
+});

@@ -27,19 +27,19 @@
 <table>
 <tr>
 <td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/repoquest/index.html"><img src="media/repoquest.webp" width="270" alt="探索 RepoQuest"><br><strong>RepoQuest</strong></a></td>
-<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html"><img src="web/worlds/branchweft/card.png" width="270" alt="探索 Branchweft"><br><strong>Branchweft</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/branchweft/index.html"><img src="media/branchweft.webp" width="270" alt="探索 Branchweft"><br><strong>Branchweft</strong></a></td>
 </tr>
 <tr>
 <td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/click/index.html"><img src="media/click.webp" width="270" alt="探索 Click"><br><strong>Click</strong></a></td>
-<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html"><img src="web/worlds/giget/card.png" width="270" alt="探索 Giget"><br><strong>Giget</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/giget/index.html"><img src="media/giget.webp" width="270" alt="探索 Giget"><br><strong>Giget</strong></a></td>
 </tr>
 <tr>
 <td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/lsd/index.html"><img src="media/lsd.webp" width="270" alt="探索 LSD"><br><strong>LSD</strong></a></td>
 <td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/color/index.html"><img src="media/color.webp" width="270" alt="探索 Color"><br><strong>Color</strong></a></td>
 </tr>
 <tr>
-<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html"><img src="web/worlds/pipenv/card.png" width="270" alt="探索 Pipenv"><br><strong>Pipenv</strong></a></td>
-<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html"><img src="web/worlds/pytest-xdist/card.png" width="270" alt="探索 pytest-xdist"><br><strong>pytest-xdist</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pipenv/index.html"><img src="media/pipenv.webp" width="270" alt="探索 Pipenv"><br><strong>Pipenv</strong></a></td>
+<td align="center"><a href="https://metraflaxtech-png.github.io/repoquest/worlds/pytest-xdist/index.html"><img src="media/pytest-xdist.webp" width="270" alt="探索 pytest-xdist"><br><strong>pytest-xdist</strong></a></td>
 </tr>
 </table>
 
@@ -61,7 +61,7 @@
 
 <p align="center"><strong>Click 中真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对三种不同的问题后获胜"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.0/demo.mp4">观看 v1.3 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.1/demo.mp4">观看 v1.3 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
 
 <a id="quickstart"></a>
 

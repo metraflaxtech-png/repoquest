@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+- Rank implementation files before declarations and keep useful verified maps when slow requests exhaust the browser scan budget.
+- Show GitHub quota reset times and reveal the optional session token on rate-limit errors.
+- Prefer project guardians and structural questions; use nearby numeric alternatives only when the map supplies believable choices.
+- Keep underscores legible in canvas captions, reject file URLs immediately, accept full GitHub tree share URLs, and use matching animated gallery previews.
+
 ## 1.3.0
 
 - Open a shared public world with `?repo=owner/name`, copy a revision-pinned building link or open the original file on GitHub. Four example links and a README badge make it easy to share.

@@ -21,17 +21,32 @@ function bossQuestions(a,o,latest){
   function fact(type,prompt,answers,universe,backups=[]){
     const good=new Set(answers.filter(valid));if(!good.size)return;
     const salt=hash(type),fold=v=>v.trim().toLowerCase(),goodValues=new Set([...good].map(fold));
-    const correct=ordered([...good].filter(v=>!prompt.toLowerCase().includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
+    // The accessible/canvas prompt includes a round label as well as the question.
+    const visible=prompt.toLowerCase()+' round 1 of 1. round 1 of 2. round 2 of 2. round 1 of 3. round 2 of 3. round 3 of 3.';
+    const correct=ordered([...good].filter(v=>!visible.includes(fold(v))&&!f.path.toLowerCase().includes(fold(v))),salt)[0];
     if(!correct)return;
     // A second true import, symbol, or equivalent folder is never a decoy.
     // Keep decoys in the same category, drawn only from this scanned map.
     const decoys=xs=>ordered(xs.filter(v=>valid(v)&&!goodValues.has(fold(v))&&!prompt.toLowerCase().includes(fold(v))),salt+1);
+    let candidates=decoys(universe).concat(decoys(backups));
+    if(type==='lines'||type==='todos'){
+      const n=Number(correct);
+      if(!n)return; // Zero has no plausible relative-distance alternatives.
+      candidates=candidates.filter(v=>{
+        const gap=Math.abs(Number(v)-n)/n;
+        return gap>=.1&&gap<=.4;
+      });
+      // When the map has counts on both sides, don't make the right count
+      // stand out just by being the largest or the smallest.
+      const lower=candidates.find(v=>Number(v)<n),upper=candidates.find(v=>Number(v)>n);
+      if(lower&&upper)candidates=[lower,upper,...candidates];
+    }
     const distinct=new Map();
-    for(const v of decoys(universe).concat(decoys(backups))){
+    for(const v of candidates){
       if(!distinct.has(fold(v)))distinct.set(fold(v),v);
       if(distinct.size===3)break;
     }
-    if(distinct.size===3)pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});
+    if(distinct.size===3){pool.push({type,prompt,good,options:ordered([correct,...distinct.values()],salt+2)});return true;}
   }
   // A guide is not a plausible Python import. Prefer paths from actual roads
   // between comparable languages, then other files of the answer's kind.
@@ -60,16 +75,17 @@ function bossQuestions(a,o,latest){
   }
   road('imports','Which file does this one import on the map?');
   road('imported_by','Which file imports this one on the map?');
-  if(exportsOf(f).some(valid))fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf));
-  else fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
+  if(!exportsOf(f).some(valid)||!fact('export','Which name is recorded as an export here?',exportsOf(f),files.flatMap(exportsOf)))
+    fact('symbol','Which declaration is recorded in this file?',names(f),files.flatMap(names));
   fact('subject','What is its latest recorded commit subject?',[latest.get(f.path)],[...latest.values()]);
   const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):null;
   fact('todos','How many TODO / FIXME markers were recorded?',[count(f.todos)],files.map(r=>count(r.todos)));
   if(f.scanned_bytes==null)fact('lines','How many lines did the scan count?',[count(f.lines)],
     files.filter(r=>r.scanned_bytes==null).map(r=>count(r.lines)));
-  // Prefer questions that offer real alternatives. Lead with a dependency
-  // when possible; the file seed varies the rest of the encounter.
-  pool.sort((x,y)=>Number(!['imports','imported_by'].includes(x.type))-Number(!['imports','imported_by'].includes(y.type))||
+  // Prefer the structure of the code over a count. The file seed varies
+  // questions within each group; counts with too few nearby facts are omitted.
+  const rank={imports:0,imported_by:0,export:1,symbol:1,subject:2,todos:3,lines:3};
+  pool.sort((x,y)=>rank[x.type]-rank[y.type]||
     noise(hash(x.type),1,o.s)-noise(hash(y.type),1,o.s));
   return pool.slice(0,3);
 }

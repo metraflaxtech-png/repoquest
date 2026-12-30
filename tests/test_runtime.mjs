@@ -76,7 +76,7 @@ function answerRound(r,file,history={}) {
 test('all recorded quest facts and actions lead to completion, not just travelling',()=>{
   const r=rig([{path:'src/app.py',lines:9,todos:1,imports:['src/util.py'],imported_by:['src/util.py']},
     {path:'src/util.py',lines:33,imports:['src/app.py'],imported_by:['src/app.py']},
-    {path:'src/a.py',lines:2},{path:'src/b.py',lines:3},{path:'src/c.py',lines:4}],{world:{cycles:[['src/app.py','src/util.py']],
+    {path:'src/a.py',lines:24},{path:'src/b.py',lines:26},{path:'src/c.py',lines:28}],{world:{cycles:[['src/app.py','src/util.py']],
       history:{contributors:[{name:'River',commits:4}],deleted:[{path:'old.py',subject:'Remove old entry'}],changed:[]}}});
   const {game,click,root}=r;assert.equal(game.getState().quests,8);
   game.fastTravel('src/app.py');click('Talk to keeper');click('Back to file');click('Read dependency ledger →');click('src/util.py');
@@ -269,8 +269,9 @@ test('keeper gestures change their geometry, not just their palette, unless moti
 });
 
 test('guardian offers exactly one recorded import and guards score, travel and stale controls',()=>{
-  const files=[{path:'src/app.js',lines:73,imports:['src/real.js','src/also.js']},
-    {path:'src/real.js',lines:10,todos:1},{path:'src/also.js',lines:20,todos:2},{path:'src/other.js',lines:30,todos:3},{path:'<plot>/other.js'},{path:'src/tool.js'}];
+  const files=[{path:'src/app.js',lines:73,todos:20,imports:['src/real.js','src/also.js']},
+    {path:'src/real.js',lines:54,todos:14},{path:'src/also.js',lines:61,todos:17},{path:'src/other.js',lines:65,todos:24},
+    {path:'<plot>/other.js'},{path:'src/tool.js'}];
   const r=rig(files),{game,root,click,button,win,doc,step}=r;
   const find=(action)=>root.find(x=>x.dataset.rqAction===action);
   game.fastTravel(files[0].path);find('boss-challenge').send('click');
@@ -319,7 +320,7 @@ test('hub guardian asks about its actual inbound edge and does not invent bonus 
 });
 
 test('big modules earn distinct optional seals without crowding every file',()=>{
-  const files=[790,730,600,450,450,449,18].map((lines,i)=>({path:'part'+i+'.py',lines}));
+  const files=[790,730,600,450,450,449,18].map((lines,i)=>({path:'part'+i+'.py',lines,symbols:[{name:'module_'+i}]}));
   files.push({path:'hub.py',lines:15,imported_by:['part0.py']});
   const {game,root}=rig(files);
   function has(path){game.fastTravel(path);return !!root.find(b=>b.dataset.rqAction==='boss-challenge');}
@@ -432,7 +433,7 @@ test('keepers recount scanned facts only and history privacy is opt-in disclosur
 
 test('all guardian question types offer four distinct same-category repo facts, exactly one true and not in the prompt',()=>{
   for(const type of ['symbol','export','subject']){
-    const files=Array.from({length:6},(_,i)=>({path:'src/file'+String.fromCharCode(97+i)+'.py',lines:i?7+i:987,todos:i})),main=files[0];
+    const files=Array.from({length:6},(_,i)=>({path:'src/file'+String.fromCharCode(97+i)+'.py',lines:[700,420,427,435,445,448][i],todos:[20,12,14,16,17,18][i]})),main=files[0];
     const history={};
     if(type==='subject')history.last_changed=files.map((f,i)=>({path:f.path,subject:'Repair edge '+i}));
     if(type==='symbol')files.forEach((f,i)=>{f.symbols=[{name:'helper'+i,kind:'function'}];});
@@ -449,6 +450,12 @@ test('all guardian question types offer four distinct same-category repo facts, 
       assert.ok(options.every(v=>expected[b.questionType].includes(v)));
       const answer=expected[b.questionType][0],prompt=r.root.find(x=>x.className==='rq-dialogue').textContent.toLowerCase();
       assert.ok(options.includes(answer));assert.ok(!prompt.includes(answer.toLowerCase()));
+      assert.ok(!main.path.toLowerCase().includes(answer.toLowerCase()));
+      if(['lines','todos'].includes(b.questionType)){
+        const n=Number(answer),wrong=options.filter(v=>v!==answer).map(Number);
+        assert.ok(!wrong.every(v=>n>2*v)&&!wrong.every(v=>2*n<v));
+        assert.ok(wrong.every(v=>Math.abs(v-n)/n>=.1&&Math.abs(v-n)/n<=.4));
+      }
       if(i===0)assert.ok(!r.root.find(x=>x.dataset.rqAction==='boss-input'));
       answerRound(r,main,history);
     }
@@ -456,6 +463,19 @@ test('all guardian question types offer four distinct same-category repo facts, 
     assert.ok(r.root.textContent.includes('Every guardian’s seal is open'));
     r.click('Quests');assert.match(r.root.textContent,/Guardians beaten1 \/ 1/);r.game.destroy();
   }
+});
+
+test('seal quest targets an eligible project lodge even when a vendored file is larger',()=>{
+  const files=['core','small','parser','runner','walker'].map((v,i)=>({
+    path:'project/'+v+'.py',lines:140-i*20,symbols:[{name:'entrypoint_'+i}]}));
+  const vendored={path:'project/_vendor/huge.py',lines:20000};
+  const r=rig([...files,vendored]);r.game.fastTravel(vendored.path);
+  assert.equal(r.root.find(b=>b.dataset.rqAction==='boss-challenge'),undefined);
+  r.click('Quests');assert.match(r.root.textContent,/Answer the guardian of project\/core\.py\./);
+  r.game.fastTravel(files[0].path);r.click('Challenge the warden');const before=r.game.getState().xp;
+  while(!r.game.getState().boss.cleared)answerRound(r,files[0]);
+  assert.ok(r.game.getState().allSeals);assert.equal(r.game.getState().xp,before+25);
+  r.game.destroy();
 });
 
 test('tiny maps skip guardians and seal quests instead of inventing distractors',()=>{
@@ -530,7 +550,7 @@ test('GitHub file links need explicit pinned provenance, and encode each path co
 
 test('quest journal restores only mapped ids and separates owners, revisions and scopes',()=>{
   const storage=new Map(), store={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
-  const files=Array.from({length:6},(_,i)=>({path:(i?'lib':'src')+'/g'+i+'.py',lines:i?10+i:973,todos:i}));
+  const files=Array.from({length:6},(_,i)=>({path:(i?'lib':'src')+'/g'+i+'.py',lines:i?10+i:973,todos:i,symbols:[{name:'journal_'+i}]}));
   const scope=(owner,commit,rows=files,sourcePath='')=>rig(rows,{store,world:{repo:{name:'same',github:{repository:owner+'/same',sourcePath},commit}}});
   const a=scope('Pallets','a');a.game.fastTravel(files[0].path);a.click('Talk to keeper');a.game.fastTravel(files[1].path);
   a.game.fastTravel(files[0].path);a.click('Challenge the warden');

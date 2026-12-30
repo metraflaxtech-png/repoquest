@@ -1,4 +1,4 @@
-"""Record the four README worlds, real guardian puzzle and release tour offline."""
+"""Record the eight README worlds, real guardian puzzle and release tour offline."""
 
 import argparse
 import hashlib
@@ -12,9 +12,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-HERO = ("repoquest", "click", "lsd", "color")
-CHAPTERS = HERO + ("branchweft", "giget")
+CHAPTERS = ("repoquest", "click", "lsd", "color", "branchweft", "giget")
 SLUGS = CHAPTERS + ("pipenv", "pytest-xdist")
+HERO = SLUGS
 FIGHT_SECONDS = 15
 FILM_SECONDS = 10 * len(CHAPTERS) + FIGHT_SECONDS
 
@@ -353,7 +353,7 @@ def run():
         ):
             raise ValueError("GIF timing/size/frames failed")
         shutil.copyfile(gif, release / "demo.gif")
-        contact = Image.new("RGB", (384 * 4, 216 * 4))
+        contact = Image.new("RGB", (384 * 4, 216 * len(HERO)))
         for row, slug in enumerate(HERO):
             with Image.open(media / (slug + ".webp")) as im:
                 for col, k in enumerate((0, 37, 85, 105) if slug=="click" else (0, 37, 66, 105)):
@@ -361,7 +361,7 @@ def run():
                     contact.paste(
                         im.convert("RGB").resize((384, 216), Image.Resampling.NEAREST), (384 * col, 216 * row)
                     )
-        contact.save(dest / "four-worlds-contact.png")
+        contact.save(dest / "eight-worlds-contact.png")
         if any(sha(worlds / k / "index.html") != v["source_html_sha256"] for k, v in meta.items()):
             raise ValueError("input world changed during capture")
         actual = {
