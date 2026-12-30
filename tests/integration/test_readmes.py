@@ -14,8 +14,8 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = ("README.md", "README.zh-TW.md", "README.zh-CN.md", "README.ja.md", "README.ko.md")
-HERO = ("repoquest", "branchweft", "lsd", "color")
-RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4"
+HERO = ("repoquest", "click", "lsd", "color")
+RELEASE = "https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4"
 
 
 def digest(path):
@@ -196,8 +196,8 @@ class Readmes(unittest.TestCase):
 
     def test_gallery_rows_match_staged_worlds(self):
         entries = json.loads((ROOT / "web/gallery.json").read_text("utf-8"))
-        self.assertEqual(len(entries),7)
-        self.assertEqual({r["slug"] for r in entries},{*HERO,"giget","pipenv","pytest-xdist"})
+        self.assertEqual(len(entries),8)
+        self.assertEqual({r["slug"] for r in entries},{*HERO,"branchweft","giget","pipenv","pytest-xdist"})
         base = "https://metraflaxtech-png.github.io/repoquest/"
         for name in NAMES:
             text = (ROOT / name).read_text("utf-8")
@@ -230,7 +230,7 @@ class Readmes(unittest.TestCase):
             key=f"worlds/{slug}/card.png"
             card=html.with_name("card.png")
             self.assertEqual((card.stat().st_size,digest(card)),(manifest["bytes"][key],manifest["sha256"][key]))
-        self.assertEqual(manifest["schema_version"],2)
+        self.assertEqual(manifest["schema_version"],3)
         self.assertEqual(set(HERO),set(manifest["hero_worlds"]))
         self.assertEqual(set(HERO),set(manifest["chapters"][:4]))
         for key in ("demo.mp4","demo.webm"):
@@ -248,31 +248,47 @@ class Readmes(unittest.TestCase):
         self.assertEqual(proof["source_html_sha256"],manifest["source_html_sha256"][row["slug"]])
         world=world_payload(ROOT/"web/worlds"/row["slug"]/"index.html")
         f=next(f for f in world["files"] if f["path"]==proof["path"])
-        field=proof["fact"]["field"]
-        if field in ("imports","imported_by"):actual=set(f[field])
-        elif field=="lines":actual={str(f["lines"])+" lines"}
-        else:self.fail("unknown recorded question")
-        if field=="lines":
-            self.assertEqual(proof["fact"]["values"],f["lines"])
-        else:
-            self.assertEqual(set(proof["fact"]["values"]),actual)
-        choices=set(proof["choices"])
-        self.assertEqual(len(choices),3)
-        self.assertEqual(choices&actual,{proof["correct_answer"]})
-        self.assertIn(proof["wrong_answer"],choices-actual)
-        q,wrong,victory,replay=[proof["states"][phase] for phase in ("question","wrong","victory","replay")]
-        self.assertEqual([v["phase"] for v in (q,wrong,victory,replay)],["question","wrong","victory","cleared"])
-        self.assertFalse(wrong["cleared"])
+        self.assertEqual(proof["slug"],"click")
+        self.assertTrue(proof["path"].startswith("src/click/"))
+        self.assertLessEqual(len(world["files"]),80)
+        core=[r for r in world["files"] if r["path"].startswith("src/click/")]
+        self.assertGreaterEqual(sum(len(r["imports"]) for r in core),10)
+        rounds=proof["rounds"]
+        self.assertEqual([r["round"] for r in rounds],[1,2,3])
+        self.assertEqual(len({r["field"] for r in rounds}),3)
+        q0=rounds[0]["question"]
+        for i,r in enumerate(rounds,1):
+            field=r["field"]
+            if field in ("imports","imported_by"): actual=set(f[field])-{f["path"]}
+            elif field=="export":actual=set(f.get("exports",[]))
+            elif field=="symbol":actual={x["name"] for x in f["symbols"]}
+            elif field=="folder":actual={f["path"].rsplit("/",1)[0] if "/" in f["path"] else "."}
+            elif field=="subject":actual={x["subject"] for x in (world.get("history") or {}).get("last_changed",[]) if x["path"]==f["path"]}
+            elif field in ("todos","lines","language"):actual={str(f[field])}
+            else:self.fail("unknown recorded question")
+            self.assertEqual(set(r["values"]),actual)
+            choices=set(r["choices"])
+            self.assertGreaterEqual(len(choices),2)
+            self.assertEqual(choices&actual,{r["correct_answer"]})
+            q,correct=r["question"],r["correct"]
+            self.assertEqual((q["round"],q["answered"]),(i,i-1))
+            self.assertEqual((q["xp"],q["quests_done"]),(q0["xp"],q0["quests_done"]))
+            self.assertEqual(correct["answered"],i)
+            self.assertEqual(correct["phase"],"victory" if i==3 else "hit")
+            self.assertEqual((correct["xp"],correct["quests_done"]),(q0["xp"]+(25 if i==3 else 0),q0["quests_done"]+(1 if i==3 else 0)))
+            if i==1:
+                self.assertIn(r["wrong_answer"],choices-actual)
+                wrong=r["wrong"]
+                self.assertEqual((wrong["phase"],wrong["answered"],wrong["xp"],wrong["quests_done"]),("wrong",0,q0["xp"],q0["quests_done"]))
+                self.assertFalse(wrong["cleared"])
+        victory,replay=rounds[-1]["correct"],proof["replay"]
         self.assertTrue(victory["cleared"])
         self.assertTrue(replay["cleared"])
-        self.assertEqual(wrong["xp"],q["xp"])
-        self.assertEqual(victory["xp"],q["xp"]+25)
-        self.assertEqual(replay["xp"],victory["xp"])
-        self.assertEqual(victory["quests_done"],q["quests_done"]+1)
-        self.assertEqual(replay["quests_done"],victory["quests_done"])
-        self.assertGreaterEqual(proof["frames"],100)
+        self.assertEqual(replay["phase"],"cleared")
+        self.assertEqual((replay["xp"],replay["quests_done"]),(victory["xp"],victory["quests_done"]))
+        self.assertGreaterEqual(proof["frames"],150)
         self.assertGreaterEqual(proof["fps"],10)
-        self.assertEqual(proof["frames"]/proof["fps"],9)
+        self.assertEqual(proof["frames"]/proof["fps"],15)
         # A file with renamed output or fabricated receipt must fail.
         self.assertEqual(proof["size"],[768,432])
         self.assertEqual(proof["sha256"],manifest["sha256"]["media/boss.webp"])

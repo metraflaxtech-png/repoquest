@@ -9,7 +9,7 @@
 <table align="center">
 <tr>
 <td align="center"><img src="media/repoquest.webp" width="400" alt="在像素世界裡探索 RepoQuest"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/branchweft.webp" width="400" alt="在像素世界裡探索 Branchweft"><br><strong>Branchweft</strong></td>
+<td align="center"><img src="media/click.webp" width="400" alt="在像素世界裡探索 Click"><br><strong>Click</strong></td>
 </tr>
 <tr>
 <td align="center"><img src="media/lsd.webp" width="400" alt="在像素世界裡探索 LSD"><br><strong>LSD</strong></td>
@@ -17,13 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><strong>實際的頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對後獲勝"></p>
+<p align="center"><strong>Click 中實際的三題頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對三種不同的題目後獲勝"></p>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="四個真實儲存庫世界，接著是實際的頭目挑戰與勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">觀看完整導覽（MP4）</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="四個真實儲存庫世界，接著是Click 中實際的三題頭目挑戰與勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">觀看完整導覽（MP4）</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">不必安裝，直接試玩，或掃描公開 GitHub 儲存庫中最多 80 個符合條件的檔案。</a></strong><br><a href="#demo">在本機執行示範</a></p>
 
-建築造型會隨語言、檔案角色和大小變化，守門人也各有自己的外觀。翻開相依關係簿，沿著已記錄的匯入關係探索。回答取自實際掃描結果的問題，挑戰頭目。整個世界可儲存成一個 HTML 檔案。
+建築造型會隨語言、檔案角色和大小變化，守門人也各有自己的外觀。翻開相依關係簿，沿著已記錄的匯入關係探索。有掃描上限時，原始碼優先於測試、文件和範例。回答取自實際掃描結果的三種不同題目，挑戰頭目。整個世界可儲存成一個 HTML 檔案。
 
 <a id="quickstart"></a>
 
@@ -87,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | 最上層資料夾 | 各自形成區域；根目錄下的檔案則集中為另一區。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | 檔案 | 可調查的地標，顯示路徑、語言、行數以及已知關聯。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 已解析的本機匯入 | 連接兩個檔案的道路，兩端都能查到對應路徑。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 部分大型檔案或常被匯入的檔案 | 可以挑戰的頭目，題目來自實際掃描結果。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 部分大型檔案或常被匯入的檔案 | 可以挑戰的頭目，三種不同題目來自實際掃描結果。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 循環匯入 | 傳送門，標示掃描到的相依循環。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO 或 FIXME 標記 | 寶箱，對應該檔案裡的標記數。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | 本機 Git 歷史中已刪除的檔案 | 墓碑，記有已刪除的路徑和提交標題。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -147,7 +147,7 @@ repository → scan.py → world.json → build.py → repoquest.html
 ## 環境需求與限制
 
 - **瀏覽器：** 最多 80 個符合條件的檔案，單檔 128 KiB，解碼後合計 2 MiB。地圖會顯示掃描涵蓋範圍；若需要更大的離線地圖，請使用 CLI。
-- **本機：** 最多 1,000 個符合條件的原始碼或文字檔，合計 12 MiB。靜態匯入與歷史紀錄都有範圍限制；分享前請檢查地圖。
+- **本機：** 最多 1,000 個符合條件的原始碼或文字檔，合計 12 MiB。靜態匯入、選用的簡短檔案標頭摘要與歷史紀錄都有範圍限制；分享前請檢查地圖。
 - 詳見 [掃描限制與隱私說明](SCHEMA.md#scan-limits-and-privacy)。
 
 **選用的匯出工具：** 無介面擷取通常使用 Python Playwright 和本機的 Chromium。也可以在[匯出腳本](skills/repoquest/scripts/export_media.py)指定 `--slicer`，改用已安裝的 3D Slicer Qt WebEngine。製作動畫另需 FFmpeg。遊玩或直接在遊戲中儲存分享卡都不需要這些工具。請使用尚未存在的輸出檔名：

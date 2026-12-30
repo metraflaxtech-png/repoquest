@@ -9,7 +9,7 @@
 <table align="center">
 <tr>
 <td align="center"><img src="media/repoquest.webp" width="400" alt="Walk through RepoQuest as a pixel-art world"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/branchweft.webp" width="400" alt="Walk through Branchweft as a pixel-art world"><br><strong>Branchweft</strong></td>
+<td align="center"><img src="media/click.webp" width="400" alt="Walk through Click as a pixel-art world"><br><strong>Click</strong></td>
 </tr>
 <tr>
 <td align="center"><img src="media/lsd.webp" width="400" alt="Walk through LSD as a pixel-art world"><br><strong>LSD</strong></td>
@@ -17,13 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><strong>A real guardian encounter</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, shield held, then victory"></p>
+<p align="center"><strong>A real three-question guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="Four repository worlds, then a real boss challenge and victory"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">Watch the full tour (MP4)</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="Four repository worlds, then a real boss challenge and victory"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">Watch the full tour (MP4)</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">Play the demo, or scan up to 80 eligible files of a public GitHub repository. Nothing to install.</a></strong><br><a href="#demo">Run the demo locally</a></p>
 
-Explore buildings shaped by language, role and file size, and meet distinct keepers. Open the dependency ledger to follow recorded imports. Challenge a guardian with a question about the real scan. Save the world as a single HTML file.
+Explore buildings shaped by language, role and file size, and meet distinct keepers. Open the dependency ledger to follow recorded imports. Source files are prioritized before tests, docs and examples when fitting a capped map. Challenge a guardian with three different questions about the real scan. Save the world as a single HTML file.
 
 <a id="quickstart"></a>
 
@@ -87,7 +87,7 @@ Open <http://127.0.0.1:8000/> and enter `owner/repo` or a public GitHub reposito
 | Top-level folder | A region; files at the root share a region of their own. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | File | An inspectable landmark with its path, language, line count and known connections. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | Resolved local import | A route between files. Inspect either end to read the paths. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| Selected large or heavily imported files | A playable guardian encounter with a question from the scan. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| Selected large or heavily imported files | A playable guardian encounter with three different questions from the scan. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | Circular imports | A portal marking a cycle in the scanned graph. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO or FIXME markers | A chest tied to that file's marker count. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | Deleted file in local Git history | A gravestone with the deleted path and a commit subject. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -147,7 +147,7 @@ These are installer destinations, not a certification of every client version. I
 ## Requirements and limits
 
 - **Browser:** up to 80 eligible files, 128 KiB per file and 2 MiB decoded in total. The map shows coverage; for a larger offline map, use the CLI.
-- **Local:** up to 1,000 eligible text/source files and 12 MiB. Static imports and history are bounded; inspect a map before sharing it.
+- **Local:** up to 1,000 eligible text/source files and 12 MiB. Static imports, optional short file-header summaries and history are bounded; inspect a map before sharing it.
 - See the [scan limits and privacy details](SCHEMA.md#scan-limits-and-privacy).
 
 **Optional capture:** headless export normally uses Python Playwright and an installed Chromium. The [export script](skills/repoquest/scripts/export_media.py) can instead use an existing 3D Slicer Qt WebEngine with `--slicer`. Animation also needs FFmpeg. None of these are needed to play a world or save a card from the game. Pick new output filenames:

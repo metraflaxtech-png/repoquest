@@ -9,7 +9,7 @@
 <table align="center">
 <tr>
 <td align="center"><img src="media/repoquest.webp" width="400" alt="在像素世界中漫游 RepoQuest"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/branchweft.webp" width="400" alt="在像素世界中漫游 Branchweft"><br><strong>Branchweft</strong></td>
+<td align="center"><img src="media/click.webp" width="400" alt="在像素世界中漫游 Click"><br><strong>Click</strong></td>
 </tr>
 <tr>
 <td align="center"><img src="media/lsd.webp" width="400" alt="在像素世界中漫游 LSD"><br><strong>LSD</strong></td>
@@ -17,13 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><strong>真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对后获胜"></p>
+<p align="center"><strong>Click 中真实的三题首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对三种不同的问题后获胜"></p>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="四个真实仓库世界，随后是真实的首领挑战与胜利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">观看完整导览（MP4）</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="四个真实仓库世界，随后是Click 中真实的三题首领挑战与胜利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">观看完整导览（MP4）</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">无需安装，直接试玩，或扫描公开 GitHub 仓库中最多 80 个符合条件的文件。</a></strong><br><a href="#demo">在本地运行演示</a></p>
 
-建筑造型随语言、文件角色和大小而变化，每个看守人也有自己的外观。翻开依赖簿，沿着已记录的导入关系探索。回答真实扫描数据中的问题，挑战首领。整个世界可保存为一个 HTML 文件。
+建筑造型随语言、文件角色和大小而变化，每个看守人也有自己的外观。翻开依赖簿，沿着已记录的导入关系探索。在扫描有上限时，源码优先于测试、文档和示例。回答真实扫描数据中的三种不同问题，挑战首领。整个世界可保存为一个 HTML 文件。
 
 <a id="quickstart"></a>
 
@@ -87,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | 顶层目录 | 一个区域；根目录下的文件另成一区。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | 文件 | 可以查看的地标，显示路径、语言、行数和已知关联。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 已解析的本地导入 | 连接两个文件的道路，可在两端查看对应路径。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 部分大文件或被频繁导入的文件 | 首领挑战，题目取自真实扫描数据。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 部分大文件或被频繁导入的文件 | 首领挑战，三种不同题目取自真实扫描数据。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 循环导入 | 传送门，对应扫描到的依赖环。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO 或 FIXME 标记 | 宝箱，对应该文件中的标记数。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | 本地 Git 历史中删除的文件 | 墓碑，保留已删除的路径和提交标题。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -147,7 +147,7 @@ repository → scan.py → world.json → build.py → repoquest.html
 ## 环境要求和限制
 
 - **浏览器：** 最多 80 个符合条件的文件，单个文件 128 KiB，解码后总计 2 MiB。地图会显示扫描覆盖范围；如需更大的离线地图，请使用 CLI。
-- **本地：** 最多 1,000 个符合条件的源码或文本文件，总计 12 MiB。静态导入和历史记录均有范围限制；分享前请检查地图。
+- **本地：** 最多 1,000 个符合条件的源码或文本文件，总计 12 MiB。静态导入、可选的简短文件头摘要和历史记录均有范围限制；分享前请检查地图。
 - 详见 [扫描限制与隐私说明](SCHEMA.md#scan-limits-and-privacy)。
 
 **可选导出：** 无界面导出通常使用 Python Playwright 和本机的 Chromium。也可给[导出脚本](skills/repoquest/scripts/export_media.py)传入 `--slicer`，使用已有 3D Slicer 的 Qt WebEngine。导出动画另需 FFmpeg。玩游戏或在游戏内保存分享卡不需要这些工具。请使用新的输出文件名：

@@ -4,7 +4,7 @@ The four repository clips and the guardian encounter are recordings from the
 game canvas. Each pixel comes from the same renderer used by the playable
 worlds. The banner is an illustration.
 
-First generate or stage the seven [registered public worlds](../examples/sources.json)
+First generate or stage the eight [registered public worlds](../examples/sources.json)
 with the current checkout. The recorder rejects an unexpected source revision
 or an HTML world built with an older engine. It does not fetch repositories.
 
@@ -21,14 +21,14 @@ for setup, headless Qt platform plugins and individual PNG or video exports.
 
 The recording contains:
 
-* **Four 768×432 animated world tours:** RepoQuest, Branchweft, LSD and Color.
+* **Four 768×432 animated world tours:** RepoQuest, Click (source-prioritized 80-file scan), LSD and Color.
 * **One 768×432 guardian encounter:** a real wrong answer holds the shield;
-  selecting a verified import or line count wins. The recorder checks that
+  three distinct verified answers break the seals. The recorder checks each against the actual scan, and that
   revisiting the cleared guardian does not award the quest twice.
-* **Seven 960×540 gallery cards** exported directly by the game.
-* **A 69-second silent release film** in MP4 and WebM. Six ten-second chapters
-  open with each world's field card, followed by nine seconds of the actual
-  Branchweft guardian challenge.
+* **Eight 960×540 gallery cards** exported directly by the game.
+* **A 75-second silent release film** in MP4 and WebM. Six ten-second chapters
+  open with each world's field card, followed by fifteen seconds of the actual
+  Click guardian challenge.
 * **A short inline GIF** cut from the same film: four repository worlds, then
   the shield and the victory. Sampling adjusts to keep the 768px GIF under
   3 MiB without hiding the fight.
@@ -41,7 +41,7 @@ paths. The annotated [legend crops](legend/sources.json) identify their own
 source scene and rectangle; they are game renders rather than separate sprite
 drawings.
 
-To recapture the eight legend tiles, use the current seven worlds and a clean
+To recapture the eight legend tiles, use the current eight worlds and a clean
 Branchweft checkout at the separate archive revision recorded in
 [the legend source register](legend/sources.json):
 

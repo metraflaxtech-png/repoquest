@@ -12,9 +12,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-HERO = ("repoquest", "branchweft", "lsd", "color")
-CHAPTERS = HERO + ("giget", "pytest-xdist")
-SLUGS = CHAPTERS + ("pipenv",)
+HERO = ("repoquest", "click", "lsd", "color")
+CHAPTERS = HERO + ("branchweft", "giget")
+SLUGS = CHAPTERS + ("pipenv", "pytest-xdist")
+FIGHT_SECONDS = 15
+FILM_SECONDS = 10 * len(CHAPTERS) + FIGHT_SECONDS
 
 
 def sha(path):
@@ -53,7 +55,7 @@ def write_plan(checkout, worlds, output):
     builder = runpy.run_path(str(checkout / "skills/repoquest/scripts/build.py"))
     pins = json.loads((checkout / "examples/sources.json").read_text(encoding="utf-8"))
     if {row["slug"] for row in pins} != set(SLUGS) or len(pins) != len(SLUGS):
-        raise ValueError("expected the seven registered gallery sources")
+        raise ValueError("expected the eight registered gallery sources")
     rows = {}
     for pin in pins:
         slug = pin["slug"]
@@ -68,6 +70,12 @@ def write_plan(checkout, worlds, output):
         if raw != builder["render"](world, payload["theme"], payload["lore"]).encode("utf-8"):
             raise ValueError("world uses an older game engine: " + slug)
         biggest = max(world["files"], key=lambda f: f["lines"])
+        if slug == "click":
+            core = [f for f in world["files"] if f["path"].startswith("src/click/")]
+            roads = sum(len(f["imports"]) for f in core)
+            if not core or roads < 10 or len(world["files"]) > 80:
+                raise ValueError("Click showcase must be a source-first capped real scan with roads")
+            biggest = max((f for f in core if f["imports"] or f["imported_by"]), key=lambda f: f["lines"])
         rows[slug] = {
             "commit": pin["commit"],
             "source_html_sha256": digest,
@@ -135,7 +143,7 @@ def inspect_image(p):
 
 def make_gif(movie, target):
     # Four worlds, wrong shield, true hit/victory; no overlays or captions added.
-    starts = (0, 12, 22, 32, 63, 65)
+    starts = (0, 12, 22, 32, 63, 65, 69, 73)
     # Dense new terrain can push a 12-second, 8 fps scene over the 3 MiB
     # README budget. Shorten/lower the sampling rate before sacrificing width.
     for fps, shotframes, colors in ((8, 16, 256), (6, 12, 256), (6, 9, 192), (6, 8, 128)):
@@ -215,7 +223,7 @@ def run():
     tool = checkout / "skills/repoquest/scripts/export_media.py"
     out.parent.mkdir(parents=True, exist_ok=True)
     # Render and validate before reserving the final destination.
-    with tempfile.TemporaryDirectory(prefix="rq11-record-", dir=out.parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix="rq12-record-", dir=out.parent) as tmp:
         base = Path(tmp)
         dest = base / "deliverable"
         dest.mkdir()
@@ -246,7 +254,7 @@ def run():
         images["media/boss.webp"] = fight = inspect_image(media / "boss.webp")
         if (
             fight["size"] != [768, 432]
-            or abs(fight["seconds"] - 9) > 0.02
+            or abs(fight["seconds"] - FIGHT_SECONDS) > 0.02
             or fight["distinct"] < 60
             or (media / "boss.webp").stat().st_size >= 3 * 1024**2
         ):
@@ -360,7 +368,7 @@ def run():
         )
         vids = {p.name: probe(p) for p in [mp4, webm]}
         for d in vids.values():
-            if d["size"] != [768, 432] or d["frames"] != 828 or abs(d["seconds"] - 69) > 0.01:
+            if d["size"] != [768, 432] or d["frames"] != FILM_SECONDS * 12 or abs(d["seconds"] - FILM_SECONDS) > 0.01:
                 raise ValueError("invalid final movie")
         gif = media / "demo.gif"
         cut = make_gif(mp4, gif)
@@ -391,39 +399,30 @@ def run():
         }
         # Portable published proof: no host paths, private command lines or broad DOM dumps.
         battle = json.loads((boss / "proof.json").read_text(encoding="utf-8"))
-        actions = [e for e in battle["events"] if e.get("action") in ("open", "answer")]
-        if len(actions) != 4:
-            raise ValueError("missing real question, wrong, victory, replay events")
-        fact = next(e["verified_scan_fact"] for e in battle["events"] if "verified_scan_fact" in e)
-        states = {}
-        for name, e in zip(("question", "wrong", "victory", "replay"), actions):
-            state = e["state"]
-            arena = state["boss"]
-            states[name] = {
-                "phase": arena["phase"],
-                "xp": state["xp"],
-                "quests_done": state["questsDone"],
-                "attempts": arena["attempts"],
-                "cleared": arena["cleared"],
-            }
+        facts = [e["verified_scan_fact"] for e in battle["events"] if "verified_scan_fact" in e]
+        if len(facts) != 3 or len({f["field"] for f in facts}) != 3:
+            raise ValueError("missing distinct real question proof")
+        def state(s):
+            arena = s["boss"]
+            return {"phase": arena["phase"], "round": arena["round"], "answered": arena["answered"],
+                    "xp": s["xp"], "quests_done": s["questsDone"], "attempts": arena["attempts"], "cleared": arena["cleared"]}
+        rounds = []
+        for f in facts:
+            r = {k: f[k] for k in ("round", "field", "values", "choices", "correct_answer")}
+            r.update(question=state(f["question_state"]), correct=state(f["correct_state"]))
+            if "wrong_answer" in f:
+                r.update(wrong_answer=f["wrong_answer"], wrong=state(f["wrong_state"]))
+            rounds.append(r)
+        replay = [e for e in battle["events"] if e.get("action") == "open"][-1]["state"]
         receipt = {
-            "slug": "branchweft",
-            "source_commit": battle["revision"],
-            "source_html_sha256": battle["world_sha256"],
-            "path": fact["path"],
-            "fact": {"field": fact["field"], "values": fact["value"]},
-            "choices": [o["value"] for o in actions[0]["choices"]],
-            "wrong_answer": actions[1]["argument"],
-            "correct_answer": actions[2]["argument"],
-            "states": states,
-            "frames": battle["frames"],
-            "fps": battle["fps"],
-            "size": [battle["width"], battle["height"]],
-            "sha256": sha(media / "boss.webp"),
+            "slug": "click", "source_commit": battle["revision"], "source_html_sha256": battle["world_sha256"],
+            "path": facts[0]["path"], "rounds": rounds, "replay": state(replay),
+            "frames": battle["frames"], "fps": battle["fps"],
+            "size": [battle["width"], battle["height"]], "sha256": sha(media / "boss.webp"),
         }
         public = {k: v for k, v in actual.items() if k.startswith(("media/", "release/", "worlds/"))}
         portable = {
-            "schema_version": 2,
+            "schema_version": 3,
             "hero_worlds": HERO,
             "chapters": CHAPTERS,
             "chapter_seconds": 10,
@@ -441,7 +440,7 @@ def run():
             "format": 1,
             "chapters": CHAPTERS,
             "tour_seconds": 60,
-            "encounter_seconds": 9,
+            "encounter_seconds": FIGHT_SECONDS,
             "gif_cut": cut,
             "videos": vids,
             "images": images,

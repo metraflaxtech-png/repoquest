@@ -9,7 +9,7 @@
 <table align="center">
 <tr>
 <td align="center"><img src="media/repoquest.webp" width="400" alt="RepoQuest のマップを歩く様子"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/branchweft.webp" width="400" alt="Branchweft のマップを歩く様子"><br><strong>Branchweft</strong></td>
+<td align="center"><img src="media/click.webp" width="400" alt="Click のマップを歩く様子"><br><strong>Click</strong></td>
 </tr>
 <tr>
 <td align="center"><img src="media/lsd.webp" width="400" alt="LSD のマップを歩く様子"><br><strong>LSD</strong></td>
@@ -17,13 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><strong>実際の番人との対戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、正解で勝利"></p>
+<p align="center"><strong>Click で実際の3問の番人に挑戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、異なる3問に正解して勝利"></p>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="実在する4つのリポジトリのマップと実際の番人への挑戦・勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">フルツアーを見る（MP4）</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="実在する4つのリポジトリのマップと実際の番人への挑戦・勝利"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">フルツアーを見る（MP4）</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">インストール不要です。デモで遊んだり、公開 GitHub リポジトリの対象ファイルを最大80件までスキャンしたりできます。</a></strong><br><a href="#demo">手元でデモを動かす</a></p>
 
-建物の姿は言語、役割、ファイルの大きさによって変わり、番人にもそれぞれ違う外見があります。依存関係の台帳を開いて、記録されたインポートをたどってみましょう。実際のスキャン結果から出題される問題に答え、番人に挑戦できます。マップは HTML ファイルひとつに保存できます。
+建物の姿は言語、役割、ファイルの大きさによって変わり、番人にもそれぞれ違う外見があります。依存関係の台帳を開いて、記録されたインポートをたどってみましょう。実際のスキャン結果から出題される異なる3問に答え、番人に挑戦できます。マップは HTML ファイルひとつに保存できます。
 
 <a id="quickstart"></a>
 
@@ -87,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | トップレベルのフォルダー | ひとつのエリア。ルート直下のファイルにも専用エリアがあります。 | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | ファイル | 調べられる目印。パス、言語、行数、既知のつながりを表示します。 | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 解決できたローカルインポート | ファイル同士を結ぶ道。両端でパスを確認できます。 | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 大きなファイルや参照元の多いファイルの一部 | 実際のスキャン結果から出題される番人との対戦。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 大きなファイルや参照元の多いファイルの一部 | 実際のスキャン結果から出題される異なる3問で番人に挑戦。 | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 循環インポート | スキャンで見つかった循環を表すポータル。 | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO・FIXME マーカー | そのファイルのマーカー数に対応する宝箱。 | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | ローカルの Git 履歴で削除されたファイル | 削除されたパスとコミットの件名を刻んだ墓石。 | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -146,8 +146,8 @@ repository → scan.py → world.json → build.py → repoquest.html
 
 ## 必要な環境と制限
 
-- **ブラウザー：** 対象ファイルは最大80件、1ファイル128 KiB、展開後の合計は2 MiBです。マップに対象範囲を表示します。より大きなオフラインマップには CLI を使ってください。
-- **ローカル：** 対象のソース・テキストファイルは最大1,000件、合計12 MiBです。静的なインポートと履歴の取得には範囲の制限があります。共有前にマップを確認してください。
+- **ブラウザー：** 対象ファイルは最大80件、1ファイル128 KiB、展開後の合計は2 MiBです。マップに対象範囲を表示します。上限内ではソースコードをテスト、ドキュメント、サンプルより先に選びます。より大きなオフラインマップには CLI を使ってください。
+- **ローカル：** 対象のソース・テキストファイルは最大1,000件、合計12 MiBです。静的なインポート、任意の短いファイル冒頭の要約、履歴の取得には範囲の制限があります。共有前にマップを確認してください。
 - 詳しくは [スキャンの制限とプライバシー](SCHEMA.md#scan-limits-and-privacy) をご覧ください。
 
 **任意の書き出し：** ヘッドレスキャプチャーには通常、Python 版 Playwright とインストール済みの Chromium を使います。[書き出しスクリプト](skills/repoquest/scripts/export_media.py)に `--slicer` を指定して、手元の 3D Slicer の Qt WebEngine を使うこともできます。アニメーションの書き出しには FFmpeg も必要です。プレイやゲーム画面からのカード保存には不要です。出力先には新しいファイル名を指定してください。

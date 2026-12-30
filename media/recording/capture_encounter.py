@@ -16,7 +16,7 @@ def main():
     ap.add_argument("--worlds", type=Path, required=True)
     ap.add_argument("--plan", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
-    ap.add_argument("--slug", default="branchweft")
+    ap.add_argument("--slug", default="click")
     render = ap.add_mutually_exclusive_group()
     render.add_argument("--slicer")
     render.add_argument("--browser")
@@ -57,7 +57,7 @@ def main():
             "width": 768,
             "intro": 0,
             "fps": args.fps,
-            "seconds": 9,
+            "seconds": 15,
             "driver": str(driver),
             "path": rec["largest"]["path"],
             "proof": str(proof),
@@ -149,7 +149,7 @@ def main():
         meta["renderer"] = r["renderer"]
         meta["runtime_files_sha256"] = actual
         shots = sorted(frames.glob("*.png"))
-        expected = args.fps * 9
+        expected = args.fps * 15
         if (
             len(shots) != expected
             or meta["frames"] != expected
@@ -162,7 +162,7 @@ def main():
         media.encode(ff, "webp", frames, args.fps, webp)
         from PIL import Image
 
-        samples = [0, args.fps * 2, args.fps * 3, args.fps * 5, args.fps * 5 + 2, expected - 1]
+        samples = [0, args.fps * 3, args.fps * 5, args.fps * 7, args.fps * 11, expected - 1]
         sheet = Image.new("RGB", (768 * 2, 432 * 3))
         for i, j in enumerate(samples):
             with Image.open(shots[j]) as im:

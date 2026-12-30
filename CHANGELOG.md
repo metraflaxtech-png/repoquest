@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Prioritize real source files and spread capped scans across important districts, resolving roads among the selected local imports.
+- Add deterministic building, keeper and street variation within each district.
+- Challenge each guardian with three different questions based on actual file facts and distinct hit or retry feedback.
+- Keepers describe file roles, exports and real connections, with optional bounded file-header summaries.
+- Refine labels, layout, mobile input, standalone worlds and scan notices.
+- Add a pinned source-first Click world, genuine recorded three-question guardian fight, refreshed gallery and five READMEs.
+
 ## 1.1.0
 
 - New file landmarks and keepers shaped by language, role and size, with animated wildlife, water, lanterns and other scenery.

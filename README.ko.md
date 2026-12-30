@@ -9,7 +9,7 @@
 <table align="center">
 <tr>
 <td align="center"><img src="media/repoquest.webp" width="400" alt="픽셀 월드로 펼쳐진 RepoQuest 둘러보기"><br><strong>RepoQuest</strong></td>
-<td align="center"><img src="media/branchweft.webp" width="400" alt="픽셀 월드로 펼쳐진 Branchweft 둘러보기"><br><strong>Branchweft</strong></td>
+<td align="center"><img src="media/click.webp" width="400" alt="픽셀 월드로 펼쳐진 Click 둘러보기"><br><strong>Click</strong></td>
 </tr>
 <tr>
 <td align="center"><img src="media/lsd.webp" width="400" alt="픽셀 월드로 펼쳐진 LSD 둘러보기"><br><strong>LSD</strong></td>
@@ -17,13 +17,13 @@
 </tr>
 </table>
 
-<p align="center"><strong>실제 수호자와의 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 정답으로 승리"></p>
+<p align="center"><strong>Click의 실제 세 문제 수호자 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 서로 다른 세 문제를 맞히면 승리"></p>
 
-<p align="center"><img src="media/demo.gif" width="800" alt="실제 저장소 네 곳의 지도와 수호자 도전 및 승리"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.1.0/demo.mp4">전체 투어 보기(MP4)</a></p>
+<p align="center"><img src="media/demo.gif" width="800" alt="실제 저장소 네 곳의 지도와 수호자 도전 및 승리"><br><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.2.0/demo.mp4">전체 투어 보기(MP4)</a></p>
 
 <p align="center"><strong><a href="https://metraflaxtech-png.github.io/repoquest/">별도 설치 없이 데모를 즐기거나 공개 GitHub 저장소에서 대상 파일을 최대 80개까지 스캔하세요.</a></strong><br><a href="#demo">로컬에서 데모 실행</a></p>
 
-언어, 파일의 역할과 크기에 따라 건물 모습이 달라지고 관리인마다 개성 있는 외형을 갖습니다. 의존성 장부를 열어 기록된 임포트를 따라가세요. 실제 스캔 결과에서 나온 문제에 답하며 수호자에게 도전하세요. 지도 전체를 HTML 파일 하나로 저장할 수 있습니다.
+언어, 파일의 역할과 크기에 따라 건물 모습이 달라지고 관리인마다 개성 있는 외형을 갖습니다. 의존성 장부를 열어 기록된 임포트를 따라가세요. 스캔 한도 내에서 테스트, 문서, 예제보다 소스 코드를 먼저 선택합니다. 실제 스캔 결과에서 나온 서로 다른 세 문제에 답하며 수호자에게 도전하세요. 지도 전체를 HTML 파일 하나로 저장할 수 있습니다.
 
 <a id="quickstart"></a>
 
@@ -87,7 +87,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory ../repoquest-site
 | 최상위 폴더 | 하나의 지역이 됩니다. 루트에 있는 파일은 별도 지역에 모입니다. | <img src="media/legend/region.png" width="96" height="54" alt=""> |
 | 파일 | 조사할 수 있는 지형지물입니다. 경로, 언어, 줄 수, 확인된 연결 관계를 보여 줍니다. | <img src="media/legend/file.png" width="96" height="54" alt=""> |
 | 경로가 확인된 로컬 임포트 | 파일 사이를 연결하는 길입니다. 양쪽에서 각각의 경로를 확인할 수 있습니다. | <img src="media/legend/import.png" width="96" height="54" alt=""> |
-| 일부 대형 파일 또는 임포트가 많은 파일 | 실제 스캔 결과를 바탕으로 수호자에게 도전합니다. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
+| 일부 대형 파일 또는 임포트가 많은 파일 | 실제 스캔 결과에서 나온 서로 다른 세 문제로 수호자에게 도전합니다. | <img src="media/legend/boss.png" width="96" height="54" alt=""> |
 | 순환 임포트 | 스캔한 의존성 그래프의 순환을 나타내는 포털입니다. | <img src="media/legend/cycle.png" width="96" height="54" alt=""> |
 | TODO 또는 FIXME 표시 | 파일에 남은 표시 수에 대응하는 보물 상자입니다. | <img src="media/legend/todo.png" width="96" height="54" alt=""> |
 | 로컬 Git 이력에서 삭제된 파일 | 삭제된 경로와 커밋 제목을 적은 묘비입니다. | <img src="media/legend/grave.png" width="96" height="54" alt=""> |
@@ -147,7 +147,7 @@ repository → scan.py → world.json → build.py → repoquest.html
 ## 요구 사항과 한계
 
 - **브라우저:** 대상 파일 최대 80개, 파일당 128 KiB, 디코딩 후 총 2 MiB까지입니다. 지도에 스캔 범위를 표시하며, 더 큰 오프라인 지도는 CLI로 만드세요.
-- **로컬:** 대상 소스·텍스트 파일 최대 1,000개, 총 12 MiB까지입니다. 정적 임포트와 이력은 수집 범위에 한계가 있으므로 공유 전에 지도를 확인하세요.
+- **로컬:** 대상 소스·텍스트 파일 최대 1,000개, 총 12 MiB까지입니다. 정적 임포트, 선택적인 짧은 파일 헤더 요약과 이력은 수집 범위에 한계가 있으므로 공유 전에 지도를 확인하세요.
 - 자세한 내용은 [스캔 한계 및 개인정보 보호](SCHEMA.md#scan-limits-and-privacy)를 참고하세요.
 
 **선택적 내보내기:** 헤드리스 캡처에는 보통 Python용 Playwright와 이미 설치된 Chromium을 사용합니다. [내보내기 스크립트](skills/repoquest/scripts/export_media.py)에 `--slicer`를 지정하면 설치된 3D Slicer의 Qt WebEngine을 대신 쓸 수 있습니다. 애니메이션에는 FFmpeg도 필요합니다. 게임을 하거나 게임 안에서 공유 카드를 저장하는 데는 이 도구들이 필요하지 않습니다. 새 출력 파일 이름을 지정하세요.
