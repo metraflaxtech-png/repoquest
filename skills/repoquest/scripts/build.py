@@ -84,11 +84,21 @@ def validate_world(world):
     fields(world, ("schema_version", "repo", "files", "regions", "cycles", "history", "warnings"))
     repo = world.get("repo", {})
     fields(repo, ("name", "commit", "total_files", "scanned_files", "truncated"),
-           ("github", "tree_sampled", "primary_language"))
+           ("github", "tree_sampled", "primary_language", "extension_bytes"))
     language = repo.get("primary_language")
     if language is not None and (not isinstance(language, str)
                                  or not re.fullmatch(r"[^\x00-\x1f\x7f]{1,64}", language)):
         raise ValueError("invalid primary language")
+    if "extension_bytes" in repo:
+        census = repo["extension_bytes"]
+        if (not isinstance(census, list) or len(census) > 256
+                or any(not isinstance(row, list) or len(row) != 2
+                       or not isinstance(row[0], str)
+                       or not re.fullmatch(r"(?:\.[a-z0-9_+~-]{1,32})?", row[0])
+                       or type(row[1]) is not int or not 0 < row[1] <= 2**53 - 1
+                       for row in census)
+                or len({row[0] for row in census}) != len(census)):
+            raise ValueError("invalid extension byte profile")
     if "tree_sampled" in repo and type(repo["tree_sampled"]) is not bool:
         raise ValueError("invalid tree sampling flag")
     if "github" in repo:

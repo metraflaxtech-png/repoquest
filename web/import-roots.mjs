@@ -29,7 +29,19 @@ function nearest(tree,d,names){
   while(true){for(const name of names){const p=d?d+'/'+name:name;if(tree.has(p))return p}
     if(!d)return null;d=dirname(d)}
 }
-const manifest=p=>/(?:^|\/)(?:package\.json|[tj]sconfig(?:\.[\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$/.test(p);
+const manifest=p=>/(?:^|\/)(?:package\.json|[tj]sconfig(?:[.-][\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$/.test(p);
+
+// Runtime sources use their own require function. A lib directory alone
+// cannot turn an npm dependency into a local import. Require the actual
+// bootstrap declarations and the registry binding in the same source file.
+export const builtinSyntax="internalBinding('builtins');\nclass BuiltinModule {}\nfunction requireBuiltin(id) {}";
+export function builtinRoot(path,lines){
+  if(!/(?:^|\/)lib\/internal\/bootstrap\/[^/]+\.js$/.test(path))return null;
+  return lines.some(s=>/^(?:(?:const\s+\{[\w,\s]*)?}\s*=\s*)?internalBinding\((['"])builtins\1\);$/.test(s))&&
+    lines.some(s=>/^class BuiltinModule\s*\{/.test(s))&&
+    lines.some(s=>/^function requireBuiltin\(\w+\)\s*\{/.test(s))
+    ?dirname(dirname(dirname(path))):null;
+}
 
 function json(lines){
   // lex() already removed comments without altering quoted strings. Strip only
@@ -93,10 +105,13 @@ function goManifest(lines,work){
 const pkgName=s=>/^(?:@[\w.-]+\/)?[\w.-]+(?=\/|$)/.exec(s)?.[0];
 export class ImportRoots{
   constructor(tree){this.tree=tree;this.js=new Map();this.go=new Map();this.workspaces=new Map();this.names=new Map();this.configCache=new Map();this.wsCache=new Map();
+    this.builtins=new Set();
     this.byLeaf=new Map();for(const p of tree)if(p.endsWith('/package.json')){const d=dirname(p),leaf=d.split('/').at(-1);
       if(!this.byLeaf.has(leaf))this.byLeaf.set(leaf,[]);this.byLeaf.get(leaf).push(p)}
   }
   observe(p,lines){
+    const root=builtinRoot(p,lines);
+    if(root){this.builtins.add(root);return true}
     if(!manifest(p)||this.js.has(p)||this.go.has(p)||this.workspaces.has(p))return false;
     const d=dirname(p);
     if(p.endsWith('go.mod')||p.endsWith('go.work'))this.go.set(p,goManifest(lines,p.endsWith('go.work')));
@@ -135,6 +150,15 @@ export class ImportRoots{
     if(s==='.'||s==='..'||/^\.{1,2}\//.test(s))return file(this.tree,local(dirname(p),s));
     if(!/^(?:[\w@#~.-]+)(?:\/[\w@#~.+-]+)*$/.test(s)||s.split('/').some(v=>v==='.'||v==='..'))return null;
     const d=dirname(p), cfg=nearest(this.tree,d,['tsconfig.json','jsconfig.json']);
+    if(this.builtins.size&&kind==='require'&&p.endsWith('.js')){
+      let root=d;while(root&&!this.builtins.has(root))root=dirname(root);
+      const scope=nearest(this.tree,d,['package.json']);
+      if(root&&!scope?.startsWith(root+'/')&&!p.startsWith(root+'/internal/deps/')){
+        const target=root+'/'+s+'.js';
+        if(!this.tree.has(target)||target.startsWith(root+'/internal/deps/'))return null;
+        return nearest(this.tree,dirname(target),['package.json'])===scope?target:null;
+      }
+    }
     if(cfg){
       if(!this.js.has(cfg)&&/[\/#~]/.test(s))nominate?.(cfg);
       const e=this.js.get(cfg)?.extends;if(typeof e==='string'&&/^\.{1,2}\//.test(e)){
@@ -177,6 +201,22 @@ export class ImportRoots{
     const modPath=nearest(this.tree,dirname(p),['go.mod']),mod=this.go.get(modPath);
     if(!mod?.module){if(modPath&&!this.go.has(modPath))nominate?.(modPath);return null}
     const workPath=nearest(this.tree,dirname(p),['go.work']),work=this.go.get(workPath),root=dirname(modPath);
+    // Inside the toolchain, module std owns unprefixed standard imports.
+    // The adjacent command module may use them too; an arbitrary nested
+    // module (even inside src/) does not inherit this lookup root.
+    const std=mod.module==='std'&&/(?:^|\/)src$/.test(root)?root:
+      mod.module==='cmd'&&/(?:^|\/)src\/cmd$/.test(root)?dirname(root):null;
+    if(std&&!ref.split('/')[0].includes('.')&&!/^cmd(?:\/|$)/.test(ref)){
+      const manifest=std+'/go.mod';
+      if(this.go.get(manifest)?.module!=='std'){
+        if(this.tree.has(manifest)&&!this.go.has(manifest))nominate?.(manifest);
+        return null;
+      }
+      if(/^(?:std|C)(?:\/|$)/.test(ref)||ref.split('/').includes('vendor'))return null;
+      const path=std+'/'+ref,internal=(path+'/').lastIndexOf('/internal/');
+      if(internal>=0&&!p.startsWith(path.slice(0,internal+1)))return null;
+      return nearest(this.tree,path,['go.mod'])===manifest?path:null;
+    }
     let matches=[];const offer=(key,dir)=>{if(dir!==null&&(ref===key||ref.startsWith(key+'/')))matches.push([key,dir])};
     const declare=(key,d)=>{
       if(d===null||!(ref===key||ref.startsWith(key+'/')))return;

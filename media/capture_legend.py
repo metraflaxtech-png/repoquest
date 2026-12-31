@@ -91,6 +91,7 @@ PROBE = r"""
   const game=repoquestGame, root=document.querySelector('.rq');
   const w=JSON.parse(document.getElementById('repoquest-data').textContent).world;
   const a=window.__rqLegendInternals.makeAtlas(w);
+  window.__rqLegendInternals.tourChallenges(a,w);
   const assert=(v,m)=>{if(!v)throw Error(m)};
   const press=label=>{const b=Array.from(root.querySelectorAll('button')).find(b=>b.textContent===label);assert(b,'Control unavailable: '+label);b.click()};
   const camera=p=>({x:Math.round(a.width<384?(a.width-384)/2:Math.max(6,Math.min(p.x-192,a.width-384+8))),
@@ -185,7 +186,7 @@ def native_capture(job):
     root=Path(job["engine"]);engine=root.read_text("utf-8")
     marker="host.RepoQuest=Object.freeze(modules.game);"
     if engine.count(marker)!=1:raise ValueError("Unexpected runtime export; inspect current engine")
-    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian};")
+    geometry=engine.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian,tourChallenges:modules.guardians.tourChallenges};")
     for name,(slug,path) in PREF.items():
         src=job["sources"][slug]
         source=Path(src["html"]);title="Legend "+name
@@ -214,7 +215,7 @@ def chromium_capture(job, executable):
     runtime=Path(job["engine"]).read_text("utf-8")
     marker="host.RepoQuest=Object.freeze(modules.game);"
     if runtime.count(marker)!=1:raise ValueError("Unknown runtime export")
-    geometry=runtime.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian};")
+    geometry=runtime.replace(marker,"window.__rqLegendInternals={makeAtlas:modules.layout.makeAtlas,guardian:modules.guardians.guardian,tourChallenges:modules.guardians.tourChallenges};")
     with sync_playwright() as playwright:
         browser=playwright.chromium.launch(headless=True,executable_path=executable)
         try:

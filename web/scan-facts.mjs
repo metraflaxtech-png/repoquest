@@ -374,7 +374,7 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nomi
         const dir=roots.goDir(p,m[1],nominate,goPlanHints&&!goDefs&&Boolean(nominate));if(dir===null)continue;
         const prefix=line.slice(0,m.index).trim().replace(/^import(?:\s*\()?\s*/,'').trim();
         if(goDefs){
-          const decl=goDefs.get(dir);if(!decl||decl.names.size!==1)continue;
+          const decl=goDefs.get(dir);if(!decl||decl.names.size!==1||decl.names.has('main'))continue;
           for(const q of decl.initializers)if(q!==p)hits.add(q);
           if(decl.sole&&decl.sole!==p)hits.add(decl.sole);
           const alias=prefix||[...decl.names][0];if(alias!=='_'&&/^[A-Za-z_]\w*$/.test(alias))goAliases.set(alias,decl.symbols);
@@ -444,6 +444,9 @@ function importResolver(rows,source,knownPaths=null){
     const p=r.path,d=directory(p),lang=r.language;append(dirs,d,p);
     roots.observe(p,source.get(p).clean);
     if(lang==='Go'&&!p.endsWith('_test.go')){
+      // Build-tagged command files often generate code beside the library.
+      // Their declarations are not part of the importable package.
+      if(source.get(p).constrained&&source.get(p).mask.some(line=>/^package\s+main\b/.test(line)))continue;
       if(!goDefs.has(d))goDefs.set(d,{names:new Set(),symbols:new Map(),initializers:new Set(),sole:null});
       const index=goDefs.get(d);
       const unconditional=!source.get(p).constrained&&!/_(?:aix|android|darwin|dragonfly|freebsd|illumos|ios|js|linux|netbsd|openbsd|plan9|solaris|wasip1|windows|386|amd64|arm(?:64)?|loong64|mips\w*|ppc\w*|riscv\w*|s390x|sparc\w*|wasm)\.go$/.test(p);

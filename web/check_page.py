@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from _browser_fixture import mock_trace
+
 
 def verify(site, executable=None, screenshots=None):
     from playwright.sync_api import Error, sync_playwright
@@ -45,6 +47,8 @@ def verify(site, executable=None, screenshots=None):
                 errors, upstream, unexpected, blocked = [], [], [], []
                 held, hold_first, local_assets = [], True, set()
                 def route(r):
+                    if mock_trace(r, site):
+                        return
                     url = r.request.url
                     if url.startswith(base):
                         local_assets.add(urlsplit(url).path.rsplit('/', 1)[-1])
@@ -94,7 +98,7 @@ def verify(site, executable=None, screenshots=None):
                                 content_type='text/javascript')
                 if manifest:
                     page.locator('#enter-preview:enabled').wait_for()
-                    assert not local_assets.intersection({'scan.mjs', 'rank.mjs', 'scan-facts.mjs', 'github.mjs', 'pack.mjs'})
+                    assert not local_assets.intersection({'scan.mjs', 'rank.mjs', 'scan-facts.mjs', 'github.mjs', 'export.mjs', 'pack.mjs'})
                     assert abs(page.locator('.builder').bounding_box()['y'] - initial_top) <= 1
                     assert page.get_by_role('button', name='Play this world:', exact=False).is_visible()
 
@@ -105,6 +109,11 @@ def verify(site, executable=None, screenshots=None):
                 def no_overflow():
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'overflow at ' + str(width)
                 no_overflow()
+                if width <= 600:
+                    assert page.locator('#repository').evaluate("""e =>
+                      e.type === 'text' && e.inputMode === 'url' && e.enterKeyHint === 'go' &&
+                      parseFloat(getComputedStyle(e).fontSize) >= 16
+                    """), 'mobile repository input at ' + str(width)
                 # Account for the actual font and padding rather than a hard-coded width.
                 assert page.locator('#repository').evaluate("""e=>{
                   const c=document.createElement('canvas').getContext('2d'),s=getComputedStyle(e);

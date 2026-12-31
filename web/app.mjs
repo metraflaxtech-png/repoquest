@@ -1,7 +1,6 @@
 import {coverageNote,displayTarget,LIMIT_WARNING,parseRepo,randomRepository,sharedTarget} from './repository.mjs';
 import {scanPublicWorld} from './scan-client.mjs';
 import {readSessionToken,saveSessionToken} from './session-token.mjs';
-import {standalone} from './export.mjs';
 import featured from './runtime/hero.mjs';
 import {afterPaint,previewLoop,workerTour} from './preview.mjs';
 const $=id=>document.getElementById(id);
@@ -70,12 +69,15 @@ function mount(world,palette,lore=null,scanNotesInHeader=false,deferInitialPaint
   const next=window.RepoQuest.mount({world,theme:palette,root:host,lore,scanNotesInHeader,deferInitialPaint});
   closeWorld();replace(game,host);controller=next;currentWorld=world;
 }
+function offlineParts(){
+  return Promise.all([import('./runtime/pack.mjs'),import('./export.mjs')]);
+}
 function showSession(){
   // Game chrome is hidden on the landing page. Its stylesheet can download
   // without blocking that first paint, then apply when the visitor enters.
   $('world-style').media='all';
   // Warm the offline export only for players, never on the atlas landing page.
-  import('./runtime/pack.mjs').catch(()=>{});
+  offlineParts().catch(()=>{});
   showcase.hidden=true;session.hidden=false;
   (controller.canvas||title).focus({preventScroll:true});session.scrollIntoView({block:'start'});
 }
@@ -130,7 +132,7 @@ $('download').addEventListener('click',async()=>{
   if(!currentWorld)return;
   try{
     const world=currentWorld,palette=controller?.getState().theme||theme.value;
-    const {default:assets}=await import('./runtime/pack.mjs');
+    const [{default:assets},{standalone}]=await offlineParts();
     const html=standalone(world,palette,assets);
     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
     const anchor=document.createElement('a');anchor.download=world.repo.name+'-quest.html';
@@ -241,8 +243,10 @@ async function openWorld(value, target=null, picked=false){
         if(watching)work.scrollIntoView({block:'nearest',behavior:'instant'});
       }catch{/* An optional still must never break the verified playable result. */}finally{image?.close();}
     }
+    // A first visit can use a verified partial map on a late quota refusal.
+    // A failed replacement must leave the playable session and its URL alone.
     const scanned=await scanPublicWorld(target?.inputValue||target?.repository||value,{signal:scanJob.signal,revision:target?.revision||null,
-      ref:target?.ref||null,path:target?.path||null,token,progress:reportProgress,resolved:value=>{scope=value},preview:drawSurvey,palette:theme.value});
+      ref:target?.ref||null,path:target?.path||null,token,allowPartialOnQuota:!currentWorld,progress:reportProgress,resolved:value=>{scope=value},preview:drawSurvey,palette:theme.value});
     showSurvey=false;
     const canonical=scope.repository||repository;
     const github={repository:canonical,kind:'scan',...(scope.ref?{sourceRef:scope.ref}:{}),...(scope.path?{sourcePath:scope.path}:{})};
@@ -256,7 +260,8 @@ async function openWorld(value, target=null, picked=false){
     const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==LIMIT_WARNING);
     if(warnings.length)readout.textContent += ' '+warnings.join(' ');
     setRoute(canonical,world.repo.commit,scope,target?.file);nameWorld(canonical);
-    status.textContent='World ready. Use the arrow keys or touch controls to walk.';enterShared(target);
+    const limited=warnings.find(w=>w.startsWith('GitHub limited '));
+    status.textContent=limited?'Partial world. '+limited:'World ready. Use the arrow keys or touch controls to walk.';enterShared(target);
   }catch(err){
     status.textContent=job.signal.aborted?'Scan cancelled.':err.message||'Unable to open this repository.';
     // Collapse the loading panel before positioning the field and countdown.

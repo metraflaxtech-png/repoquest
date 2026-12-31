@@ -116,7 +116,7 @@ class PinnedClick:
         if method != 'GET': return False
         body = None
         if url == self.API:
-            body = {'name': 'click', 'private': False, 'default_branch': 'main',
+            body = {'name': 'click', 'full_name': 'pallets/click', 'private': False, 'default_branch': 'main',
                     'size': sum(r['size'] for r in self.files.values()) // 1024}
         elif url == self.API + '/commits?sha=main&per_page=1':
             body = [{'sha': self.commit, 'commit': {'tree': {'sha': self.tree}}}]

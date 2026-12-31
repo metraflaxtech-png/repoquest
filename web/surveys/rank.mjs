@@ -3,10 +3,10 @@
 import { rankNeighborhoods } from './neighborhoods.mjs';
 import { eligible, compare, directory, lex, importResolver } from '../scan-facts.mjs';
 
-export const config=p=>/(^|\/)(?:package\.json|[tj]sconfig(?:\.[\w-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$/.test(p);
+export const config=p=>/(^|\/)(?:package\.json|[tj]sconfig(?:[.-][\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$/.test(p);
 const implementation=p=>!/(?:^|\/)(?:zz_generated\.|generated\.|.*\.pb\.go$|doc\.go$)/.test(p);
 
-function imports(sources) {
+export function imports(sources,tree=new Set(sources.keys())) {
   const rows=[],facts=new Map();
   for(const [path,syntax] of sources){
     const language=eligible(path);
@@ -14,7 +14,7 @@ function imports(sources) {
     rows.push({path,language,symbols:[]});
     facts.set(path,lex(syntax,language));
   }
-  const resolve=importResolver(rows,facts,new Set(sources.keys()));
+  const resolve=importResolver(rows,facts,tree);
   const graph=new Map();
   for(const row of rows)graph.set(row.path,[...resolve(row)].filter(p=>p!==row.path));
   return graph;

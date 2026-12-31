@@ -19,13 +19,17 @@
 <meta name="twitter:image" content="https://metraflaxtech-png.github.io/repoquest/social-preview.png">
 <meta name="twitter:image:alt" content="A playable pixel-art map of the RepoQuest repository.">
 <link rel="icon" href="./mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css">
-<link rel="modulepreload" href="./runtime/hero.mjs">
-<link id="world-style" rel="stylesheet" href="./runtime/engine.css" media="print">
 <script type="module" src="./app.mjs"></script>
+<link rel="modulepreload" href="./runtime/hero.mjs">
+<link rel="modulepreload" href="./repository.mjs">
+<link rel="modulepreload" href="./scan-client.mjs">
+<link rel="modulepreload" href="./session-token.mjs">
+<link rel="modulepreload" href="./preview.mjs">
+<link id="world-style" rel="stylesheet" href="./runtime/engine.css" media="print">
 </head><body>
 <a class="skip" href="#repository">Skip to world builder</a>
 <header class="top"><div class="wrap nav"><a class="brand" href="./"><img width="32" height="32" src="./mark.svg" alt="">RepoQuest</a>
-<nav aria-label="Main"><a href="#gallery">World shelf</a><a href="https://github.com/metraflaxtech-png/repoquest">Source <span aria-hidden="true">↗</span></a></nav></div></header>
+<nav aria-label="Main"><a href="#gallery">World shelf</a><a href="https://github.com/metraflaxtech-png/repoquest">Source <span class="arrow external" aria-hidden="true"></span></a></nav></div></header>
 <main class="wrap">
 <section class="hero" aria-labelledby="title">
 <div class="hero-mast"><p class="eyebrow"><span class="square"></span> THE INTERACTIVE FIELD ATLAS</p>
@@ -33,7 +37,7 @@
 <div id="showcase" class="showcase" aria-busy="true">
 <button type="button" id="enter-preview" class="preview-stage" disabled aria-label="Play this world">
 <canvas id="preview-scene" width="384" height="216" aria-hidden="true"></canvas>
-<span class="preview-cta" aria-hidden="true">Play this world <b>↗</b></span></button>
+<span class="preview-cta" aria-hidden="true">Play this world <b class="arrow external"></b></span></button>
 <div class="preview-bar"><span><b id="preview-name">Opening world…</b> <span id="preview-meta"></span></span>
 <button id="preview-motion" type="button" class="motion" disabled aria-label="Pause preview">Pause preview</button></div>
 </div>
@@ -42,8 +46,8 @@
 <div class="builder"><p class="eyebrow">BUILD YOUR OWN FIELD ATLAS</p>
 <form id="scan-form">
 <label for="repository">Paste any GitHub repo</label>
-<div class="input-row"><input id="repository" name="repository" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="4096" placeholder="owner/repo or GitHub URL" aria-describedby="limits">
-<button class="primary" type="submit" id="launch">Build world <span aria-hidden="true">→</span></button></div>
+<div class="input-row"><input id="repository" name="repository" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="4096" placeholder="owner/repo or GitHub URL" aria-describedby="limits">
+<button class="primary" type="submit" id="launch">Build world <span class="arrow" aria-hidden="true"></span></button></div>
 <section class="scan-work" id="scan-work" aria-labelledby="scan-heading" hidden>
 <div class="work-head"><div><p class="eyebrow">FIELD SURVEY</p><h2 id="scan-heading" aria-live="polite">Opening world</h2></div><button id="cancel" type="button" hidden>Cancel scan</button></div>
 <div class="meter"><progress id="scan-progress" aria-label="World build progress" max="4" hidden></progress></div>
@@ -52,7 +56,7 @@
 </section>
 <nav class="examples" aria-label="Example repositories"><span>Try a world</span>
 <a href="?repo=pallets/click">Click</a><a href="?repo=expressjs/express">Express</a><a href="?repo=BurntSushi/ripgrep">ripgrep</a><a href="?repo=psf/requests">Requests</a><button type="button" id="random-repo">Random famous repo</button></nav>
-<div class="toolrow"><label class="theme-label" for="theme">Palette</label><select id="theme"><option value="overworld">Overworld</option><option value="night">Night</option><option value="autumn">Autumn</option></select><span class="divider"></span><a href="#gallery">Play a prebuilt world ↓</a></div>
+<div class="toolrow"><label class="theme-label" for="theme">Palette</label><select id="theme"><option value="overworld">Overworld</option><option value="night">Night</option><option value="autumn">Autumn</option></select><span class="divider"></span><a href="#gallery">Play a prebuilt world <span class="arrow down" aria-hidden="true"></span></a></div>
 <p id="limits" class="fine">The browser maps up to 80 files from one pinned public revision (128 KiB per file or prefix, 2 MiB total). Large repositories use a bounded tree sample. History is not fetched.</p>
 <details class="scan-token"><summary>Optional GitHub token</summary>
 <label for="scan-token">Personal access token</label><div class="token-row"><input id="scan-token" type="password" autocomplete="off" spellcheck="false" maxlength="512" aria-describedby="token-policy"><button type="button" class="secondary" id="clear-token">Clear token</button></div>

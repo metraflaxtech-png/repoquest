@@ -19,10 +19,11 @@ def check_assets(root):
         raise ValueError("expected a single versioned site asset namespace")
     folder = root / folders.pop()
     required = {"app.mjs", "site.css", "mark.svg",
-                "runtime/engine.css", "runtime/hero.mjs"}
+                "runtime/engine.css", "runtime/hero.mjs", "repository.mjs",
+                "scan-client.mjs", "session-token.mjs", "preview.mjs"}
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
-    assets = required | {"preview-worker.mjs", "github.mjs", "scan.mjs", "scan-facts.mjs", "import-roots.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/engine.js", "runtime/pack.mjs"}
+    assets = required | {"preview-worker.mjs", "github.mjs", "scan.mjs", "scan-facts.mjs", "import-roots.mjs", "rank.mjs", "scan-worker.mjs", "export.mjs", "runtime/engine.js", "runtime/pack.mjs"}
     # Only ship the public manifest and revision-keyed indexes. Check the
     # staged inventory against the source so a missing copy cannot go unnoticed.
     source = Path(__file__).resolve().parents[2] / "web" / "surveys"
@@ -45,6 +46,12 @@ def check_assets(root):
             continue
         code = src.read_text("utf-8")
         imports = re.findall(r"^\s*import(?:[^\n;]*?\sfrom)?\s+['\"]([^'\"]+)['\"]", code, re.M)
+        if asset == "app.mjs":
+            # Start all direct imports with the entry point. Workers and
+            # the offline export belong to their own, later requests.
+            hints = re.findall(r'<link rel="modulepreload" href="\./' + folder.name + r'/([^"]+)"', page)
+            if sorted("./" + name for name in hints) != sorted(imports):
+                raise ValueError("module preloads do not match the app's startup imports")
         imports += re.findall(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)", code)
         # Worker module URLs are loaded by their owning module, not by
         # a main-thread modulepreload. They must use the same namespace.

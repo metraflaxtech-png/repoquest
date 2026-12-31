@@ -9,10 +9,10 @@ export const surveys=[
   },
   {
     "repository": "microsoft/vscode",
-    "commit": "2408febaae5dc4518a9a6a7fa1d6a3c49c7363e6",
-    "tree": "4bf860f8202ffea0e1c4c26944ea65df650b839d",
-    "digest": "0907b611fb9e96838d0cb122adb6a4f9e7421f09d2ff7360be8858cd6f6ecdd0",
-    "decoded": "1c99b5b0e774e320246702a22e1cbebfd05f22988d65c6837f795440fec47f08"
+    "commit": "2b340e82846db589c2575b1aee8aa9edb49c1479",
+    "tree": "48ee1f1f77e82a04ed5fde4e53ba770cc4a7396f",
+    "digest": "24fe6dd48ad4e2a791180c53a17a0fba796bd49a14047978713b3bd1bdc02809",
+    "decoded": "246e98b0db38dd012a77643435e886da91c8f418464f5123c1c2b02257293f35"
   },
   {
     "repository": "django/django",
@@ -22,25 +22,53 @@ export const surveys=[
     "decoded": "6ad01679b7e6adbe46c078957aee6f91b6ace3508ee861460055aa9f361927c7"
   },
   {
+    "repository": "golang/go",
+    "commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
+    "tree": "cadd61f0ef180d25f9300b5769696e863a194653",
+    "digest": "5263db26f3a11d09dbf7cabf1cf9e23edd112e5f992faed9bd163e429c735cbd",
+    "decoded": "eabd61e485f12172ef03bbc95c5cf9b0e03ed8fb14169fd1ef4374b1f47fd036"
+  },
+  {
     "repository": "react/react",
     "commit": "599f5cd016e136d27f191af4312be13d20284397",
     "tree": "e5aea473f87d3719e8ef9d2f7e65a4113dfca591",
-    "digest": "a677a8e22d08ba65f67627b794e4b892d35c5101bae4eba061b9042538b72851",
-    "decoded": "076b7eddbc8e60ed4ca9b58424608a1a5f65a1bf86a1a03bce4e12e1ac166f8f"
+    "digest": "c7614b00bb295a049eea79e6c06a12fa1fbef41a399d95dcc23986c9c44b4394",
+    "decoded": "d970dc6c8a143da6bd3cb767a13f2c94f75611005192294e8e78d063fe814fcc"
   },
   {
     "repository": "kubernetes/kubernetes",
     "commit": "5ef17c6b4a149a2794e53b2951490948ed3f6135",
     "tree": "dd1fbcaac1872caf090e8e6ef7a67a736529fc5b",
-    "digest": "d05e6205d0e0cb9e0d9fd860b227d88066e43325b7c8535eb0787b6d5842131d",
-    "decoded": "485953591580949a833ff775c2b68e4aff90f48a464da266e3b5b3f1f530fad3"
+    "digest": "281d9192697610365e98626adad747c421179fd9daf6d8c3ccf2ea6edb84aa0b",
+    "decoded": "3a50feb2aafd2548be27b4814351715cd234369f0b6eb04f41f3ccdd4ce2b9bb"
   },
   {
     "repository": "vercel/next.js",
-    "commit": "63358c8c38c4593efb5c4f3bae92b0550f611c24",
-    "tree": "c1beba1e496ad6284d86d1200d0a3a48ea94b0a1",
-    "digest": "17a6651e61b8bbd4e076f672446d6e6cc1815c1be259d87cc47f703c38e1eb8d",
-    "decoded": "14f3eac3e92f98ec43906f94187de04c98e6cde7aab351e689189ad6219c6081"
+    "commit": "79f98abfd939604c135813443611706605669e6c",
+    "tree": "c02503641935b04fcd3582c04c372a206bcf121b",
+    "digest": "5396afaebe739235b714af1ad21c13e0cd91307baa7ded58e523d64d954390fd",
+    "decoded": "f36a8a4b5d70eaae2b69cfe3ade7e1e3fbbe022b6e3ec1ad0d6f91c1576fa99c"
+  },
+  {
+    "repository": "microsoft/TypeScript",
+    "commit": "89f33179f4362995cc4a9d523e49493f52127b31",
+    "tree": "9759cb4d3b9a8f2622d22ef93b9c86e771d55b71",
+    "digest": "60760ca9b5ff2569eeb8a2d027d3a2b1d12c212ac82a35100233bbfd11d7bac5",
+    "decoded": "2db26e97eec65d271bfa7092da728f77dbf6fd25179abb59a142950d240a6fc7"
+  },
+  {
+    "repository": "nodejs/node",
+    "commit": "997494d80c8513290627b6ed54cafb3ebf9c4593",
+    "tree": "801c5645ff0cfced31175c3b48e2645f14800739",
+    "digest": "f15124bbf20202b271d1f490a81ddad72ecfcb5c507038e857c31dec42b35028",
+    "decoded": "643a9e533d5730e33ac774b83093c8caeba009233a3fe72dfc757c4e11c82a42"
+  },
+  {
+    "repository": "angular/angular",
+    "commit": "cc84d0dcd204001988a4ff0214d71c4066f46199",
+    "tree": "99113f3f1e6ce4e8a4585c3120df9ae067748ca2",
+    "digest": "2b57dbe531e0c442ebe0227a8787daf980b4c9ceed561d414cbd79cf2ef62431",
+    "decoded": "5ca0804ed8abb025d6734af59856a4f834873b99371e7391d57127e49c5bb557"
   },
   {
     "repository": "torvalds/linux",

@@ -5,7 +5,8 @@
     "repo": "metraflaxtech-png/repoquest",
     "commit": "738df62d1988b6516fd09567cfff207db0d07061",
     "files": 66,
-    "regions": 7
+    "regions": 7,
+    "palette": "Mangrove Delta"
   },
   {
     "title": "Branchweft",
@@ -13,7 +14,8 @@
     "repo": "metraflaxtech-png/branchweft",
     "commit": "41793c68bdce3014418cc651a5c68e8bec60ff6b",
     "files": 57,
-    "regions": 6
+    "regions": 6,
+    "palette": "Amethyst Vale"
   },
   {
     "title": "Click",
@@ -21,7 +23,8 @@
     "repo": "pallets/click",
     "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
     "files": 80,
-    "regions": 2
+    "regions": 2,
+    "palette": "Cirrus Heights"
   },
   {
     "title": "Giget",
@@ -29,7 +32,8 @@
     "repo": "unjs/giget",
     "commit": "6c7b1abae564fcbe763cc8dc40fd8551af33a79c",
     "files": 32,
-    "regions": 5
+    "regions": 5,
+    "palette": "Jade Terraces"
   },
   {
     "title": "LSD",
@@ -37,7 +41,8 @@
     "repo": "lsd-rs/lsd",
     "commit": "84aee403b2317a18a43bf90c3899ce3091328a41",
     "files": 73,
-    "regions": 6
+    "regions": 6,
+    "palette": "Ember Mesa"
   },
   {
     "title": "Color",
@@ -45,7 +50,8 @@
     "repo": "gookit/color",
     "commit": "b028d68fa41aceb74e2fc8bcb22ec9efa5ef7efc",
     "files": 79,
-    "regions": 4
+    "regions": 4,
+    "palette": "Indigo Quays"
   },
   {
     "title": "Pipenv",
@@ -53,7 +59,8 @@
     "repo": "pypa/pipenv",
     "commit": "a42928b23e8edaa7c45122162ca3bb06467e8572",
     "files": 972,
-    "regions": 10
+    "regions": 10,
+    "palette": "Saffron Steppe"
   },
   {
     "title": "pytest-xdist",
@@ -61,6 +68,7 @@
     "repo": "pytest-dev/pytest-xdist",
     "commit": "a0764f3e6c86183a5549b040295ba0e8b326e087",
     "files": 62,
-    "regions": 7
+    "regions": 7,
+    "palette": "Frostbound Range"
   }
 ]

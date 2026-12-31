@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click의 실제 수호자 대결</strong><br><img src="media/boss.webp" width="800" alt="오답은 방패에 막히고 서로 다른 세 문제를 맞히면 승리"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">v1.3.5 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.6/demo.mp4">v1.3.6 투어 보기 (MP4)</a> · <a href="#demo">로컬에서 데모 실행</a></p>
 
 <a id="quickstart"></a>
 

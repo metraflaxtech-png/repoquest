@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click 中真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对三种不同的问题后获胜"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">观看 v1.3.5 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.6/demo.mp4">观看 v1.3.6 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
 
 <a id="quickstart"></a>
 

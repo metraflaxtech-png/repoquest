@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {clearWorldCache,scanGitHub} from '../web/github.mjs';
-import {browserReadPlan} from '../web/rank.mjs';
+import {browserDistricts,browserReadPlan,coreAreas,isSupportPath} from '../web/rank.mjs';
 import * as core from '../web/scan.mjs';
 
 const inventory=(areas,n=35)=>areas.flatMap(dir=>Array.from({length:n},(_,i)=>
@@ -107,8 +107,7 @@ test('paste: a mid-scan cutoff cannot turn the fastest subtree into the map',{ti
 
 for(const [name,dirs] of [
   ['command workspace',['cmd/one','cmd/two','pkg/core','pkg/api','staging/src/local/a','staging/src/local/b','plugin/auth']],
-  ['package workspace',['packages/a','packages/b','compiler/core','scripts/src','fixtures/dom/src']],
-  ['layered editor',['src/vs/base','src/vs/editor','src/vs/platform','src/vs/workbench','extensions/git','cli/lib','test/automation/src']]
+  ['package workspace',['packages/a','packages/b','compiler/core','services/src','render/dom/src']]
 ]){
   test(name+': ranked implementation hints cannot override any physical ancestor',()=>{
     const files=inventory(dirs),weights=new Map(files.map((p,i)=>[p,255-Math.min(250,i)]));
@@ -118,7 +117,6 @@ for(const [name,dirs] of [
     assert.equal(paths.length,80);assert.deepEqual(make([...files].reverse()).planBatch(80),paths);
     for(let i=0;i<80;i+=4)assert.equal(new Set(paths.slice(i,i+4).map(p=>p.split('/')[0])).size,4);
     inspect(paths,roots);
-    if(dirs.includes('src/vs/base'))for(const d of dirs.slice(0,4))assert.ok(paths.some(p=>p.startsWith(d+'/')),d);
     const received=paths.filter((p,i)=>i<55||!p.startsWith(roots.at(-1)+'/'));
     const sample=plan.balance(new Map(received.map(p=>[p,Buffer.alloc(1)])));
     assert.ok(sample.size<received.length&&sample.size>=52);inspect([...sample.keys()],roots);
@@ -266,4 +264,129 @@ test('completed metadata is not proof that a listed but unavailable source area 
     {incomplete:true,completedRoots:roots});
   assert.equal(plan.blocked,true);
   assert.deepEqual(plan.planBatch(80),[]);
+});
+
+test('support folders are classified at every depth without mistaking similarly named source',()=>{
+  const support=['test','tests','__tests__','spec','specs','e2e','fixture','fixtures','testdata',
+    'bench','benchmark','benchmarks','script','scripts','tool','tools','example','examples',
+    'doc','docs','demo','demos','automation','unit-tests','testing','__fixtures__','benches',
+    'samples','tutorials','documentation','testkit','testutil','testutils','testcases','testenv','mocks'];
+  const source=['src','lib','app','core','runtime','browser','compiler','kernel','internal',
+    'contest','inspector','specification','desktop','example.org','testament','document','toolkit'];
+  for(const [names,expected] of [[support,true],[source,false]])for(const name of names){
+    assert.equal(isSupportPath(name+'/'),expected,name);
+    assert.equal(isSupportPath('packages/view/'+name.toUpperCase()+'/src/entry.ts'),expected,name);
+  }
+  for(const file of ['request_test.go','parse.spec.ts','test_maps.py','bench_list.js','time.benchmark.rs'])
+    assert.ok(isSupportPath('src/lib/'+file),file);
+});
+
+test('support folders share one allowance, extended only when real source runs short',()=>{
+  const extras=inventory(['scripts/src','fixtures/dom/src','src/lib/spec','test/automation','tools/build']);
+  for(const n of [20,18,17]){
+    const code=inventory(['src/a','src/b','src/c','src/d'],n),files=[...extras,...code];
+    const hints=new Map(files.map(p=>[p,extras.includes(p)?255:1]));
+    const plan=browserReadPlan(files,'atlas',80,()=>true,null,()=>123,null,false,{hints});
+    const paths=plan.planBatch(80);
+    assert.equal(paths.length,80);
+    assert.equal(paths.filter(isSupportPath).length,80-code.length);
+    assert.ok(code.every(p=>paths.includes(p)));
+    assert.deepEqual([...plan.balance(new Map(paths.map(p=>[p,1]))).keys()],paths);
+  }
+});
+
+test('a dominant application keeps its core branches under adversarial survey weights',()=>{
+  const layers=['base','editor','platform','workbench'].map(d=>'src/vs/'+d);
+  const code=inventory(layers.map(d=>d+'/browser/services'),60);
+  const side=inventory(['extensions/git','cli/lib','plugin/transforms']);
+  const extras=inventory(['test/automation/src','tools','src/vs/editor/test','examples','scripts/src']);
+  const files=[...extras,...side,...code];
+  const weights=new Map(files.map(p=>[p,code.includes(p)?1:255]));
+  for(const hints of [null,weights]){
+    const make=list=>browserReadPlan(list,'atlas',80,()=>true,null,()=>1024,null,false,{hints});
+    const plan=make(files),paths=plan.planBatch(80);
+    assert.equal(paths.length,80);
+    assert.deepEqual(paths,make([...files].reverse()).planBatch(80));
+    assert.ok(paths.filter(p=>p.startsWith('src/vs/')).length>=50);
+    assert.ok(!paths.some(isSupportPath));
+    for(const layer of layers){
+      const count=paths.filter(p=>p.startsWith(layer+'/')).length;
+      assert.ok(count>=4&&count<=20,layer+': '+count);
+    }
+    for(const [p] of plan.balance(new Map(paths.map(p=>[p,1]))))assert.ok(!isSupportPath(p));
+  }
+});
+
+test('split the main package and the dominant nested implementation without dropping module manifests',()=>{
+  const groups=['api/async','parser','runtime','server'];
+  const packageDirs=groups.map(d=>'packages/atlas/src/'+d),toolchain=groups.map(d=>'toolchain/internal/'+d);
+  const manifests=['src/go.mod','toolchain/go.mod'];
+  const files=[...manifests,...inventory(packageDirs),...inventory(toolchain,100),
+    ...inventory(['packages/theme','packages/components','packages/widgets','packages/ui']),
+    ...inventory(['toolchain/parser','toolchain/misc','toolchain/commands'],5)];
+  const hints=new Map(files.map(p=>[p,manifests.includes(p)?255:p.startsWith('packages/atlas/')?200:1]));
+  const areas=coreAreas(files,'studio/Atlas');
+  for(const p of files){
+    if(p.startsWith('packages/atlas/src/'))assert.equal(areas.get(p),p.split('/').slice(0,4).join('/'));
+    if(p.startsWith('toolchain/internal/'))assert.equal(areas.get(p),p.split('/').slice(0,3).join('/'));
+  }
+  const plan=browserReadPlan(files,'Atlas',80,()=>true,null,()=>2000,null,false,{hints});
+  const paths=plan.planBatch(80);
+  assert.equal(paths.length,80);
+  for(const p of manifests)assert.ok(paths.includes(p),p);
+  for(const folder of [...packageDirs,...toolchain]){
+    const prefix=folder.split('/async')[0]+'/';
+    assert.ok(paths.filter(p=>p.startsWith(prefix)).length<=20,prefix);
+  }
+});
+
+test('a minority package cannot turn each of its source folders into a new quota',()=>{
+  const dense=inventory(['a','b','c','d'].map(d=>'packages/core/src/'+d),30);
+  const rest=['packages/theme','packages/ui','packages/views'];
+  const full=[...dense,...inventory(rest,80)],hints=new Map(dense.map(p=>[p,255]));
+  const areas=coreAreas(full,'atlas');
+  assert.ok(dense.every(p=>areas.get(p)==='packages/core'));
+  const plan=browserReadPlan(full,'atlas',80,()=>true,null,()=>2100,null,false,{hints});
+  const paths=plan.planBatch(80);
+  assert.equal(paths.length,80);
+  for(const folder of ['packages/core',...rest])
+    assert.equal(paths.filter(p=>p.startsWith(folder+'/')).length,20,folder);
+});
+
+test('a broad standard library does not turn each one-file module into a separate district',()=>{
+  const dirs=(n,stem)=>Array.from({length:n},(_,i)=>'src/'+stem+i);
+  const paths=[...inventory(dirs(4,'app'),14),...inventory(dirs(4,'module'),2),...inventory(dirs(16,'leaf'),1)];
+  const districts=browserDistricts(paths.map(path=>({path})),'atlas');
+  assert.ok(districts.length<=16,districts.length+' districts');
+  assert.deepEqual(districts.flatMap(d=>d.paths).sort(),paths.sort());
+  for(const d of districts){
+    assert.ok(d.paths.length<=20);
+    assert.ok(d.paths.every(p=>p.startsWith(d.name+'/')));
+  }
+});
+
+test('paste: an unindexed dominant source tree fills the map before support reads',async()=>{
+  clearWorldCache();
+  const api='https://api.github.com/repos/fixture/atlas',commit='4'.repeat(40),sha='5'.repeat(40);
+  const raw='https://raw.githubusercontent.com/fixture/atlas/'+commit+'/';
+  const dirs=['layout','paint','navigation','services'].map(d=>'project/app/src/'+d);
+  const code=inventory(dirs),extras=inventory(['scripts/src','fixtures/app/src','project/app/src/paint/test','tools']);
+  const body=Buffer.from("import './index.js';\nexport const data=1;\n");
+  const oid=createHash('sha1').update('blob '+body.length+'\0').update(body).digest('hex');
+  const rows=[...extras,...code].map(path=>({path,type:'blob',mode:'100644',sha:oid,size:body.length}));
+  const reads=[];
+  const fetcher=async url=>{
+    if(url===api)return Response.json({name:'atlas',private:false,default_branch:'main',size:1000});
+    if(url.startsWith(api+'/commits?'))return Response.json([{sha:commit,commit:{tree:{sha}}}]);
+    if(url.startsWith(api+'/git/trees/'))return Response.json({sha,tree:rows,truncated:false});
+    assert.ok(url.startsWith(raw));reads.push(decodeURIComponent(url.slice(raw.length)));
+    return new Response(body);
+  };
+  const world=await scanGitHub('fixture/atlas',{core,fetcher});
+  const paths=world.files.map(f=>f.path);
+  assert.equal(paths.length,80);assert.equal(reads.length,80);
+  assert.deepEqual(paths,[...reads].sort());
+  assert.ok(!reads.some(isSupportPath));
+  for(const dir of dirs)assert.equal(paths.filter(p=>p.startsWith(dir+'/')).length,20);
+  assert.ok(world.files.flatMap(f=>f.imports).length>=76);
 });

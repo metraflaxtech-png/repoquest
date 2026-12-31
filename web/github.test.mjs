@@ -1245,3 +1245,83 @@ for(const blocked of [false,true])test('a broad source tree cannot hide its '+(b
     for(const name of families)assert.equal(world.files.filter(f=>f.path.startsWith(name+'/')).length,20);
   }
 });
+
+test('unindexed large roots use shallow sibling envelopes instead of a monolithic transfer',async()=>{
+  clearWorldCache();
+  const src=blob(42),areas=['engine','network','runtime','storage','render','worker'];
+  const body=raw("import './unit0.js';\nexport function run(){}\n"),sha=gitID(body);
+  const dir=(path,sha)=>({path,type:'tree',mode:'040000',sha});
+  const children=areas.map((p,i)=>dir(p,blob(100+i)));
+  const tree=(sha,tree)=>Response.json({sha,tree,truncated:false},{headers:{'x-ratelimit-remaining':'42'}});
+  const active=new Set(),requests=[],reads=[];
+  let peak=0;
+  const {fetcher}=network({meta:{name:'map',private:false,default_branch:'trunk/v1',size:900000},
+    intercept:async url=>{
+      if(url===P)return Response.json({name:'map',private:false,default_branch:'trunk/v1',size:900000});
+      if(url.startsWith(P+'/commits?'))return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+      if(url.startsWith('https://raw.')){reads.push(url);return new Response(body)}
+      requests.push(url);
+      if(url===P+'/git/trees/'+TREE)return tree(TREE,[dir('src',src),dir('scripts',blob(43)),dir('tools',blob(44))]);
+      if(url===P+'/git/trees/'+src)return tree(src,[...children,dir('e2e',blob(45)),dir('bench',blob(46))]);
+      const area=children.find(d=>url===P+'/git/trees/'+d.sha+'?recursive=1');
+      if(!area)throw Error('Unexpected recursive or support listing '+url);
+      active.add(area.path);peak=Math.max(peak,active.size);
+      await new Promise(resolve=>setImmediate(resolve));active.delete(area.path);
+      return tree(area.sha,Array.from({length:25},(_,i)=>({path:'unit'+i+'.js',type:'blob',mode:'100644',sha,size:body.length})));
+    }});
+  const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.files.length,80);
+  assert.ok(requests.length<=8&&peak>=4,'independent core areas share one bounded window');
+  assert.equal(new Set(reads).size,80);
+  for(const name of areas)assert.ok(world.files.filter(f=>f.path.startsWith('src/'+name+'/')).length<=20);
+  assert.ok(world.files.every(f=>areas.includes(f.path.split('/')[1])));
+});
+
+test('late rate limits keep only verified paths with retry guidance, without caching or retries',async()=>{
+  clearWorldCache();
+  const files=inventory([24,24,24,24]),regular=network({files});
+  let reads=0,stopped=false;
+  const fetcher=async(url,opts)=>{
+    assert.equal(stopped,false,'no retries or further origin requests');
+    if(url.startsWith('https://raw.')&&++reads===32){
+      stopped=true;return new Response(null,{status:429,headers:{'retry-after':'120'}});
+    }
+    return regular.fetcher(url,opts);
+  };
+  const world=await scanGitHub('org/map',{core,fetcher,limits:{concurrency:1}});
+  assert.ok(world.files.length>=8&&world.files.length<=31);
+  assert.ok(world.files.every(f=>f.scanned_bytes!==0));
+  assert.ok(world.repo.truncated);
+  assert.match(world.warnings.join(' '),/GitHub limited anonymous.*2 min/);
+  reads=0;stopped=false;
+  await assert.rejects(scanGitHub('org/map',{core,fetcher,limits:{concurrency:1},allowPartialOnQuota:false}),
+    e=>e.name==='RateLimitError'&&e.retryAt>Date.now());
+  assert.equal(reads,32);
+  const retry=network({files});
+  assert.equal((await scanGitHub('org/map',{core,fetcher:retry.fetcher,limits:{concurrency:1}})).files.length,80);
+});
+
+test('a disconnected source transport cannot erase a verified inventory or cache missing symbols',async()=>{
+  const files=inventory([24,24,24,24]),survey=pinnedIndex(files);
+  const meta={name:'map',full_name:'org/map',private:false,default_branch:'trunk/v1',size:300000};
+  for(const error of ['offline','stream']){
+    clearWorldCache();
+    let reads=0;
+    const net=network({files,meta,intercept:url=>{
+      if(!url.startsWith('https://raw.')||++reads<=10)return;
+      if(error==='offline')throw new TypeError('offline');
+      return new Response(new ReadableStream({start(c){c.error(new TypeError('disconnected'));}}));
+    }});
+    const options={core,survey,limits:{concurrency:1}};
+    const partial=await scanGitHub('org/map',{...options,fetcher:net.fetcher});
+    assert.equal(reads,11);assert.equal(partial.files.length,80);
+    assert.equal(partial.files.filter(f=>f.symbols.length).length,10);
+    assert.match(partial.warnings.join(' '),/connection dropped/);
+    const retry=network({files,meta});
+    const complete=await scanGitHub('org/map',{...options,fetcher:retry.fetcher});
+    assert.equal(complete.files.filter(f=>f.symbols.length).length,80);
+    assert.deepEqual(partial.files.map(f=>[f.path,f.imports]),complete.files.map(f=>[f.path,f.imports]));
+    assert.deepEqual(partial.repo.extension_bytes,complete.repo.extension_bytes);
+    assert.deepEqual(partial.repo.extension_bytes,[['.js',Object.values(files).reduce((n,s)=>n+raw(s).length,0)]]);
+  }
+});
