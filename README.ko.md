@@ -216,4 +216,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 호스팅된 데모는 익명의 JavaScript 오류를 Sentry로 보고합니다. 명령줄 도구와 RepoQuest가 생성하는 파일은 아무것도 전송하지 않습니다.
 
+<div align="center">
+<a href="https://sentry.io/for/open-source/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/sentry-wordmark-dark-theme.svg"><source media="(prefers-color-scheme: light)" srcset="media/sentry-wordmark-light-theme.svg"><img alt="Sentry" src="media/sentry-wordmark-light-theme.svg" width="122" height="27"></picture></a>
+
 호스팅된 데모의 오류 모니터링은 [Sentry for Open Source](https://sentry.io/for/open-source/)에서 제공합니다.
+
+</div>

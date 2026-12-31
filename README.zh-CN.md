@@ -216,4 +216,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 在线演示会将匿名的 JavaScript 错误报告给 Sentry。命令行工具和 RepoQuest 生成的文件不会发送任何数据。
 
+<div align="center">
+<a href="https://sentry.io/for/open-source/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/sentry-wordmark-dark-theme.svg"><source media="(prefers-color-scheme: light)" srcset="media/sentry-wordmark-light-theme.svg"><img alt="Sentry" src="media/sentry-wordmark-light-theme.svg" width="122" height="27"></picture></a>
+
 在线演示的错误监控由 [Sentry for Open Source](https://sentry.io/for/open-source/) 提供。
+
+</div>

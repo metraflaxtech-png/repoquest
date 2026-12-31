@@ -216,4 +216,9 @@ Each point is a checked public GitHub count, not an install or usage metric. [Gi
 
 The hosted demo reports anonymous JavaScript errors to Sentry. The command-line tool and the files RepoQuest generates send nothing.
 
+<div align="center">
+<a href="https://sentry.io/for/open-source/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/sentry-wordmark-dark-theme.svg"><source media="(prefers-color-scheme: light)" srcset="media/sentry-wordmark-light-theme.svg"><img alt="Sentry" src="media/sentry-wordmark-light-theme.svg" width="122" height="27"></picture></a>
+
 Error monitoring for the hosted demo is provided by [Sentry for Open Source](https://sentry.io/for/open-source/).
+
+</div>
