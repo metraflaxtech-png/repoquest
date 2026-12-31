@@ -75,7 +75,9 @@ export function scan(records,{name='repository',commit=null,maxFiles=1000,maxByt
   }
   // An unread tree path can rule out an ambiguous import, but cannot
   // supply an edge in either direction without observed source evidence.
-  const observedFiles=files.filter(({path:p})=>data.get(p)||indexedFacts.get(p)?.scannedBytes);
+  // A partial read can also end before its first complete line. Distinguish
+  // it from a verified empty file, which is a valid import target.
+  const observedFiles=files.filter(row=>row.scanned_bytes!==0);
   const limited=edges(observedFiles,source,new Set(knownPaths??data.keys()));
   for(const row of files)for(const other of row.imports)byPath.get(other).imported_by.push(row.path);
   name=strip(String(name));if(!name||[...name].length>200||/[\x00-\x1f\x7f/@\\:\uD800-\uDFFF]/u.test(name))name='repository';
