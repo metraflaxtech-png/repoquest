@@ -1,5 +1,5 @@
 // Language palettes, building roles and deterministic keeper costumes.
-import { leaf, noise } from './shared.mjs';
+import { hash, leaf, noise } from './shared.mjs';
 
 // Keeper costumes are selected from independent parts of the path hash.
 // Their designs are decoration, not claims about the file or its author.
@@ -56,8 +56,7 @@ const LANGUAGE_STYLES={
   Make:['#584b44','#9e8162','#deba89','saw'], Docker:['#385f86','#739bbf','#c2d7e4','terrace'],
   CMake:['#4b6b67','#a0836b','#d0c799','cross']
 };
-// Climate belongs to the source, not the repository's name. Roofs still mark
-// file languages, and district materials still distinguish tests, docs etc.
+// Roofs mark individual file languages; the climate covers the whole map.
 function province(name,tree,landmark,texture,weather,colors){
   const [turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path]=colors.split(' ');
   return {name,tree,landmark,texture,weather,turf,shadow,leaf,crown,tip,rock,stone,timber,sea,wave,path};
@@ -80,7 +79,21 @@ const PROVINCES={
   quay:province('Indigo Quays','willow','harbor','planks','squall',
     '#739db1 #587f94 #3d5c76 #5b8192 #a2c2bc #788e9d #c5c7b6 #6f6260 #36576e #88b6c8 #ccaf90')
 };
-function habitat(files){
+function habitat(files,repo){
+  const families=[['Python','Ruby','Lua','Elixir','Haskell'],['TypeScript','JavaScript','CSS','HTML','Vue','Svelte','Dart','PHP'],
+    ['Rust','Zig','Swift','Scala'],['C','C++','C#'],['Go','Java','Kotlin','SQL','R','Julia']];
+  const fixed=[null,null,PROVINCES.mesa,PROVINCES.glacier,PROVINCES.quay];
+  // A browser survey can end after just one language or directory arrives.
+  // Choose its climate from repository metadata, before inspecting any files.
+  if(repo){
+    const seed=hash(String(repo.name).toLowerCase()),language=repo.primary_language;
+    const family=families.findIndex(group=>group.includes(language));
+    if(family===0)return seed%2?PROVINCES.steppe:PROVINCES.terraces;
+    if(family===1)return language==='TypeScript'?PROVINCES.cloud:seed%2?PROVINCES.estuary:PROVINCES.theatre;
+    if(family>=0)return fixed[family];
+    const choices=Object.values(PROVINCES);
+    return choices[seed%choices.length];
+  }
   const counts=new Map(),paths=[];
   for(const f of files){
     if(!f.language)continue;
@@ -89,8 +102,6 @@ function habitat(files){
     if(!aux)paths.push(path);
   }
   const rank=langs=>langs.reduce((n,l)=>n+(counts.get(l)||0),0);
-  const families=[['Python','Ruby','Lua','Elixir','Haskell'],['TypeScript','JavaScript','CSS','HTML','Vue','Svelte','Dart','PHP'],
-    ['Rust','Zig','Swift','Scala'],['C','C++','C#'],['Go','Java','Kotlin','SQL','R','Julia']];
   let family=0;
   for(let i=1;i<families.length;i++)if(rank(families[i])>rank(families[family]))family=i;
   if(family===0)return paths.some(p=>/(?:^|\/)(?:db|models?|orm|templates?|migrations?|forms?|admin)(?:[./_]|$)/.test(p))?PROVINCES.terraces:PROVINCES.steppe;
@@ -100,7 +111,7 @@ function habitat(files){
     if(paths.some(p=>/(?:^|\/)(?:packages|components|renderer|reconciler|jsx)(?:\/|[-.])/.test(p)))return PROVINCES.theatre;
     return PROVINCES.estuary;
   }
-  return [null,null,PROVINCES.mesa,PROVINCES.glacier,PROVINCES.quay][family];
+  return fixed[family];
 }
 const blend=(a,b,q)=>{
   const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);

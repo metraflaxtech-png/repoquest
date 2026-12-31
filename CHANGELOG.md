@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5
+
+- Keep large repository maps balanced and their landscapes consistent even when a browser scan runs out of time.
+
 ## 1.3.3
 
 - Choose from twelve original guardian designs and give each repository a distinct landscape, architecture, weather and palette. Preserve deterministic placement and reduced-motion controls.

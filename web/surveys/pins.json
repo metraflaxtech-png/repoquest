@@ -1,0 +1,44 @@
+[
+  {
+    "repository": "kubernetes/kubernetes",
+    "commit": "5ef17c6b4a149a2794e53b2951490948ed3f6135",
+    "tree": "dd1fbcaac1872caf090e8e6ef7a67a736529fc5b",
+    "archive": "3553ffe44055cd26e43d840c26e1fdde3cf8396c8a3a59b4976ddd9cd92f0efe"
+  },
+  {
+    "repository": "microsoft/vscode",
+    "commit": "2408febaae5dc4518a9a6a7fa1d6a3c49c7363e6",
+    "tree": "4bf860f8202ffea0e1c4c26944ea65df650b839d",
+    "archive": "49399849b7e52bf0d7d6f9d2a2a15db7d8e5932e9d98e06f1521fc5b72fd34e8"
+  },
+  {
+    "repository": "torvalds/linux",
+    "commit": "f69035c81d74357401522b7e4275fa6d7f482a85",
+    "tree": "2e84e3d9971adebcd2ca590b96b2e6c75f097856",
+    "archive": "793ee9fec5c82214bff7065c504afc7a1a9b77359142b92eb2aa403dd2b991bb"
+  },
+  {
+    "repository": "rust-lang/rust",
+    "commit": "16c1e12ad7d2c99998ff054021b22fd862b4ec96",
+    "tree": "e09e5731347f596e8d4c4deb2dd53df37cf67310",
+    "archive": "9c23dd0f7d8a9e15aae9a84b7463658e17ce546b7e558db556f0a2e42f18bf71"
+  },
+  {
+    "repository": "django/django",
+    "commit": "35e539aac40515feacab5a8518b1bb6f41199d2d",
+    "tree": "679b2a7ffdcd82a51f40a54ef0c2d9fe2f802418",
+    "archive": "7fbb12f347acc4faae2db9dada88fc5a6314399d159da17bf548982f7a620646"
+  },
+  {
+    "repository": "vercel/next.js",
+    "commit": "63358c8c38c4593efb5c4f3bae92b0550f611c24",
+    "tree": "c1beba1e496ad6284d86d1200d0a3a48ea94b0a1",
+    "archive": "aa58a8f9802671510af6d2c6c019a5906c58604a44c66bad3b17722f0c076510"
+  },
+  {
+    "repository": "react/react",
+    "commit": "599f5cd016e136d27f191af4312be13d20284397",
+    "tree": "e5aea473f87d3719e8ef9d2f7e65a4113dfca591",
+    "archive": "b573814847346495d4be2ca019faeaf50e0137ba407c2b1565cc53ce492c469f"
+  }
+]

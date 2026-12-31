@@ -271,3 +271,17 @@ test('Go package qualifiers are not fields of other selector expressions',()=>{
   const records=new Map(Object.entries(data).map(([p,s])=>[p,encoder.encode(s)]));
   for(const w of [scan(records),pythonWorld(records)])assert.deepEqual(w.files.find(f=>f.path==='cmd/main.go').imports,['lib/util/other.go','lib/util/real.go']);
 });
+
+test('a prefix with no complete line stays on the map without becoming a dependency',()=>{
+  const records=new Map([
+    ['main.ts',encoder.encode("import './long';\nimport './empty';\n")],
+    ['long.ts',encoder.encode('export const value = ')],
+    ['empty.ts',encoder.encode('')]
+  ]);
+  const world=scan(records,{fileSizes:new Map([['long.ts',128]]),partialFiles:new Set(['long.ts'])});
+  const rows=new Map(world.files.map(f=>[f.path,f]));
+  assert.equal(rows.get('long.ts').scanned_bytes,0);
+  assert.deepEqual(rows.get('long.ts').imported_by,[]);
+  assert.deepEqual(rows.get('main.ts').imports,['empty.ts']);
+  assert.deepEqual(rows.get('empty.ts').imported_by,['main.ts']);
+});

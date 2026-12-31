@@ -169,7 +169,30 @@ test('canvas underscores stay visible in scaled labels and centered captions',as
   assert.deepEqual(strokes.at(-1),[38,31,5,1]);
 });
 
-test('terrain follows folder purpose; the code mix, not the repo name, selects its landscape',()=>{
+test('public scans keep their climate and district roles when only the compiler arrives',()=>{
+  const preview=fixture(['compiler/index.ts','outpost/config.json','README.md']);
+  const complete=fixture(['packages/react/index.js','outpost/renderer.js','package.json']);
+  for(const [world,languages] of [[preview,['TypeScript','JSON','Markdown']],[complete,['JavaScript','JavaScript','JSON']]])
+    world.files.forEach((file,i)=>file.language=languages[i]);
+  const signature=(world,repo)=>{
+    const atlas=makeAtlas({...world,repo}),district=key=>atlas.regions.find(r=>r.key===key).bio;
+    return [atlas.start.r.landscape,district('outpost'),district('.')];
+  };
+  for(const [repository,primary_language,climate] of [
+    ['react/react','JavaScript','Amethyst Vale'],['vercel/next.js','TypeScript','Cirrus Heights'],
+    ['microsoft/vscode','TypeScript','Cirrus Heights'],['kubernetes/kubernetes','Go','Indigo Quays'],
+    ['torvalds/linux','C','Frostbound Range'],['org/project',null],['org/project','Unlisted']
+  ]){
+    const github={kind:'scan',repository},name=repository.split('/')[1],repo={name,primary_language};
+    const first=signature(preview,repo);
+    assert.deepEqual(first,signature(complete,{...repo,name:name.toUpperCase(),github,commit:'b'.repeat(40)}));
+    if(climate)assert.equal(first[0].name,climate);
+  }
+  const legacy={name:'project',github:{kind:'scan',repository:'org/project'}};
+  assert.deepEqual(signature(preview,legacy),signature(complete,legacy));
+});
+
+test('local terrain follows folder purpose; the code mix, not the repo name, selects its landscape',()=>{
   const paths=['src/main.py','tests/case.py','docs/guide.py','config/env.py','legacy/old.py','vendor/copy.py'];
   const world=fixture(paths),a=makeAtlas(world);
   assert.deepEqual(paths.map(p=>a.lookup.get(p).r.bio),[0,1,2,3,6,6]);

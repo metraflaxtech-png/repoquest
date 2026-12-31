@@ -63,7 +63,7 @@ Pick a world to play. These eight maps are already built, so opening one doesn�
 
 <p align="center"><strong>A real guardian encounter in Click</strong><br><img src="media/boss.webp" width="800" alt="Wrong answer, three different correct answers, then victory"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">Watch the v1.3.3 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">Watch the v1.3.5 tour (MP4)</a> · <a href="#demo">Run the demo locally</a></p>
 
 <a id="quickstart"></a>
 
@@ -114,7 +114,7 @@ Open a new session in the target project and ask: **Turn this repo into a quest.
 ## How it works
 
 1. **Scan.** Read a public GitHub tree or a local checkout as data; never execute its code.
-2. **Rank.** Keep entry points and implementation files first. On large browser scans, spread the sample across major source areas and follow resolved imports; large files may use a bounded prefix.
+2. **Rank.** Keep entry points and implementation files first. For large browser scans, choose files across major source areas before fetching their contents. Large files may use a bounded prefix.
 3. **Layout.** Turn folders into districts, files into buildings and resolved imports into roads.
 4. **Render.** Walk the map, meet keepers, challenge guardians and save a standalone HTML world.
 
@@ -122,8 +122,8 @@ The local CLI produces `world.json` and packs it into HTML with `build.py`. Opti
 
 ## FAQ
 
-- **Where does my code go?** Browser scans run in your browser; repository data comes directly from GitHub. No RepoQuest server receives it. The optional token is stored only in this browser session and sent only to `api.github.com`. Only public repositories are scanned in the browser. The CLI works locally. Maps may include paths, symbols, brief file-header text and local Git history, so check exported files before sharing.
-- **How much is mapped?** The browser accepts up to 80 files or prefixes, with 128 KiB per file or prefix and a 2 MiB total decoded-byte budget. Huge trees are sampled. A partial-file marker describes the bytes actually read: routes may be missing. The CLI maps up to 1,000 eligible files within 12 MiB.
+- **Where does my code go?** Your browser requests files directly from GitHub. For some large repositories, it also uses the demo’s static index only for files verified at the requested revision. No source code is uploaded to RepoQuest. The optional token is stored only in this browser session and sent only to `api.github.com`. Only public repositories are scanned in the browser. The CLI works locally. Maps may include paths, symbols, brief file-header text and local Git history, so check exported files before sharing.
+- **How much is mapped?** The browser maps up to 80 files. Live source reads are limited to 128 KiB per file and 2 MiB of decoded text in total. Huge trees are sampled. Partial files are marked; if time runs out, only the path and size may be known. Routes may be missing. The CLI maps up to 1,000 eligible files within 12 MiB.
 - **Which languages work?** Among others, Python, JavaScript/TypeScript, Go, Rust, Java, C/C++, Ruby, shell scripts, Markdown and configuration files. Import links come from supported static syntax, not runtime execution.
 - **Can I share a specific file?** Use **Copy link** for the world. Inspect a building for **Copy building link** or its pinned source on GitHub. A known prebuilt map can open without a fresh scan. Use a branch/tag or subfolder URL to narrow a browser scan.
 

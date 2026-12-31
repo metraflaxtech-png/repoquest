@@ -72,3 +72,17 @@ test('only an ordinary anonymous scan overlaps its one repository lookup with wo
   }
   assert.equal(calls.length,1);
 });
+
+test('a silent worker cannot extend the deadline by its startup cost',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  class SlowStart extends WorkerFixture{
+    constructor(...args){super(...args);t.mock.timers.tick(1300);}
+  }
+  const seen=[],result=scanPublicWorld('org/map',{WorkerClass:SlowStart,progress:message=>seen.push(message)});
+  const worker=WorkerFixture.last;
+  assert.equal(worker.data.startedAt,10000);
+  const stopped=assert.rejects(result,/timed out/);
+  t.mock.timers.tick(8049);assert.equal(worker.terminated,false);
+  t.mock.timers.tick(1);await stopped;assert.equal(worker.terminated,true);
+  worker.emit({type:'progress',message:'late'});assert.deepEqual(seen,[]);
+});

@@ -9,6 +9,7 @@ self.addEventListener('message',async({data})=>{
     // Warm it while metadata is in flight; never wait on it to finish a scan.
     if(data.preview&&typeof OffscreenCanvas==='function')import('./runtime/engine.js').catch(()=>{});
     const emitPreview=world=>{
+      world.repo.primary_language??=null;
       let image;
       try{
         if(globalThis.RepoQuest?.tourRenderer&&typeof OffscreenCanvas==='function'){
@@ -40,6 +41,7 @@ self.addEventListener('message',async({data})=>{
       preview:data.preview?emitPreview:null,
       progress:(message,detail)=>self.postMessage({type:'progress',message,detail}),
       resolved:source=>self.postMessage({type:'resolved',source})});
+    world.repo.primary_language??=null;
     self.postMessage({type:'world',world});
   }catch(error){
     self.postMessage({type:'error',name:error?.name||'Error',message:error?.message||'Unable to open this repository.',
