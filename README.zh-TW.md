@@ -214,7 +214,7 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 ## 隱私
 
-線上展示會將匿名的 JavaScript 錯誤回報給 Sentry。命令列工具和 RepoQuest 產生的檔案不會傳送任何資料。
+線上展示會將匿名的 JavaScript 錯誤回報給 Sentry。約 10% 的頁面載入還會傳送匿名的耗時資料。命令列工具和 RepoQuest 產生的檔案不會傳送任何資料。
 
 <div align="center">
 <a href="https://sentry.io/for/open-source/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/sentry-wordmark-dark-theme.svg"><source media="(prefers-color-scheme: light)" srcset="media/sentry-wordmark-light-theme.svg"><img alt="Sentry" src="media/sentry-wordmark-light-theme.svg" width="122" height="27"></picture></a>
