@@ -211,3 +211,9 @@ Each point is a checked public GitHub count, not an install or usage metric. [Gi
 </details>
 
 [Export guide](skills/repoquest/references/export.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Privacy
+
+The hosted demo reports anonymous JavaScript errors to Sentry. The command-line tool and the files RepoQuest generates send nothing.
+
+Error monitoring for the hosted demo is provided by [Sentry for Open Source](https://sentry.io/for/open-source/).

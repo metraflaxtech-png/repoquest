@@ -211,3 +211,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 </details>
 
 [書き出しガイド](skills/repoquest/references/export.md) · [コントリビューション](CONTRIBUTING.md) · [MIT ライセンス](LICENSE) · [第三者の権利表記](THIRD_PARTY_NOTICES.md)
+
+## プライバシー
+
+公開デモは、匿名の JavaScript エラーを Sentry に報告します。コマンドラインツールと RepoQuest が生成するファイルは、何も送信しません。
+
+公開デモのエラー監視は [Sentry for Open Source](https://sentry.io/for/open-source/) によって提供されています。

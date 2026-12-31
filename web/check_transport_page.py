@@ -80,6 +80,10 @@ def verify_viewport(site, executable, width, height, screenshots):
                         else:
                             r.fulfill(body=src.read_bytes(), content_type=mime or "application/octet-stream")
                     return
+                if parts.hostname == "o4512694046031872.ingest.us.sentry.io":
+                    # The demo reports rate-limit warnings to its error monitor; that is not GitHub traffic.
+                    r.fulfill(status=200, body="{}", headers=cors)
+                    return
                 requests.append((url, r.request.method, headers.get("authorization")))
                 if r.request.method == "OPTIONS":
                     r.fulfill(status=204, headers=cors)

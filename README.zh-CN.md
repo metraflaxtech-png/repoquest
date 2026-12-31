@@ -211,3 +211,9 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 </details>
 
 [导出指南](skills/repoquest/references/export.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+
+## 隐私
+
+在线演示会将匿名的 JavaScript 错误报告给 Sentry。命令行工具和 RepoQuest 生成的文件不会发送任何数据。
+
+在线演示的错误监控由 [Sentry for Open Source](https://sentry.io/for/open-source/) 提供。
