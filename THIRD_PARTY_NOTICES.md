@@ -11,6 +11,8 @@ Canvas API. No external tile set, character pack, font or soundtrack is
 required. Optional capture tools run separately; their executables are not
 part of a world.
 
+The Sentry logo in the READMEs (`media/sentry-wordmark-light-theme.svg` and `media/sentry-wordmark-dark-theme.svg`) is a trademark of Functional Software, Inc., used to credit their open-source sponsorship, per https://sentry.io/branding/.
+
 ## Gallery provenance
 
 Each entry in [the gallery manifest](web/gallery.json) identifies the upstream

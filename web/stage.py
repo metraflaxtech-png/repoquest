@@ -72,6 +72,29 @@ def shelf_world(item, files, builder):
     return payload
 
 
+def add_monitoring(output):
+    """Add lazy error monitoring to the staged demo page only."""
+    web = Path(__file__).resolve().parent
+    for name in ('monitoring.js', 'vendor/sentry-browser-11.30.0.min.js'):
+        dest = output / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(web / name, dest)
+    index = output / 'index.html'
+    page = index.read_text(encoding='utf-8')
+    connect = "connect-src 'self' https://api.github.com https://raw.githubusercontent.com;"
+    anchor = '</body>'
+    if page.count(connect) != 1 or page.count(anchor) != 1:
+        raise ValueError('Unexpected demo page format for error monitoring')
+    page = page.replace(connect, connect[:-1] + ' https://o4512694046031872.ingest.us.sentry.io;')
+    # End of body: the small monitor parses after the page content and stays off the startup path.
+    changelog = (web.parent / 'CHANGELOG.md').read_text(encoding='utf-8')
+    release = re.search(r'^## (\d+\.\d+\.\d+)\b', changelog, re.M)
+    if not release:
+        raise ValueError('No release version in CHANGELOG.md')
+    page = page.replace(anchor, '<script src="./monitoring.js" data-release="' + release[1] + '"></script>\n' + anchor)
+    index.write_text(page, encoding='utf-8')
+
+
 def stage(output, gallery_dir=None):
     web = Path(__file__).resolve().parent
     runtime = web.parent / 'skills/repoquest/assets/runtime'
@@ -147,6 +170,7 @@ def stage(output, gallery_dir=None):
     (output / 'runtime/hero.mjs').write_text(
         'export default JSON.parse(' + json.dumps(builder['script_json'](hero)) + ');\n',
         encoding='utf-8')
+    add_monitoring(output)
     # The root manifest/gallery and original asset URLs remain available.
     # A fresh index uses a whole new JS/CSS namespace when any dependency
     # changes, avoiding cached mixtures of code and renderer template.

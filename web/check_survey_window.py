@@ -142,6 +142,10 @@ async def verify(site, executable, screenshots=None, timed=True, streamed=True):
                                 await route.fulfill(body=body,headers=cors)
                             served.add(name)
                         else:
+                            if urlsplit(url).hostname=="o4512694046031872.ingest.us.sentry.io":
+                                # Rate-limit warnings from the demo's error monitor are expected here.
+                                await route.fulfill(status=200,body="{}",headers=cors)
+                                return
                             errors.append(url)
                             await route.abort()
                     await ctx.route("**/*",intercept)

@@ -211,3 +211,14 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 </details>
 
 [匯出指南](skills/repoquest/references/export.md) · [貢獻指南](CONTRIBUTING.md) · [MIT 授權條款](LICENSE) · [第三方聲明](THIRD_PARTY_NOTICES.md)
+
+## 隱私
+
+線上展示會將匿名的 JavaScript 錯誤回報給 Sentry。命令列工具和 RepoQuest 產生的檔案不會傳送任何資料。
+
+<div align="center">
+<a href="https://sentry.io/for/open-source/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/sentry-wordmark-dark-theme.svg"><source media="(prefers-color-scheme: light)" srcset="media/sentry-wordmark-light-theme.svg"><img alt="Sentry" src="media/sentry-wordmark-light-theme.svg" width="122" height="27"></picture></a>
+
+線上展示的錯誤監控由 [Sentry for Open Source](https://sentry.io/for/open-source/) 提供。
+
+</div>
