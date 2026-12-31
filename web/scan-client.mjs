@@ -27,10 +27,14 @@ export function scanPublicWorld(input,{signal,progress=()=>{},resolved=()=>{},pr
     let worker;
     try{worker=new WorkerClass(new URL('./scan-worker.mjs',import.meta.url),{type:'module',name:'repoquest-scan'});}
     catch{reject(Error('The scanner worker could not start. Reload this page or try a prebuilt world.'));return;}
-    let finished=false;const request=new AbortController();
+    let finished=false,watchdog;const request=new AbortController();
     const finish=(fn,value)=>{
-      if(finished)return;finished=true;signal?.removeEventListener('abort',abort);request.abort();worker.terminate();fn(value);
+      if(finished)return;finished=true;clearTimeout(watchdog);signal?.removeEventListener('abort',abort);request.abort();worker.terminate();fn(value);
     };
+    // Include worker download and startup. The worker ends its own survey
+    // at 9 s, leaving room to build and paint before this last-resort guard.
+    watchdog=setTimeout(()=>finish(reject,Error('The scan timed out. Try a smaller repository or use the local CLI.')),
+      Math.max(0,startedAt+9350-Date.now()));
     const abort=()=>finish(reject,signal.reason||new DOMException('Scan cancelled.','AbortError'));
     signal?.addEventListener('abort',abort,{once:true});
     worker.onmessage=({data})=>{

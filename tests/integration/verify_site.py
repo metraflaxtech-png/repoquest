@@ -23,6 +23,17 @@ def check_assets(root):
     if {p.split("/", 1)[1] for p in paths} != required:
         raise ValueError("the index does not use all versioned site assets")
     assets = required | {"preview-worker.mjs", "github.mjs", "scan.mjs", "scan-facts.mjs", "import-roots.mjs", "rank.mjs", "repository.mjs", "scan-client.mjs", "scan-worker.mjs", "session-token.mjs", "export.mjs", "preview.mjs", "runtime/engine.js", "runtime/pack.mjs"}
+    # Only ship the public manifest and revision-keyed indexes. Check the
+    # staged inventory against the source so a missing copy cannot go unnoticed.
+    source = Path(__file__).resolve().parents[2] / "web" / "surveys"
+    packs = {p.name for p in source.glob("*.json.gz")}
+    if not packs or any(not re.fullmatch(r"[a-f0-9]{40}\.json\.gz", p) for p in packs):
+        raise ValueError("expected source indexes named by full commit ID")
+    for base in (root, folder):
+        if {p.name for p in (base / "surveys").iterdir()} != packs | {"manifest.mjs"}:
+            raise ValueError("unexpected source index inventory")
+    assets.update({"survey.mjs", "surveys/manifest.mjs"})
+    assets.update("surveys/" + name for name in packs)
     digest = hashlib.sha256()
     for asset in sorted(assets):
         src = folder / asset

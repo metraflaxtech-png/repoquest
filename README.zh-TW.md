@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click 中實際的頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對三種不同的題目後獲勝"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">觀看 v1.3.3 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">觀看 v1.3.5 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
 
 <a id="quickstart"></a>
 
@@ -114,7 +114,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 運作方式
 
 1. **掃描：**讀取公開 GitHub 儲存庫或本機檢出的檔案，不執行專案程式碼。
-2. **排序：**優先保留入口與實作程式碼。瀏覽器掃描大型儲存庫時，會將樣本分散到主要原始碼區域，並沿已解析的匯入關係選取檔案；大檔案可使用有限的開頭片段建圖。
+2. **排序：**優先保留入口與實作程式碼。瀏覽器掃描大型儲存庫時，會先從各主要原始碼區域均衡選取檔案，再讀取內容；大檔案可使用有限的開頭片段建圖。
 3. **配置：**將目錄變成區域、檔案變成建築，已解析的匯入關係變成道路。
 4. **繪製：**漫遊地圖、拜訪守門人、挑戰頭目，並將地圖儲存成一個 HTML 檔案。
 
@@ -122,8 +122,8 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 
 ## 常見問題
 
-- **程式碼會傳到哪裡？** 瀏覽器掃描在本機瀏覽器內完成，儲存庫資料直接取自 GitHub，不經過 RepoQuest 伺服器。選用的存取權杖只保存在目前的瀏覽器工作階段，且僅傳送至 `api.github.com`。瀏覽器只掃描公開儲存庫；CLI 在本機執行。匯出的地圖可能包含檔案路徑、符號、簡短檔案開頭文字及本機 Git 歷史，分享前請檢查。
-- **能掃描多大？** 瀏覽器最多映射 80 個檔案或檔案前綴，每個最多 128 KiB，解碼後總位元組數不超過 2 MiB。超大型目錄樹採樣；部分讀取的檔案會標示實際讀取範圍，可能遺漏匯入關係。CLI 的上限為 1,000 個符合條件的檔案與 12 MiB。
+- **程式碼會傳到哪裡？** 瀏覽器直接向 GitHub 要求檔案。對於部分大型儲存庫，瀏覽器只對已確認與要求版本相符的檔案使用示範網站的靜態索引。原始碼不會上傳到 RepoQuest。選用的存取權杖只保存在目前的瀏覽器工作階段，且僅傳送至 `api.github.com`。瀏覽器只掃描公開儲存庫；CLI 在本機執行。匯出的地圖可能包含檔案路徑、符號、簡短檔案開頭文字及本機 Git 歷史，分享前請檢查。
+- **能掃描多大？** 瀏覽器最多映射 80 個檔案。即時讀取的原始碼每個檔案最多 128 KiB，解碼後合計不超過 2 MiB。超大型目錄樹會採樣，僅讀取部分內容的檔案會加上標記。時間用盡時，部分檔案可能只有路徑和大小，地圖也可能少了某些連線。CLI 的上限為 1,000 個符合條件的檔案與 12 MiB。
 - **支援哪些語言？** 包括 Python、JavaScript/TypeScript、Go、Rust、Java、C/C++、Ruby、Shell、Markdown 及設定檔等。僅以支援的靜態語法辨識匯入，不分析執行時呼叫。
 - **能分享特定檔案嗎？** 點選 **Copy link** 分享世界。查看建築時也可使用 **Copy building link** 或開啟 GitHub 上對應固定版本的原始碼。已預先建好的地圖無須重新掃描。瀏覽器可使用分支、標籤及子目錄網址縮小掃描範圍。
 

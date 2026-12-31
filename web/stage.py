@@ -8,7 +8,21 @@ import re
 import runpy
 import shutil
 
+# Keep the generator and source notes out of the public runtime. A
+# revision index and its reader must update atomically with the scanner.
+def survey_assets(web):
+    directory = web / 'surveys'
+    if directory.is_symlink():
+        raise ValueError('The source index directory must not be a symbolic link')
+    packs = sorted(p.name for p in directory.glob('*.json.gz'))
+    if not packs or any(not re.fullmatch(r'[a-f0-9]{40}\.json\.gz', p) for p in packs):
+        raise ValueError('Expected source indexes named by full commit ID')
+    return ('survey.mjs', 'surveys/manifest.mjs', *('surveys/' + p for p in packs))
+
+
+SURVEYS = survey_assets(Path(__file__).resolve().parent)
 ASSETS = (
+    *SURVEYS,
     'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'import-roots.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'site.css',
     'mark.svg', 'runtime/engine.js', 'runtime/hero.mjs',
     'runtime/engine.css', 'runtime/pack.mjs',
@@ -65,7 +79,7 @@ def stage(output, gallery_dir=None):
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         raise ValueError('Choose a new or empty output directory')
     files = {
-        **{f: web / f for f in ('index.html', 'site.css', 'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'import-roots.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
+        **{f: web / f for f in (*SURVEYS, 'index.html', 'site.css', 'app.mjs', 'preview.mjs', 'preview-worker.mjs', 'export.mjs', 'scan.mjs', 'scan-facts.mjs', 'import-roots.mjs', 'rank.mjs', 'github.mjs', 'repository.mjs', 'scan-client.mjs', 'scan-worker.mjs', 'session-token.mjs', 'wayfinder.svg', 'mark.svg')},
         **{'runtime/' + f: runtime / f for f in ('engine.css',)},
         'gallery.json': gallery_dir / 'gallery.json',
     }

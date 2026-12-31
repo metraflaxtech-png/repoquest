@@ -57,6 +57,12 @@ for(const large of [false,true])test('mixed VS Code implementation and declarati
   clearWorldCache();
   const f=load('vscode.core'),supplement=load('vscode.mixed');assert.equal(f.commit,supplement.commit);
   f.files.push(...supplement.files);
+  // The small mixed slice has only four platform paths. Include the rest
+  // of the same-revision platform cross-section so a hard quarter doesn't
+  // force a choice between declarations and an overfull base district.
+  const spread=load('vscode.spread');assert.equal(spread.commit,f.commit);
+  const existing=new Set(f.files.map(([p])=>p));
+  f.files.push(...spread.files.filter(([p])=>p.startsWith('src/vs/platform/')&&!existing.has(p)));
   assert.ok(f.files.filter(([p])=>p.endsWith('.d.ts')).length>180);
   const {fetcher,trees,read}=transport(f,large);
   const w=await scanGitHub(f.repo,{core,fetcher});
@@ -153,34 +159,66 @@ test('late recorded source survey: visible pinned sample, strict pool and reques
   t.diagnostic(`Virtual source preview ${previewAt} ms, final ${readyAt} ms; ${paths.size} files, ${links.length} links, ${started.length} raw attempts. Not a live-network benchmark.`);
 });
 
-test('a cold wide read window ramps only after real sources arrive, then never exceeds its limit',{timeout:5000},async t=>{
+for(const elapsed of [5000,8200])test('a cold wide read window respects its limit after '+elapsed+' ms',{timeout:5000},async t=>{
   clearWorldCache();t.mock.timers.enable({apis:['Date']});
   const f=load('vscode.spread'),net=transport(f,true),first=Promise.withResolvers(),second=Promise.withResolvers();
+  const initial=elapsed===5000?12:24;
   const resumeFirst=Promise.withResolvers(),resumeSecond=Promise.withResolvers();let active=0,peak=0,reads=0;
   const fetcher=async(url,opts)=>{
     if(!url.startsWith('https://raw.')){
-      if(url.endsWith('?recursive=1'))t.mock.timers.tick(5000);
+      if(url.endsWith('?recursive=1'))t.mock.timers.tick(elapsed);
       return net.fetcher(url,opts);
     }
     const index=++reads;active++;peak=Math.max(peak,active);
     try{
-      if(index<=12){if(index===12)first.resolve();await resumeFirst.promise;}
-      else if(index<=36){if(index===36)second.resolve();await resumeSecond.promise;}
+      if(index<=initial){if(index===1)first.resolve();await resumeFirst.promise;}
+      else if(index<=initial+24){if(index===initial+24)second.resolve();await resumeSecond.promise;}
       return await net.fetcher(url,opts);
     }finally{active--;}
   };
   const pending=scanGitHub(f.repo,{core,fetcher});
-  await first.promise;assert.equal(reads,12);resumeFirst.resolve();
+  await first.promise;await new Promise(resolve=>setImmediate(resolve));assert.equal(reads,initial);resumeFirst.resolve();
   await second.promise;assert.equal(peak,24);assert.equal(active,24);resumeSecond.resolve();
   const world=await pending;
   assert.equal(world.files.length,80);assert.equal(reads,80);assert.equal(peak,LIMITS.concurrency);
 });
 
-test('body streaming overlaps measured metadata latency with actual pinned reads, never a published half-tree', {timeout:10000},async t=>{
+test('a late non-indexed tree leaves time to paint a verified, balanced partial map',{timeout:10000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date'],now:10000});
+  const f=load('vscode.spread'),net=transport(f,true),waiting=Promise.withResolvers(),held=[];
+  const started=Date.now();let reads=0;
+  const fetcher=async(url,opts)=>{
+    if(!url.startsWith('https://raw.')){
+      if(url.endsWith('?recursive=1'))t.mock.timers.tick(8200);
+      return net.fetcher(url,opts);
+    }
+    if(++reads<=40)return net.fetcher(url,opts);
+    held.push(opts.signal);if(held.length===24)waiting.resolve();
+    return new Promise(()=>{});
+  };
+  let ready=false;
+  const pending=scanGitHub(f.repo,{core,fetcher}).then(world=>{ready=true;return world;});
+  await waiting.promise;t.mock.timers.tick(400);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(ready,'the collector must leave space to render');
+  const w=await pending;
+  assert.equal(Date.now()-started,8600);
+  assert.equal(held.length,24);assert.ok(held.every(signal=>signal.aborted));
+  assert.ok(w.files.length>=16&&w.files.length<=40);
+  for(const district of ['base','editor','platform','workbench']){
+    const n=w.files.filter(row=>row.path.startsWith('src/vs/'+district+'/')).length;
+    assert.ok(n>0&&n<=Math.floor(w.files.length/4));
+  }
+  assert.ok(w.files.every(row=>row.scanned_bytes!==0));
+  assert.ok(w.files.some(row=>row.imports.length>0));
+  assert.match(w.warnings.join(' '),/time budget/);
+});
+
+test('a streamed tree must finish before the first raw read or published preview', {timeout:10000},async t=>{
   clearWorldCache();t.mock.timers.enable({apis:['Date']});
   const f=load('vscode.spread'),net=transport(f,true),previews=[];
   const opened=Promise.withResolvers(),before=[],api='https://api.github.com/repos/'+f.repo,phases=[3108,842,581];
-  let stream,payload,listingDone=false,held=[],inFlight=0,peak=0;
+  let stream,payload,listingDone=false;
   const fetcher=async(url,opts)=>{
     if(url.startsWith(api)){
       const r=await net.fetcher(url,opts);
@@ -192,7 +230,7 @@ test('body streaming overlaps measured metadata latency with actual pinned reads
     }
     if(!listingDone){
       before.push(decodeURIComponent(new URL(url).pathname.split('/').slice(4).join('/')));
-      peak=Math.max(peak,++inFlight);await new Promise(resolve=>held.push(resolve));inFlight--;
+      assert.fail("raw request before tree validation");
     }
     return net.fetcher(url,opts);
   };
@@ -203,19 +241,15 @@ test('body streaming overlaps measured metadata latency with actual pinned reads
     // Fully record the last 2.218 seconds of transport time; never pretend
     // a constructed response has the upstream tree or blob object ID.
     t.mock.timers.tick(i===11?183:185);await new Promise(r=>setImmediate(r));
-    for(const release of held.splice(0))release();await new Promise(r=>setImmediate(r));
+    assert.deepEqual(before,[]);
   }
-  assert.ok(before.length>=12&&before.length<=22,before);assert.ok(peak>=2&&peak<=8,peak);
-  const sizes=new Map(f.files.map(([p,,size])=>[p,size]));
-  assert.ok(before.every(p=>sizes.get(p)<=32*1024));
-  assert.ok(before.reduce((sum,p)=>sum+sizes.get(p),0)<=Math.min(LIMITS.bytes/3,640*1024));
   assert.equal(previews.length,0);listingDone=true;stream.close();
   const world=await pending,paths=new Set(world.files.map(f=>f.path));
   assert.equal(new Set(net.read).size,net.read.length);assert.equal(world.files.length,80);
-  assert.ok(net.read.length<=80);assert.ok(before.every(p=>paths.has(p)));assert.equal(world.repo.commit,f.commit);
+  assert.equal(net.read.length,80);assert.equal(before.length,0);assert.equal(world.repo.commit,f.commit);
   const links=world.files.flatMap(f=>f.imports);assert.ok(links.length>=150&&links.every(p=>paths.has(p)));
-  assert.deepEqual(new Set(before.filter(p=>p.startsWith('src/vs/')).map(p=>p.split('/')[2])),new Set(['base','editor','platform','workbench']));
-  t.diagnostic(before.length+' pinned raw reads began before the listing finished; '+world.files.length+' files, '+links.length+' source links.');
+  assert.deepEqual(new Set(net.read.filter(p=>p.startsWith('src/vs/')&&p.split('/').length>3).map(p=>p.split('/')[2])),new Set(['base','editor','platform','workbench']));
+  t.diagnostic(before.length+' reads before validation; '+world.files.length+' files, '+links.length+' source links.');
 });
 
 for(const stalled of [false,true])test('slow staged Go workspace '+(stalled?'stops at its bounded cutoff':'retains an independently bounded module listing'),{timeout:10000},async t=>{
@@ -249,7 +283,13 @@ for(const stalled of [false,true])test('slow staged Go workspace '+(stalled?'sto
     return response;
   };
   const pending=scanGitHub(f.repo,{core,fetcher});
-  await awaiting.promise;t.mock.timers.tick(stalled?1800:800);await new Promise(r=>setImmediate(r));release.resolve();
+  await awaiting.promise;
+  assert.equal(net.read.length,0,'hold every raw slot for the complete inventory');
+  if(stalled){
+    t.mock.timers.tick(2600);await assert.rejects(pending,/representative file tree/);
+    assert.equal(aborted,2);assert.equal(net.read.length,0);release.resolve();return;
+  }
+  t.mock.timers.tick(800);await new Promise(r=>setImmediate(r));release.resolve();
   const world=await pending;
   assert.equal(stagedRequests,2);assert.equal(aborted,stalled?2:0,'only the bounded module cutoff can discard an already-started module lookup');
   assert.equal(world.files.some(x=>x.path.startsWith(stage+'/api/')),!stalled);

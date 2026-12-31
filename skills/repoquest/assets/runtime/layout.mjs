@@ -6,7 +6,7 @@ import { assignGuardians } from './guardians.mjs';
 
 // The district crest follows the folder's purpose. Named districts take
 // precedence over their file extensions (a test in Python is still a test).
-function districtKind(key,files){
+function districtKind(key,files,survey){
   const folder=k=>/^(?:[.]github|[.]circleci|[.]buildkite|[.]gitlab|[.]woodpecker|ci|workflows|pipelines)$/.test(k)?5:
     /^(?:tests?|specs?|__tests__|qa|fixtures|benches|benchmarks?)$/.test(k)?1:
     /^(?:doc[s]?|documentation|guides?|manual|wiki)$/.test(k)?2:
@@ -21,6 +21,12 @@ function districtKind(key,files){
     if(nested>=0)return nested;
     if(/^(?:api|apis|server|platform|controllers?|scheduler|kernel|controlplane|runtime)$/.test(leaf))return 3;
     if(/^(?:editor|workbench|client|ui|views?|templates?)$/.test(leaf))return 4;
+  }
+  // On a public scan the folder's role must survive a partial file read.
+  if(survey){
+    const parts=key.toLowerCase().split('/');
+    if(parts.some(wet))return 6;
+    return parts.map(folder).find(v=>v>=0)??(key==='.'?3:0);
   }
   const votes=[0,0,0,0,0,0,0];
   for(const f of files){const parts=f.path.toLowerCase().split('/'),base=parts.pop();
@@ -94,7 +100,8 @@ function makeAtlas(w){
     if(typeof path==='string'&&(r.name==='.'?!path.includes('/'):path.startsWith(r.name+'/'))&&!declared.has(path))declared.set(path,r.name);
   const district=path=>declared.get(path)||(path.includes('/')?path.split('/')[0]:'.');
   for(const f of files){const key=district(f.path);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
-  const landscape=habitat(files);
+  const survey=owns(w.repo,'primary_language')||w.repo.github?.kind==='scan';
+  const landscape=habitat(files,survey?w.repo:null);
   const regions=[],lookup=new Map(),objects=[];
   const keys=[...grouped.keys()].sort(), gap=22, margin=14;
   // Start in application code when a capped scan also contains examples or
@@ -118,7 +125,7 @@ function makeAtlas(w){
     const g=grouped.get(k),cols=Math.min(g.length,clamp(Math.ceil(Math.sqrt(g.length*1.25)),1,24)),rows=Math.ceil(g.length/cols);
     const w=Math.max(146,cols*75+48+(cols>=3?58:0)),h=rows*laneStep+82+(k===entryKey&&archiveCount>archiveSlots(w)?26:0);
     regions.push({id:i,key:k,files:g,cols,rows,w,h,lanes:[],squares:[],
-      bio:districtKind(k,g),landscape,homes:[],deco:[]});}
+      bio:districtKind(k,g,survey),landscape,homes:[],deco:[]});}
   // Pack tall districts first. Each shelf has its own width and a single
   // west spine: unlike a rectangular grid, a large district doesn't impose
   // its dimensions on every district in the same column.

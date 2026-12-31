@@ -198,14 +198,14 @@
   ],
   "chapter_seconds": 10,
   "source_html_sha256": {
-    "repoquest": "15cd1de88074f129238344fe0edb70dafa9e36c605cec62ec72b94645abd15b9",
-    "branchweft": "1ecff7e084a2a4f7299b693141c13f102a0fac20caaf3f25fd9928c8255c6e8f",
-    "click": "2ae51768c4a35aff6f361e9afedf7bba0202dfe312a5b1d6d5db9ddb6129a286",
-    "giget": "90a8229dc4eadcf92bd004a32c641129c669887bc707bb964609e1fbf36e876a",
-    "lsd": "fe6a87493300ee51cf4f5df026627b037d4fbf8ba2306224d0c37ded420b9b42",
-    "color": "db5ad902af34ced84dbbe90ed417f305809cbb30de12a106ab31af9687b20b88",
-    "pipenv": "69caf97de354aa501c1ca6e49ebee86c32bc4f61a51ff77b0f6b4ed496cd6cf4",
-    "pytest-xdist": "b993abee39d9298398be3edb5f6f3a8affb1c05a23598e4e1104f7adb9be64b2"
+    "repoquest": "069426fb08a8095b5aa2e9623ef5ff8a1cbfe4ba289c86f3654c57adeba442dc",
+    "branchweft": "3e6945d369fdad85935c742db00453cc0f078e3851a1f9a5ba3b22100eb2d38c",
+    "click": "de7a5c5ca247cabd1ce596b9cae2387c71f2b0a8bff8b15fef8cbfe32d4237df",
+    "giget": "072d93386c6611a83c9973699a800d53bf16d37f85fe86b21872a0a0b22abcce",
+    "lsd": "13d500cdeca4c114f332103501896eaf77e9ecbc906008a1815d3d674f5001e0",
+    "color": "5368b2ec5b3e087053e6d99353c55d378a71e8cd37b94eaa08253cf1a6680874",
+    "pipenv": "b224805f405d110cb1f858b7df53e2423b0c2d5a23e12d56d54eeaafe89dd2de",
+    "pytest-xdist": "cef5b5c01bdc9cfcdaa003a9d9ea1a97795e30e544bb64d07a87d123743100e9"
   },
   "runtime_files_sha256": {
     "runtime/dialogue.mjs": "f34d5898806904a90f66b20270e0d93ad7232e4aa81201824b97e406c2b6cb51",
@@ -213,11 +213,11 @@
     "runtime/expedition.mjs": "7a31d653832769df4238b792d68fda95eb46dcd4cad84591c8cafbc62e77cb95",
     "runtime/game.mjs": "cf7d725a399c99ec8f79af35bc6e28abb1b90050e10c4c5ac2558816768a09ff",
     "runtime/guardians.mjs": "4468c82810cba879ce4fe302b3b816d5eada2b58bef32d363cac8c0eb878699a",
-    "runtime/layout.mjs": "d485d6471be03aeda1baa674f74a48fcc10f5e7838170893645ca51f3390df45",
+    "runtime/layout.mjs": "3ba8950d70e18a83d3abb847a8bfdf24a6a08e6844fe697ff1cf0c12af426325",
     "runtime/picks.mjs": "228caaa0f7e265c71b9fa36fe340e26426b027ec61ccff78fd9387fe16b6498c",
     "runtime/render.mjs": "072c52ec170ebeeca26470534de369fe843c15545bc7800aca2108219a16e2e9",
     "runtime/shared.mjs": "400e3610e7b2d0994c0330a122a48b6c1432fe1b7cca86b94ee14e0056ef4a2a",
-    "runtime/styles.mjs": "50691a98056d8deb5769e4f35e4a6a4f09b84aa2781150fd7bfc6ddb9c6137d9",
+    "runtime/styles.mjs": "030fd8d9873edcf334da3ddfdca735c5a3cc785ca4351884d40bdef7156a6ca2",
     "template.html": "f4a0cb603b41080bbd470f69057505beac3282dabad215bc33ec04a240bf0f8f"
   },
   "bytes": {
@@ -464,7 +464,7 @@
   "boss_receipt": {
     "slug": "click",
     "source_commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
-    "source_html_sha256": "2ae51768c4a35aff6f361e9afedf7bba0202dfe312a5b1d6d5db9ddb6129a286",
+    "source_html_sha256": "de7a5c5ca247cabd1ce596b9cae2387c71f2b0a8bff8b15fef8cbfe32d4237df",
     "path": "src/click/core.py",
     "guardian_quest_target": "src/click/core.py",
     "rounds": [
@@ -671,5 +671,21 @@
     "pipenv": "a42928b23e8edaa7c45122162ca3bb06467e8572",
     "pytest-xdist": "a0764f3e6c86183a5549b040295ba0e8b326e087"
   },
-  "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36"
+  "renderer": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+  "runtime_compatibility": {
+    "original_inputs_revision": "a31b162dd23bbef7b6a736b985c3942279b3c2a6",
+    "original_runtime_sha256": "c9e77d7f948b54ae95f4aa285179bae7e72d75b0724d6df9a04853fcd6dcbe80",
+    "original_source_html_sha256": {
+      "repoquest": "15cd1de88074f129238344fe0edb70dafa9e36c605cec62ec72b94645abd15b9",
+      "branchweft": "1ecff7e084a2a4f7299b693141c13f102a0fac20caaf3f25fd9928c8255c6e8f",
+      "click": "2ae51768c4a35aff6f361e9afedf7bba0202dfe312a5b1d6d5db9ddb6129a286",
+      "giget": "90a8229dc4eadcf92bd004a32c641129c669887bc707bb964609e1fbf36e876a",
+      "lsd": "fe6a87493300ee51cf4f5df026627b037d4fbf8ba2306224d0c37ded420b9b42",
+      "color": "db5ad902af34ced84dbbe90ed417f305809cbb30de12a106ab31af9687b20b88",
+      "pipenv": "69caf97de354aa501c1ca6e49ebee86c32bc4f61a51ff77b0f6b4ed496cd6cf4",
+      "pytest-xdist": "b993abee39d9298398be3edb5f6f3a8affb1c05a23598e4e1104f7adb9be64b2"
+    },
+    "current_runtime_sha256": "09a230b4aa4ffe8380ce0e4ac04a97729a15ff44432e43542adf8de552ed7469",
+    "verification": "No media recapture. The eight gallery payloads are byte-identical. All 1,136 sampled frames and cards matched pixel for pixel at 390x844 and 1440x900 in Chromium 158.0.8127.0."
+  }
 }

@@ -56,6 +56,18 @@ class Document(HTMLParser):
 
 
 class BuildTests(unittest.TestCase):
+    def test_scan_language_survives_offline_export(self):
+        world = fixture()
+        for language in ("JavaScript", "C++", None):
+            world["repo"]["primary_language"] = language
+            doc = Document()
+            doc.feed(build.render(world))
+            self.assertEqual(json.loads(doc.raw)["world"], world)
+        for language in ([], 4, "", "Go\n", "x" * 65):
+            world["repo"]["primary_language"] = language
+            with self.assertRaisesRegex(ValueError, "primary language"):
+                build.render(world)
+
     def test_offline_runtime_resolves_only_shipped_module_exports(self):
         with tempfile.TemporaryDirectory() as tmp:
             assets = Path(tmp)

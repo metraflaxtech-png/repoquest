@@ -197,7 +197,7 @@ test('generated worlds consume neither eligibility nor a raw read in a RepoQuest
 
 test('default raw attempt and accepted limits handle 80 text files, including when input is binary',async()=>{
   assert.equal(LIMITS.files,80);assert.equal(LIMITS.fetches,80);
-  assert.equal(LIMITS.bytes,2*1024*1024);assert.equal(LIMITS.perFile,128*1024);assert.equal(LIMITS.timeout,15000);
+  assert.equal(LIMITS.bytes,2*1024*1024);assert.equal(LIMITS.perFile,128*1024);assert.equal(LIMITS.timeout,9000);
   const files=Object.fromEntries(Array.from({length:81},(_,i)=>['f'+String(i).padStart(2,'0')+'.txt','row']));
   for(const first of ['text',new Uint8Array([0])]){
     clearWorldCache();files['f00.txt']=first;
@@ -280,10 +280,10 @@ test('a single large workspace package cannot crowd out other source districts',
   assert.deepEqual(world.files[0].imports,['packages/alpha/src/z.ts']);
 });
 
-test('promoted imports cannot consume the map from a single nested folder',async()=>{
+test('a dense import trail cannot consume the map from a single nested folder',async()=>{
   clearWorldCache();
   const files={},areas=['base','editor','platform','workbench'];
-  for(const area of areas)for(let i=0;i<25;i++)files[`src/vs/${area}/common/ordinary${i}.ts`]='export const n=1;';
+  for(const area of areas)for(let i=0;i<(area==='base'?10:25);i++)files[`src/vs/${area}/common/ordinary${i}.ts`]='export const n=1;';
   const imports=[];
   for(let i=0;i<65;i++){
     files[`src/vs/base/common/dense/unit${i}.ts`]='export const n=1;';
@@ -614,7 +614,7 @@ test('a timeout after a single verified file cannot produce a misleading success
   assert.equal((await scanGitHub('org/map',{core,fetcher,limits:{concurrency:1}})).files.length,3);
 });
 
-test('a late entry point still gets room for observed imports instead of eighty speculative paths', {timeout:5000}, async t=>{
+test('a late entry point cannot swap selected paths after a survey has started', {timeout:5000}, async t=>{
   clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
   const ids=Array.from({length:20},(_,i)=>'z'+i);
   const files={'src/main.ts':ids.map(p=>"import './"+p+".js';").join('\n')};
@@ -629,7 +629,14 @@ test('a late entry point still gets room for observed imports instead of eighty 
   const scan=scanGitHub('org/map',{core,fetcher:delayed});
   await start.promise;t.mock.timers.tick(751);await nearlyFull.promise;
   t.mock.timers.tick(300);entry.resolve();const w=await scan;
-  assert.equal(w.files.length,80);assert.ok(w.files.find(f=>f.path==='src/main.ts').imports.length>=10);
+  assert.equal(w.files.length,80);assert.equal(reads,80);
+  clearWorldCache();
+  const immediate=network({files});
+  const full=await scanGitHub('org/map',{core,fetcher:immediate.fetcher});
+  assert.deepEqual(w.files,full.files,'entry point return time must not affect paths or roads');
+  const chosen=new Set(w.files.map(f=>f.path));
+  const mapped=ids.map(id=>'src/'+id+'.ts').filter(p=>chosen.has(p)).sort();
+  assert.deepEqual(w.files.find(f=>f.path==='src/main.ts').imports,mapped);
 });
 
 test('declaration and generated stubs remain eligible but cannot displace implementation modules',async()=>{
@@ -738,39 +745,38 @@ test('a proved staging tree fills a freed source slot; unknown or low quota keep
   }
 });
 
-test('one pinned root manifest is a genuine budgeted file, overlaps listing and never blocks source reads',{timeout:5000},async()=>{
+test('the completed, validated tree precedes every budgeted file, including root manifests',{timeout:5000},async()=>{
   clearWorldCache();
   const areas=['base','platform','editor','workbench'],code={'package.json':'{"name":"project"}'};
   for(const area of areas)for(let n=0;n<25;n++){
     code['src/vs/'+area+'/unit'+n+'.ts']=areas.filter(a=>a!==area).flatMap(a=>[n,(n+1)%25,(n+2)%25].map(i=>"import '../"+a+'/unit'+i+".js';")).join('\n');
   }
   const row=p=>({type:'blob',mode:'100644',path:p,sha:gitID(raw(code[p])),size:raw(code[p]).length}),src=blob(2);
-  const enter=Promise.withResolvers(),release=Promise.withResolvers(),more=Promise.withResolvers(),finishTree=Promise.withResolvers(),seen=[];
-  let treeReturned=false;const early='https://raw.githubusercontent.com/org/map/'+SHA+'/package.json';
+  const enter=Promise.withResolvers(),finishTree=Promise.withResolvers(),seen=[];
+  let treeReturned=false;
   const fetcher=async(url,opts)=>{
     if(url===P)return Response.json({private:false,name:'map',size:100000,default_branch:'main'});
     if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
     if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[row('package.json'),{path:'src',type:'tree',mode:'040000',sha:src}]});
     if(url===P+'/git/trees/'+src+'?recursive=1'){
-      await finishTree.promise;treeReturned=true;
+      enter.resolve();await finishTree.promise;treeReturned=true;
       return Response.json({sha:src,tree:Object.keys(code).slice(1).map(p=>({...row(p),path:p.slice(4)}))});
     }
     const prefix='https://raw.githubusercontent.com/org/map/'+SHA+'/';
     assert.ok(url.startsWith(prefix));assert.equal(opts.headers.Authorization,undefined);seen.push(url);
-    if(url===early){assert.equal(treeReturned,false);enter.resolve();await release.promise;}
-    else{assert.equal(treeReturned,true);more.resolve();}
+    assert.equal(treeReturned,true);
     return new Response(raw(code[url.slice(prefix.length)]));
   };
-  const result=scanGitHub('org/map',{core,fetcher});await enter.promise;finishTree.resolve();await more.promise;release.resolve();
+  const result=scanGitHub('org/map',{core,fetcher});await enter.promise;assert.deepEqual(seen,[]);finishTree.resolve();
   const world=await result;
   assert.equal(seen.length,80);assert.equal(new Set(seen).size,80);
-  const paths=new Set(world.files.map(v=>v.path));assert.equal(paths.size,80);assert.ok(paths.has('package.json'));
+  const paths=new Set(world.files.map(v=>v.path));assert.equal(paths.size,80);assert.ok(seen.every(url=>paths.has(url.split('/'+SHA+'/')[1])));
   assert.ok(world.files.reduce((n,v)=>n+v.bytes,0)<=LIMITS.bytes);
   assert.ok(world.files.reduce((n,v)=>n+v.imports.length,0)>=150);
   for(const area of areas){const n=[...paths].filter(p=>p.startsWith('src/vs/'+area+'/')).length;assert.ok(n>=18&&n<=20,area+': '+n);}
 });
 
-test('an early entry is never retried on refusal or integrity failure',async()=>{
+test('a selected root entry is never retried on refusal or integrity failure',async()=>{
   for(const status of [429,200]){
     clearWorldCache();const body=raw('module example.org/project'),calls=[],src=blob(3);
     const fetcher=async(url,opts)=>{
@@ -778,7 +784,7 @@ test('an early entry is never retried on refusal or integrity failure',async()=>
       if(url===P)return Response.json({private:false,name:'map',size:100000,default_branch:'main'});
       if(url===P+'/commits?sha=main&per_page=1')return Response.json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
       if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:[{path:'go.mod',size:body.length,mode:'100644',type:'blob',sha:blob(1)},{path:'src',sha:src,mode:'040000',type:'tree'}]});
-      if(url===P+'/git/trees/'+src+'?recursive=1')return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+      if(url===P+'/git/trees/'+src+'?recursive=1')return Response.json({sha:src,tree:[]});
       if(url.endsWith('/go.mod'))return status===429?new Response(null,{status,headers:{'retry-after':'10'}}):new Response(body);
       throw Error('unexpected '+url);
     };
@@ -787,7 +793,7 @@ test('an early entry is never retried on refusal or integrity failure',async()=>
   }
 });
 
-test('only a small full root entry on an ordinary anonymous large scan gets an early slot',async()=>{
+test('no root entry is read before tree validation, regardless of size, scope or authentication',async()=>{
   for(const mode of ['ordinary','token','ref','few-files','low-quota','oversize','symlink','missing-sha','makefile','makefile-oversize','makefile-small-budget']){
     clearWorldCache();const src=blob(4),big=32*1024+1,make=mode.startsWith('makefile'),name=make?'Makefile':'package.json';
     const reg=make?'# build entry\n'.padEnd(mode==='makefile-oversize'?LIMITS.perFile+1:82501,' '):mode==='oversize'?'x'.repeat(big):'{"name":"map"}',impl='export const a=1';
@@ -808,12 +814,12 @@ test('only a small full root entry on an ordinary anonymous large scan gets an e
     const result=scanGitHub('org/map',{core,fetcher,token:mode==='token'?'test':'',ref:mode==='ref'?'stable':null,
       limits:mode==='few-files'?{files:12}:mode==='makefile-small-budget'?{bytes:512*1024}:{}});
     if(mode==='missing-sha')await assert.rejects(result,/invalid file entry/);else await result;
-    assert.equal(seedEarly,mode==='ordinary'||mode==='makefile',mode);
+    assert.equal(seedEarly,false,mode);
     assert.ok(calls.filter(url=>url.endsWith('/'+name)).length<=1);
   }
 });
 
-test('an early Go module still resolves real imports during an exhaustive bounded survey',async()=>{
+test('a planned Go module resolves real imports during an exhaustive bounded survey',async()=>{
   clearWorldCache();const src=blob(5),body={'go.mod':'module example.org/map\n','src/api/api.go':'package api\nfunc Run(){}',
     'src/cmd/main.go':'package main\nimport "example.org/map/src/api"\nfunc main(){api.Run()}'};
   const row=(p,base='')=>({path:p.slice(base.length),type:'blob',mode:'100644',size:raw(body[p]).length,sha:gitID(raw(body[p]))});
@@ -953,11 +959,11 @@ test('a pinned Go workspace discovers the API and schema modules while its sourc
   for(const id of [api,schema])assert.equal(requests.filter(u=>u===P+'/git/trees/'+id+'?recursive=1').length,1);
 });
 
-test('streaming tree overlap fails closed on untrusted rows, bad endings, truncation, refusal and cancellation', {timeout:10000}, async t=>{
+test('streaming tree validation fails closed on untrusted rows, bad endings, truncation, refusal and cancellation', {timeout:10000}, async t=>{
   t.mock.timers.enable({apis:['Date']});
   for(const mode of ['complete','malformed','truncated','changed','duplicate','wrong-oid','tail-oid','missing-oid','bad-blob','429','cancel','quota-empty']){
     clearWorldCache();
-    const src=blob(700),body=raw('export const value=1;'),plain=raw('export const kept=1;');
+    const src=blob(700),body=raw('export const value=1;'),plain=raw('export const other=1;');
     const row=(path,b=body)=>({type:'blob',mode:'100644',sha:gitID(b),size:b.length,path});
     const api=P+'/git/trees/'+src,prefix='https://raw.githubusercontent.com/org/map/'+SHA+'/';
     const preview=[],calls=[],raws=[],open=Promise.withResolvers(),controller=new AbortController();
@@ -998,19 +1004,17 @@ test('streaming tree overlap fails closed on untrusted rows, bad endings, trunca
     const rows=raw([...invalid,row(good)].map(e=>JSON.stringify(e)).join(','));
     const i=rows.indexOf(0xc3);stream.enqueue(rows.subarray(0,i+1));
     await new Promise(r=>setImmediate(r));if(!aborted)stream.enqueue(rows.subarray(i+1));await new Promise(r=>setImmediate(r));
-    assert.deepEqual(preview,[],mode);assert.ok(!settled||mode==='429',mode);
-    if(mode==='429'){
-      assert.equal((await task).err.name,'RateLimitError');assert.ok(aborted);assert.equal(raws.length,1);continue;
-    }
+    assert.deepEqual(preview,[],mode);assert.equal(settled,false,mode);
+    assert.deepEqual(raws,[],mode+' must wait for the entire tree');
     if(mode==='cancel'){controller.abort();assert.equal((await task).err.name,'AbortError');assert.ok(aborted);continue;}
-    if(['wrong-oid','missing-oid','quota-empty'].includes(mode))assert.deepEqual(raws,[],mode);
-    else assert.deepEqual(raws,[['src/main.ts',false],['src/'+good,false]],mode);
     doneListing=true;
     const suffix=mode==='malformed'?',{"path":':(mode==='duplicate'?','+JSON.stringify(row('main.ts')):'')+
       '],"truncated":'+(['truncated','changed'].includes(mode)?'true':'false')+(mode==='tail-oid'?',"sha":"'+blob(701)+'"':'')+'}';
     stream.enqueue(raw(suffix));stream.close();const {w,err}=await task;
     assert.deepEqual(preview,[],mode);
-    if(mode==='complete'||mode==='missing-oid'){assert.ok(w,err?.message);assert.ok(w.files.find(f=>f.path==='src/'+good));}
+    assert.ok(raws.every(([,full])=>full),mode);
+    if(mode==='429'){assert.equal(err.name,'RateLimitError');assert.ok(raws.length<=6);}
+    else if(mode==='complete'||mode==='missing-oid'){assert.ok(w,err?.message);assert.ok(w.files.find(f=>f.path==='src/'+good));}
     else if(mode==='truncated')assert.deepEqual(w.files.map(f=>f.path),['src/kept.ts']);
     else if(mode==='wrong-oid'||mode==='tail-oid')assert.match(err.message,/pinned file tree/);
     else if(mode==='bad-blob')assert.match(err.message,/invalid file entry/);
@@ -1060,7 +1064,7 @@ test('a system header tree uses the freed include slot before slow siblings fini
   assert.equal(world.files.length,80);
 });
 
-for(const delayed of [180,3100])test('a late Go workspace keeps its staging cap with a '+delayed+'ms package delay',{timeout:5000},async t=>{
+for(const delayed of [180,3100])test('a delayed workspace never publishes only the fastest tree: '+delayed+'ms package delay',{timeout:5000},async t=>{
   clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout']});
   const [cmd,pkg,stage,src,ns,api,schema]=Array.from({length:7},(_,i)=>blob(900+i));
   const gate=Promise.withResolvers(),ready=Promise.withResolvers();
@@ -1078,7 +1082,7 @@ for(const delayed of [180,3100])test('a late Go workspace keeps its staging cap 
   let aborted=false;
   const json=body=>Response.json(body,{headers:{'x-ratelimit-remaining':'45'}});
   async function fetcher(url,opts){
-    if(url===P){t.mock.timers.tick(11400);return json({private:false,name:'map',size:300000,default_branch:'main'});}
+    if(url===P){t.mock.timers.tick(5600);return json({private:false,name:'map',size:300000,default_branch:'main'});}
     if(url.startsWith(P+'/commits?'))return json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
     if(url.startsWith(P+'/git/trees/')){
       const id=url.split('/').at(-1).split('?')[0];
@@ -1095,10 +1099,149 @@ for(const delayed of [180,3100])test('a late Go workspace keeps its staging cap 
   const result=scanGitHub('org/map',{core,fetcher});
   await ready.promise;await new Promise(resolve=>setImmediate(resolve));
   t.mock.timers.tick(delayed);gate.resolve();
+  if(delayed>3000){
+    await assert.rejects(result,/representative file tree/);assert.equal(aborted,true);return;
+  }
   const world=await result,paths=world.files.map(f=>f.path);
-  assert.equal(aborted,delayed>3000);
-  assert.equal(paths.some(p=>p.startsWith('pkg/')),!aborted);
+  assert.equal(aborted,false);
+  assert.ok(paths.some(p=>p.startsWith('pkg/')));
   assert.ok(paths.some(p=>p.startsWith('cmd/')));
   const staged=paths.filter(p=>p.startsWith('staging/')).length;
   assert.ok(staged>0&&staged*4<=paths.length,staged+' staging files out of '+paths.length);
+});
+
+test('the pinned world uses repository language, not the winning file or an earlier cached value',async()=>{
+  clearWorldCache();
+  for(const language of ['TypeScript','Go',null,'','x'.repeat(65),'bad\nlabel',7]){
+    const {fetcher}=network({meta:{name:'map',private:false,default_branch:'trunk/v1',language}});
+    const world=await scanGitHub('org/map',{core,fetcher});
+    assert.equal(world.repo.primary_language,['Go','TypeScript'].includes(language)?language:null);
+  }
+});
+
+test('a worker arriving after the time limit starts no repository requests',async()=>{
+  clearWorldCache();const {fetcher,calls}=network();
+  await assert.rejects(scanGitHub('org/map',{core,fetcher,startedAt:Date.now()-LIMITS.timeout}),/timed out/);
+  assert.deepEqual(calls,[]);
+});
+
+const roots=['alpha','beta','gamma','delta'];
+const inventory=counts=>Object.fromEntries(counts.flatMap((n,j)=>Array.from({length:n},(_,i)=>
+  [roots[j]+'/file'+i+'.js',"import '../delta/file0.js';\nexport function run() {}\n"])));
+function assertQuarters(world){
+  const n=world.files.length;
+  for(const root of roots)assert.equal(world.files.filter(r=>r.path.startsWith(root+'/')).length,n/4,root);
+}
+
+test('a small four-area repository still honors the hard quarter',async()=>{
+  clearWorldCache();
+  const {fetcher,calls}=network({files:inventory([6,6,1,1])});
+  const world=await scanGitHub('org/map',{core,fetcher});
+  assert.equal(world.repo.total_files,14);assert.equal(world.files.length,4);
+  assertQuarters(world);assert.equal(calls.filter(url=>url.startsWith('https://raw.')).length,4);
+});
+
+for(const sent of [0,1])test('an entire stalled area retains real tree paths and no invented facts ('+sent+' bodies)',{timeout:10000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  const files=inventory([24,24,24,24]),stalled=[],ready=Promise.withResolvers();
+  let received=0;
+  const {fetcher}=network({files,intercept:(url,opts)=>{
+    if(!url.includes('/delta/')||received++<sent)return;
+    stalled.push(opts.signal);if(stalled.length===6)ready.resolve();
+    // A transport can ignore AbortSignal. The scanner still owns the deadline.
+    return new Promise(()=>{});
+  }});
+  const pending=scanGitHub('org/map',{core,fetcher});
+  await ready.promise;t.mock.timers.tick(LIMITS.timeout);
+  const world=await pending;
+  assert.ok(stalled.every(signal=>signal.aborted));
+  assertQuarters(world);assert.ok(world.files.length>=8);
+  assert.match(world.warnings.join(' '),/tree metadata only/);
+  const paths=world.files.filter(row=>row.path.startsWith('delta/'));
+  assert.equal(paths.filter(row=>row.scanned_bytes!==0).length,sent);
+  for(const r of paths.filter(row=>row.scanned_bytes===0)){
+    assert.equal(r.bytes,raw(files[r.path]).length);
+    assert.equal(r.lines,0);assert.equal(r.todos,0);assert.equal(r.summary,undefined);
+    assert.deepEqual(r.symbols,[]);assert.deepEqual(r.imports,[]);assert.deepEqual(r.imported_by,[]);
+  }
+});
+
+function pinnedIndex(files){
+  const entries=[],sourceFacts=new Map();
+  for(const [path,text] of Object.entries(files)){
+    const body=raw(text);
+    entries.push({path,size:body.length,mode:'100644',type:'blob',sha:gitID(body)});
+    sourceFacts.set(path,{source:text.split('\n')[0]+'\n',lines:2,todos:0,scannedBytes:body.length});
+  }
+  return async({commit,rootTree})=>{
+    assert.equal(commit,SHA);assert.equal(rootTree,TREE);
+    return {entries,layout:roots,sourceFacts,totalFiles:entries.length};
+  };
+}
+test('verified revision observations bound a cold worker survey without inventing symbols',{timeout:10000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  const files=inventory([24,24,24,24]),survey=pinnedIndex(files),requests=[],ready=Promise.withResolvers();
+  const {fetcher}=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000,language:'JavaScript'},
+    intercept:(url,opts)=>{
+      if(!url.startsWith('https://raw.'))return;
+      requests.push(opts.signal);if(requests.length===1)return;
+      if(requests.length===13)ready.resolve();
+      return new Promise(()=>{});
+    }});
+  const pending=scanGitHub('org/map',{core,fetcher,survey,startedAt:4000});
+  await ready.promise;await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(1599);assert.ok(requests.slice(1).every(signal=>!signal.aborted));
+  t.mock.timers.tick(1);
+  const world=await pending;
+  assert.equal(Date.now(),11600);assert.ok(requests.slice(1).every(signal=>signal.aborted));
+  assert.equal(world.files.length,80);assertQuarters(world);
+  assert.equal(world.files.filter(f=>f.symbols.length).length,1);
+  assert.ok(world.files.every(f=>f.lines===2&&f.todos===0));
+  assert.ok(world.files.some(f=>f.imports.includes('delta/file0.js')));
+  assert.match(world.warnings.join(' '),/indexed source facts/);
+  assert.match(world.warnings.join(' '),/time budget/);
+});
+
+test('pinned observations do not mask HTTP refusals or corrupted source',async()=>{
+  for(const code of [403,429,503,200]){
+    clearWorldCache();const files=inventory([24,24,24,24]),survey=pinnedIndex(files);
+    const {fetcher}=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},
+      intercept:url=>url.startsWith('https://raw.')?new Response('x'.repeat(Object.values(files)[0].length),{status:code}):null});
+    await assert.rejects(scanGitHub('org/map',{core,fetcher,survey}),
+      code===403?/refused/:code===429?/GitHub limited/:code===503?/HTTP 503/:/did not match/);
+  }
+});
+
+for(const blocked of [false,true])test('a broad source tree cannot hide its '+(blocked?'unavailable':'late')+' siblings',{timeout:10000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  const listed=new Set(),waiting=Promise.withResolvers(),release=Promise.withResolvers();
+  const families=['src','cli','extensions','plugin'];
+  const top=families.map((path,i)=>({path,type:'tree',mode:'040000',sha:blob(i+1)}));
+  const body=raw('export function load() {}\n'),sha=gitID(body),reads=[];
+  const {fetcher}=network({meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:(url,opts)=>{
+    if(url===P+'/git/trees/'+TREE)return Response.json({sha:TREE,tree:top});
+    const node=top.find(n=>url===P+'/git/trees/'+n.sha+'?recursive=1');
+    if(node){
+      const finish=()=>{
+        listed.add(node.path);
+        const tree=Array.from({length:node.path==='src'?700:23},(_,i)=>
+          ({path:'area/part'+i+'.js',mode:'100644',type:'blob',size:body.length,sha}));
+        return Response.json({sha:node.sha,tree});
+      };
+      if(node.path==='extensions'){waiting.resolve(opts.signal);return release.promise.then(finish);}
+      return finish();
+    }
+    if(url.startsWith('https://raw.')){reads.push(url);return new Response(body);}
+  }});
+  const scan=scanGitHub('org/map',{core,fetcher});
+  const signal=await waiting.promise;await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(reads,[],'a broad primary tree alone must not launch raw reads');
+  if(blocked){
+    t.mock.timers.tick(8601);await assert.rejects(scan,/representative file tree/);
+    assert.ok(signal.aborted);assert.deepEqual(reads,[]);
+  }else{
+    t.mock.timers.tick(1500);release.resolve();const world=await scan;
+    assert.equal(listed.size,4);assert.equal(reads.length,80);assert.equal(world.files.length,80);
+    for(const name of families)assert.equal(world.files.filter(f=>f.path.startsWith(name+'/')).length,20);
+  }
 });

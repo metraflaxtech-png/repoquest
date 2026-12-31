@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click 中真实的首领挑战</strong><br><img src="media/boss.webp" width="800" alt="答错后护盾挡下攻击，答对三种不同的问题后获胜"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.3/demo.mp4">观看 v1.3.3 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">观看 v1.3.5 导览（MP4）</a> · <a href="#demo">在本地运行演示</a></p>
 
 <a id="quickstart"></a>
 
@@ -114,7 +114,7 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 ## 工作原理
 
 1. **扫描：**读取公开 GitHub 仓库或本地检出的文件，不运行项目代码。
-2. **排序：**优先保留入口和实现代码。浏览器扫描大型仓库时，会将样本分散到主要源码区域，并沿已解析的导入关系选取文件；大文件可按有限的开头片段建图。
+2. **排序：**优先保留入口和实现代码。浏览器扫描大型仓库时，会先从各主要源码区域均衡选取文件，再读取内容；大文件可按有限的开头片段建图。
 3. **布局：**把目录变成区域、文件变成建筑，已解析的导入关系变成道路。
 4. **绘制：**漫游地图、拜访看守人、挑战首领，并将地图保存为一个 HTML 文件。
 
@@ -122,8 +122,8 @@ python3 skills/repoquest/scripts/install_skills.py --agent codex --project ../my
 
 ## 常见问题
 
-- **代码会发到哪里？** 浏览器扫描在本机浏览器内完成，仓库数据直接取自 GitHub，不经过 RepoQuest 服务器。可选访问令牌仅保存在当前浏览器会话中，并且只发送到 `api.github.com`。浏览器只扫描公开仓库；CLI 在本机运行。导出的地图可能包含文件路径、符号、简短文件头文字和本地 Git 历史，分享前请检查。
-- **能扫描多大？** 浏览器最多映射 80 个文件或文件前缀，每个最多 128 KiB，解码后的总字节数不超过 2 MiB。超大目录树采用抽样；部分读取的文件会标明实际读取范围，可能遗漏导入关系。CLI 的上限为 1,000 个符合条件的文件和 12 MiB。
+- **代码会发到哪里？** 浏览器直接向 GitHub 请求文件。对于部分大型仓库，浏览器只对已验证与所请求版本一致的文件使用演示站点的静态索引。源代码不会上传到 RepoQuest。可选访问令牌仅保存在当前浏览器会话中，并且只发送到 `api.github.com`。浏览器只扫描公开仓库；CLI 在本机运行。导出的地图可能包含文件路径、符号、简短文件头文字和本地 Git 历史，分享前请检查。
+- **能扫描多大？** 浏览器最多映射 80 个文件。实时读取的源码每个文件最多 128 KiB，解码后合计不超过 2 MiB。超大目录树采用抽样，仅读取部分内容的文件会有标记。若时间用尽，部分文件可能只有路径和大小，地图也可能缺少一些连线。CLI 的上限为 1,000 个符合条件的文件和 12 MiB。
 - **支持哪些语言？** 包括 Python、JavaScript/TypeScript、Go、Rust、Java、C/C++、Ruby、Shell、Markdown 和配置文件等。仅根据所支持的静态语法识别导入关系，不分析运行时调用。
 - **能分享某个文件吗？** 点击 **Copy link** 分享地图；查看建筑时也可使用 **Copy building link** 或打开 GitHub 上对应固定版本的源文件。已预构建的地图无须重新扫描。浏览器可使用分支、标签和子目录网址缩小扫描范围。
 

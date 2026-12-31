@@ -435,11 +435,10 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nomi
   return hits;
 }
 const depth=line=>(line.match(/[({\[]/g)||[]).length-(line.match(/[)}\]]/g)||[]).length;
-function edges(rows,source,knownPaths=null){
+function importResolver(rows,source,knownPaths=null){
   const paths=new Set(rows.map(r=>r.path)),dirs=new Map(),packages=new Map(),roots=new ImportRoots(knownPaths??paths),goDefs=new Map();
   const goFiles=new Map();
   for(const p of roots.tree)if(p.endsWith('.go')&&!p.endsWith('_test.go')){const d=directory(p);goFiles.set(d,(goFiles.get(d)||0)+1)}
-  let budget=2_000_000,limited=false;const utf8=new TextEncoder(),widths=new Map(rows.map(r=>[r.path,utf8.encode(r.path).length]));
   const append=(map,key,val)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(val)};
   for(const r of rows){
     const p=r.path,d=directory(p),lang=r.language;append(dirs,d,p);
@@ -470,8 +469,13 @@ function edges(rows,source,knownPaths=null){
       }
     }
   }
+  return row=>resolvedImports(row.path,row.language,source.get(row.path),paths,dirs,packages,roots,goDefs);
+}
+function edges(rows,source,knownPaths=null){
+  const imports=importResolver(rows,source,knownPaths);
+  let budget=2_000_000,limited=false;const utf8=new TextEncoder(),widths=new Map(rows.map(r=>[r.path,utf8.encode(r.path).length]));
   for(const row of rows){
-    const p=row.path,hits=resolvedImports(p,row.language,source.get(p),paths,dirs,packages,roots,goDefs);
+    const p=row.path,hits=imports(row);
     for(const q of [...hits].sort(compare)){
       const cost=widths.get(p)+widths.get(q)+32;
       if(row.imports.length>=64||cost>budget){limited=true;continue}
@@ -481,3 +485,6 @@ function edges(rows,source,knownPaths=null){
 }
 
 export { strip, wordset, directory, resolvedImports, lex, edges, symbols, headerSummary, explicitExports };
+
+// The offline survey builder applies the same lexical checks as live reads.
+export { literalJS, goSelectors, bindings, importResolver };
