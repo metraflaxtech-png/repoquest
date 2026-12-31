@@ -34,6 +34,7 @@
       }
     for (const crumb of event.breadcrumbs || [])
       if (crumb.data) for (const key of ['url', 'from', 'to']) if (crumb.data[key]) crumb.data[key] = strip(crumb.data[key]);
+    event.tags = {...event.tags, load_phase: phase, ...(repo ? {repo} : {})};
     return event;
   }
   function context(scope) {
@@ -73,7 +74,7 @@
   function readContext() {
     const current = steps.findIndex(step => step.hasAttribute('aria-current'));
     if (current >= 0) phase = phases[names[current]];
-    const value = new URLSearchParams(location.search).get('repo') || document.getElementById('repository')?.value || '';
+    const value = document.getElementById('repository')?.value.trim() || new URLSearchParams(location.search).get('repo') || '';
     const match = /(?:github\.com\/)?([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?(?:[/#?].*)?$/.exec(value.trim());
     if (match) repo = match[1] + '/' + match[2];
   }
@@ -87,7 +88,7 @@
   function checkMessages() {
     const readout = document.getElementById('readout')?.textContent || '';
     const status = document.getElementById('status')?.textContent || '';
-    if (/time budget omitted|omitted at the file time limit/.test(readout)) note('time-budget', 'Browser scan fell back on the time budget');
+    if (/time budget ended|time budget omitted|omitted at the file time limit/.test(readout)) note('time-budget', 'Browser scan fell back on the time budget');
     if (/^GitHub limited /.test(status) || /HTTP 429\b/.test(status)) note('rate-limit', 'GitHub API returned 403/429 (rate limited)');
     else if (/^GitHub refused this request/.test(status)) note('rate-limit', 'GitHub API returned 403');
     readContext();
