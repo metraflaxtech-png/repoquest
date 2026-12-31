@@ -299,7 +299,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     }
     report('tree','Reading the file tree…',0,4);
     const large=meta.size>LARGE_REPO_KIB;
-    const eligible=[],layout=new Set(),scope=path?path+'/':'';
+    const eligible=[],layout=new Set(),completedRoots=new Set(),scope=path?path+'/':'';
     let sampled=false,listing=null,treeTimeLimited=false;
     function add(rows,base,shallow=false){
       for(const entry of rows){
@@ -344,12 +344,19 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     }else if(!index){
       const shallow=await treeRequest(scopeTree,false,limits.treeBytes);
       if(shallow.truncated)throw Error('GitHub truncated this folder listing. Use the local CLI.');
-      const queue=[],visits=new Map(),recursiveTried=new Set();
+      // Unresolved subtree counts survive removal from the request queue:
+      // a size-limit failure or an abandoned sibling is not a complete list.
+      const queue=[],visits=new Map(),recursiveTried=new Set(),unresolved=new Map();
       function descend(rows,base){
         add(rows,base,true);
         for(const row of rows)if(row?.type==='tree'&&safeTreePath(row.path)&&!row.path.includes('/')&&isSha(row.sha)){
           const full=base+row.path,relative=full.slice(scope.length),priority=directoryPriority(relative,meta.name,layout);
-          if(priority<99)queue.push({full,sha:row.sha,priority,root:relative.split('/')[0]});
+          if(priority<99){
+            const root=relative.split('/')[0].toLowerCase();
+            queue.push({full,sha:row.sha,priority,root});
+            unresolved.set(root,(unresolved.get(root)||0)+1);
+            completedRoots.delete(root);
+          }
         }
       }
       const top=treeEntries(shallow,scopeTree);
@@ -377,8 +384,9 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       // spending any spare tree requests deep inside the first subtree.
       const probeRoots=!path&&!kernel&&(openFamilies.size>=4||
         ['src','extensions','cli'].every(root=>layout.has(root)));
-      const sibling=node=>!node.full.includes('/')&&!listed.has(node.root);
-      const needSiblings=()=>probeRoots&&listed.size<Math.min(4,openFamilies.size)&&queue.some(sibling);
+      const sibling=node=>!listed.has(node.root);
+      const needSiblings=()=>probeRoots&&listed.size<Math.min(4,openFamilies.size)&&
+        [...unresolved.keys()].some(root=>!listed.has(root));
       // Reserve the last part of the window for source reads. An optional
       // subtree may time out; a single fast sibling may not define the map.
       const latest=deadline-Math.min(400,limits.timeout/6);
@@ -386,9 +394,9 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         Date.now()+Math.min(1200,limits.timeout/6)));
       let treeTimer;
       function enough(){
-        if([...waitFor].some(root=>!listed.has(root))||needSiblings())return false;
+        if([...waitFor].some(root=>!listed.has(root)&&!completedRoots.has(root))||needSiblings())return false;
         if(kernel&&[...KERNEL_FIRST].filter(root=>listed.has(root)).length<4)return false;
-        if(!waitFor.size&&listed.size<Math.min(4,openFamilies.size))return false;
+        if(!waitFor.size&&new Set([...listed,...completedRoots]).size<Math.min(4,openFamilies.size))return false;
         return eligible.length>=Math.min(16,limits.files,limits.fetches);
       }
       function checkWindow(){
@@ -410,6 +418,11 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
           for(let i=from;i<eligible.length;i++)if(core.canSamplePrefix(eligible[i].path)){
             listed.add(node.root);break;
           }
+          // Shallow success only closes the envelope. Newly discovered
+          // children must finish too before its family can be called empty.
+          const remaining=unresolved.get(node.root)-1;
+          if(remaining)unresolved.set(node.root,remaining);
+          else{unresolved.delete(node.root);completedRoots.add(node.root);}
           return true;
         }catch(error){
           if(error===cutoffError||error instanceof SizeLimitError)return false;
@@ -541,7 +554,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     let reserved=0;
     const fits=p=>{const e=filesByPath.get(p);return canRead(e)&&reserved+readSize(e)<=limits.bytes;};
     const plan=balanced?browserReadPlan(filesByPath.keys(),meta.name,capacity,fits,null,
-      p=>filesByPath.get(p).size,layout,false,{hints:index?.hints,incomplete:!path&&(treeTimeLimited||sampled&&!index),exhaustive}):
+      p=>filesByPath.get(p).size,layout,false,{hints:index?.hints,incomplete:!path&&(treeTimeLimited||sampled&&!index),completedRoots,exhaustive}):
       core.readPlan(filesByPath.keys(),meta.name,sampling);
     if(plan.blocked)throw Error('A representative file tree did not fit the browser limits. Try again or choose a smaller folder.');
     let planned=[];

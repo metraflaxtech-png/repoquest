@@ -37,6 +37,15 @@ a complete line for a partial read. Go entries also record package, declaration
 and unshadowed selector names. The syntax is an input to the resolver, not
 verbatim source, and must not be used for descriptions, exports or symbols.
 Unmapped Go siblings in `other` prevent incorrect single-file package matches.
+JavaScript and TypeScript pools also carry `blockers`: existing archive leaf
+paths that can take precedence over a chosen target (including alternate
+extensions, directory indexes and nearer manifest boundaries). These names
+come from the pinned archive before filtering candidate files. They include
+regular files and links, but make no assertion about source content or file
+mode. They are never map nodes or source facts. Both reads of full source and
+indexed observations honor these paths, so omitting a real `.js` file cannot
+redirect its import to a sampled `.ts` sibling. All competing paths are retained
+when needed, not just the first one.
 
 The scanner can use these observations for an interrupted read or a shorter
 prefix at the same revision, or after a complete comparison has proved the

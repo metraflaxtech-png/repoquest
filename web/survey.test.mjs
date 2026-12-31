@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { decodeSurvey, indexedSurvey, unchangedSurvey, surveyProof } from './survey.mjs';
+import { decodeSurvey, indexedSurvey, unchangedSurvey, surveyProof, resolutionBlockers } from './survey.mjs';
 import { surveys } from './surveys/manifest.mjs';
 import { rankSourceFacts } from './surveys/rank.mjs';
 import { ImportRoots, dirname } from './import-roots.mjs';
+import { eligible, scan } from './scan.mjs';
 
 const dir=new URL('./surveys/',import.meta.url);
 const read=pin=>readFileSync(new URL(pin.commit+'.json.gz',dir));
@@ -28,7 +31,9 @@ test('every public survey is a bounded, revision-bound inventory, not a world',a
     assert.ok(packed.length<=120*1024&&plain.length<=1024*1024);
     assert.equal(sha(packed),pin.digest);
     assert.equal(sha(plain),pin.decoded);
-    assert.deepEqual(Object.keys(JSON.parse(plain)).sort(),['commit','files','other','totalFiles','tree','version']);
+    const data=JSON.parse(plain),js=data.files.some(([p])=>['JavaScript','TypeScript'].includes(eligible(p)));
+    assert.deepEqual(Object.keys(data).sort(),[...(js?['blockers']:[]),'commit','files','other','totalFiles','tree','version']);
+    if(js)assert.ok(Array.isArray(data.blockers)&&data.blockers.every(p=>!data.files.some(row=>row[0]===p)));
     const index=await decodeSurvey(new Response(packed),pin);
     assert.ok(index&&index.entries.length>=160);
     assert.equal(index.entries.length,index.hints.size);
@@ -249,4 +254,110 @@ test('a changed higher-priority import target can block but cannot become a map 
     [{filename:shadow,status:'added',sha:'1'.repeat(40)}]));
   assert.equal(new ImportRoots(delta.knownPaths).jsFile(from,reference,'import'),shadow);
   assert.ok(!delta.sourceFacts.has(shadow)&&!delta.entries.some(e=>e.path===shadow));
+});
+
+const utf8=s=>new TextEncoder().encode(s);
+
+function syntheticIndex(references,extraPaths){
+  const rows=new Map([['src/importer.ts',references],['src/thing.ts','export function actual() {}\n']]);
+  for(let i=0;i<78;i++)rows.set('filler/'+i+'.ts','export {};\n');
+  const chosen=new Set(rows.keys()),tree=new Set([...chosen,...extraPaths]);
+  const data={version:1,commit:'7'.repeat(40),tree:'6'.repeat(40),totalFiles:tree.size,
+    files:[...rows].map(([p,s])=>{
+      const body=utf8(s),id=createHash('sha1').update('blob '+body.length+'\0').update(body).digest('hex');
+      return [p,id,body.length,'100644',body.length,(s.match(/\n/g)||[]).length,0,s,1];
+    }),other:[],blockers:resolutionBlockers(tree,chosen)};
+  return {data,rows,tree};
+}
+async function decodedFixture(data){
+  const packed=gzipSync(JSON.stringify(data));
+  const pin={commit:data.commit,tree:data.tree,digest:sha(packed)};
+  return decodeSurvey(new Response(packed),pin);
+}
+function mappedImports(rows,index,fullyRead){
+  const paths=['src/importer.ts','src/thing.ts'];
+  const records=new Map(paths.map(p=>[p,fullyRead?utf8(rows.get(p)):null]));
+  const world=scan(records,{knownPaths:index.knownPaths,fileSizes:new Map(paths.map(p=>[p,utf8(rows.get(p)).length])),
+    indexedFacts:index.sourceFacts});
+  return world.files.find(row=>row.path===paths[0]).imports;
+}
+
+test('omitted explicit JS shadows cannot create a TS edge from either live or projected source',async()=>{
+  const {data,rows}=syntheticIndex('import "./thing.js";\n',['src/thing.js']);
+  assert.deepEqual(data.blockers,['src/thing.js']);
+  const index=await decodedFixture(data);assert.ok(index);
+  assert.equal(index.entries.some(e=>e.path==='src/thing.js'),false);
+  assert.ok(!index.sourceFacts.has('src/thing.js'));
+  for(const fullyRead of [true,false])assert.deepEqual(mappedImports(rows,index,fullyRead),[]);
+  // When no earlier path really exists, a source-extension substitution
+  // is still useful. An arbitrary missing path must not block that link.
+  const without=syntheticIndex('import "./thing.js";\n',[]);
+  const unshadowed=await decodedFixture(without.data);
+  for(const fullyRead of [true,false])assert.deepEqual(mappedImports(without.rows,unshadowed,fullyRead),['src/thing.ts']);
+});
+
+test('file alternatives and directory index shadows remain known after omission',()=>{
+  const variants=['','/index','.js','.jsx','.ts','.tsx','.mjs','.mts','.cjs','.cts','.json',
+    '.js.ts','.js.tsx','.js.js','.js/index.ts','.tsx/index.json','/index.ts','/index.js','/index.jsx',
+    '/index.tsx','/index.mts','/index.mjs','/index.cts','/index.cjs','/index.json'];
+  const base='src/foo',paths=variants.map(s=>base+s);
+  const references=variants.map(s=>'./foo'+s);
+  for(const target of paths.filter(p=>/\.[cm]?[jt]sx?$|\.json$/.test(p))){
+    const chosen=new Set(['src/importer.ts',target]),tree=new Set(chosen);
+    for(const shadow of paths){
+      if(shadow===target)continue;
+      const listing=new Set([...tree,shadow]),actual=new ImportRoots(listing);
+      const compact=new ImportRoots(new Set([...chosen,...resolutionBlockers(listing,chosen)]));
+      for(const ref of references)if(compact.jsFile('src/importer.ts',ref,'import')===target)
+        assert.equal(actual.jsFile('src/importer.ts',ref,'import'),target,JSON.stringify({target,shadow,ref}));
+    }
+  }
+  assert.deepEqual(resolutionBlockers(new Set(['src/a.ts','src/tsconfig.json','tsconfig.json','package.json','unrelated.json']),
+    new Set(['src/a.ts'])),['package.json','src/tsconfig.json','tsconfig.json']);
+});
+
+test('unmapped path assertions are checked by digest, schema and relevance',async()=>{
+  const {data}=syntheticIndex('import "./thing.js";\n',['src/thing.js']);
+  for(const mutate of [
+    d=>delete d.blockers,d=>d.blockers.push('src/thing.js'),d=>d.blockers.push('src/thing.ts'),
+    d=>d.blockers.push('unrelated/extra.js'),d=>d.blockers.push('../thing.js'),
+    d=>d.blockers.push('/thing.js'),d=>d.blockers.push('src/\\thing.js'),
+    d=>d.blockers.push('src//thing.js'),d=>d.blockers=Array(8193).fill('src/thing.js')
+  ]){
+    const tampered=structuredClone(data);mutate(tampered);
+    assert.equal(await decodedFixture(tampered),null);
+  }
+});
+
+test('all extant competitors survive a comparison that removes only the first shadow',async()=>{
+  const {data,rows}=syntheticIndex('import "./thing";\n',['src/thing.js','src/thing.jsx']);
+  const index=await decodedFixture(data),pin={commit:data.commit,tree:data.tree};
+  const next=unchangedSurvey(index,pin,current,currentTree,compared(pin,
+    [{filename:'src/thing.js',status:'removed',sha:'3'.repeat(40)}]));
+  assert.ok(next&&!next.knownPaths.has('src/thing.js')&&next.knownPaths.has('src/thing.jsx'));
+  for(const fullyRead of [true,false])assert.deepEqual(mappedImports(rows,next,fullyRead),[]);
+});
+
+test('archive leaf evidence includes filtered and link paths without treating links as source',()=>{
+  const python=process.env.PYTHON||(process.platform==='win32'?'python':'python3');
+  const code=`import hashlib,io,json,pathlib,runpy,sys,tarfile,tempfile
+extract=runpy.run_path(sys.argv[1])['extract']
+commit='a'*40
+with tempfile.TemporaryDirectory() as temp:
+    archive=pathlib.Path(temp)/'sample.tar.gz'
+    with tarfile.open(archive,'w:gz',format=tarfile.PAX_FORMAT,pax_headers={'comment':commit}) as tar:
+        for name,body,mode in [('src/thing.ts',b'export {};',0o755),('tests/skipped.js',b'ignored',0o644),('src/thing',b'extensionless',0o644)]:
+            item=tarfile.TarInfo('root/'+name);item.size=len(body);item.mode=mode
+            tar.addfile(item,io.BytesIO(body))
+        link=tarfile.TarInfo('root/src/thing.js');link.type=tarfile.SYMTYPE;link.linkname='thing.ts'
+        tar.addfile(link)
+    extract({'commit':commit,'tree':'b'*40,'archive':hashlib.sha256(archive.read_bytes()).hexdigest()},archive)
+`;
+  const result=spawnSync(python,['-c',code,fileURLToPath(new URL('extract.py',dir))],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  const rows=result.stdout.trim().split('\n').map(line=>JSON.parse(line)),meta=rows.pop();
+  assert.deepEqual(rows.map(row=>[row[0],row[3]]),[['src/thing.ts','100755']]);
+  assert.deepEqual(meta.treePaths,['src/thing','src/thing.js','src/thing.ts','tests/skipped.js']);
+  assert.deepEqual(resolutionBlockers(new Set(meta.treePaths),new Set(['src/importer.ts','src/thing.ts'])),
+    ['src/thing','src/thing.js']);
 });

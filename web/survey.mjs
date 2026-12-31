@@ -3,7 +3,7 @@
 // unchanged across a short, complete comparison. Ordinary discovery remains
 // independent of this optional accelerator.
 import { surveys } from './surveys/manifest.mjs';
-import { eligible } from './scan-facts.mjs';
+import { compare as pathOrder, eligible } from './scan-facts.mjs';
 import { HEX, validPath } from './repository.mjs';
 
 const PACKED=160*1024, UNPACKED=1024*1024, SOURCE=128*1024;
@@ -27,6 +27,44 @@ async function bounded(stream,limit,signal){
       offset+=part.value.length;
     }
   }finally{reader.releaseLock()}
+}
+
+// Reverse the static file resolver's supported extension and index candidates.
+// Archive paths can disprove a fallback without supplying a source row. Keep
+// every competing existing path, not just the first, so deleting a nearer
+// one in a verified comparison cannot expose a false fallback through another.
+const JS_EXT=['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.json'];
+const JS_ALTS={'.js':['.ts','.tsx'],'.jsx':['.tsx'],'.mjs':['.mts'],'.cjs':['.cts']};
+const jsSource=p=>['JavaScript','TypeScript'].includes(eligible(p));
+const dirname=p=>p.slice(0,Math.max(0,p.lastIndexOf('/')));
+export function resolutionBlockers(tree,chosen){
+  if(![...chosen].some(jsSource))return [];
+  const blockers=new Set();
+  function retain(p){if(tree.has(p)&&!chosen.has(p))blockers.add(p)}
+  for(const target of chosen){
+    const ending=JS_EXT.find(e=>target.endsWith(e));
+    if(ending){
+      const stem=target.slice(0,-ending.length),bases=new Set([stem]);
+      if(stem==='index'||stem.endsWith('/index'))bases.add(dirname(stem));
+      for(const [ext,alternatives] of Object.entries(JS_ALTS))
+        if(alternatives.includes(ending))bases.add(stem+ext);
+      for(const base of bases){
+        retain(base);
+        for(const [ext,alternatives] of Object.entries(JS_ALTS))if(base.endsWith(ext))
+          for(const e of alternatives)retain(base.slice(0,-ext.length)+e);
+        for(const candidate of [base,base?base+'/index':'index'])
+          for(const e of JS_EXT)retain(candidate+e);
+      }
+    }
+    // A nearer manifest boundary can also rule out a fallback to an outer
+    // observed config. Unmapped manifests are never executed or read as facts.
+    if(jsSource(target))for(let d=dirname(target);;d=dirname(d)){
+      for(const name of ['package.json','tsconfig.json','jsconfig.json'])
+        retain(d?d+'/'+name:name);
+      if(!d)break;
+    }
+  }
+  return [...blockers].sort(pathOrder);
 }
 
 export async function decodeSurvey(response,pin,signal){
@@ -66,6 +104,18 @@ export async function decodeSurvey(response,pin,signal){
     knownPaths.add(p);
   }
   if(knownPaths.size>data.totalFiles)return null;
+  const chosen=new Set(hints.keys()),hasJS=[...chosen].some(jsSource);
+  if(hasJS){
+    if(!Array.isArray(data.blockers)||data.blockers.length>8192)return null;
+    for(const p of data.blockers){
+      if(!validPath(p)||knownPaths.has(p))return null;
+      knownPaths.add(p);
+    }
+    // Bound the schema to actual resolver alternatives or manifest boundaries;
+    // path-only evidence does not imply regular file mode or source eligibility.
+    const allowed=new Set(resolutionBlockers(knownPaths,chosen));
+    if(data.blockers.some(p=>!allowed.has(p)))return null;
+  }else if(Object.hasOwn(data,'blockers'))return null;
   return {entries,layout:[...layout],hints,sourceFacts,knownPaths,totalFiles:data.totalFiles};
 }
 

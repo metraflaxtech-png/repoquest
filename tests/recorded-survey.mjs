@@ -4,9 +4,9 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
-import {decodeSurvey} from '../web/survey.mjs';
+import {decodeSurvey,resolutionBlockers} from '../web/survey.mjs';
 import {rankSourceFacts} from '../web/surveys/rank.mjs';
-import {readText} from '../web/scan.mjs';
+import {eligible,readText} from '../web/scan.mjs';
 
 export function recordedSurvey({commit,tree,sizes,sources,blobs},stream=null){
   const hints=rankSourceFacts(sources),files=[];
@@ -20,7 +20,9 @@ export function recordedSurvey({commit,tree,sizes,sources,blobs},stream=null){
     files.push([path,sha,size,'100644',scanned,lines,0,source,hints.get(path)??0]);
   }
   assert.ok(files.length>80,'the planner must select among competing candidates');
-  const packed=gzipSync(JSON.stringify({version:1,commit,tree,totalFiles:sizes.size,files,other:[]}));
+  const js=files.some(([p])=>['JavaScript','TypeScript'].includes(eligible(p)));
+  const blockers=js?resolutionBlockers(new Set(sizes.keys()),new Set(files.map(row=>row[0]))):null;
+  const packed=gzipSync(JSON.stringify({version:1,commit,tree,totalFiles:sizes.size,files,other:[],...(js?{blockers}:{})}));
   const pin={commit,tree,digest:createHash('sha256').update(packed).digest('hex')};
   return async function survey({commit:actual,rootTree,signal}){
     assert.equal(commit,actual);assert.equal(tree,rootTree);

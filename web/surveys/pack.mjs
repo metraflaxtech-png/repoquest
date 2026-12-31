@@ -6,6 +6,8 @@ import { gzipSync } from 'node:zlib';
 import { compare, directory, eligible, lex, literalJS } from '../scan-facts.mjs';
 import { ImportRoots } from '../import-roots.mjs';
 import { rankSourceFacts, config } from './rank.mjs';
+import { resolutionBlockers } from '../survey.mjs';
+import { validPath } from '../repository.mjs';
 
 const root=path=>path.includes('/')?path.split('/')[0]:'.';
 const byScore=([a,x],[b,y])=>y-x||compare(a,b);
@@ -24,12 +26,15 @@ function candidates(rows){
   });
 }
 
-function makeIndex(meta,rows){
+function makeIndex(meta,rows,treePaths){
   const byPath=new Map(rows.map(row=>[row[0],row]));
   if(byPath.size!==rows.length)throw Error('Repeated file in survey');
   const sources=new Map(rows.map(row=>[row[0],row[7]]));
   const ranked=[...rankSourceFacts(sources,{physical:true})].sort(byScore);
-  const roots=new ImportRoots(new Set(sources.keys()));
+  const hasJS=[...sources.keys()].some(p=>['JavaScript','TypeScript'].includes(eligible(p)));
+  if(hasJS&&!Array.isArray(treePaths))throw Error('Missing JavaScript path inventory');
+  const tree=new Set((treePaths??[...sources.keys()]).filter(validPath));
+  const roots=new ImportRoots(tree);
   for(const [p,syntax] of sources)if(config(p))roots.observe(p,lex(syntax,eligible(p)).clean);
   const areas=new Map();
   for(const [path,weight] of ranked){
@@ -60,7 +65,10 @@ function makeIndex(meta,rows){
     const other=[...sources.keys()].filter(p=>!chosen.has(p)&&
       (p.endsWith('.go')&&dirs.has(directory(p))||/(^|\/)go\.mod$/.test(p))).sort(compare);
     files.sort((a,b)=>compare(a[0],b[0]));
-    const raw=JSON.stringify({version:1,...meta,files,other})+'\n';
+    const js=files.some(([p])=>['JavaScript','TypeScript'].includes(eligible(p)));
+    const existing=new Set(other),blockers=js?resolutionBlockers(tree,chosen).filter(p=>!existing.has(p)):null;
+    if(blockers&&blockers.length>8192)continue;
+    const raw=JSON.stringify({version:1,...meta,files,other,...(js?{blockers}:{})})+'\n';
     if(Buffer.byteLength(raw)>1024*1024)continue;
     const packed=gzipSync(raw,{level:9});
     if(packed.length<=120*1024)return packed;
@@ -69,6 +77,6 @@ function makeIndex(meta,rows){
 }
 
 const rows=readFileSync(0,'utf8').trimEnd().split('\n').map(line=>JSON.parse(line));
-const meta=rows.pop();
+const {treePaths,...meta}=rows.pop()??{};
 if(!meta?.commit||!meta.tree||!meta.totalFiles)throw Error('Missing source inventory');
-process.stdout.write(makeIndex(meta,candidates(rows)));
+process.stdout.write(makeIndex(meta,candidates(rows),treePaths));

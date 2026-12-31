@@ -24,14 +24,21 @@ def extract(pin, archive):
         if digest.hexdigest() != pin['archive']:
             raise ValueError('Archive checksum mismatch')
     paths = set()
+    leaves = set()
     count = 0
     with tarfile.open(archive, 'r|gz') as tar:
         for member in tar:
             if tar.pax_headers.get('comment') != pin['commit']:
                 raise ValueError('Archive is not for the expected commit')
+            path = member.name.partition('/')[2]
+            # Keep only names for import-shadow evidence, including symlinks
+            # and files excluded by the projection filters. Never read them.
+            if member.isfile() or member.issym() or member.islnk():
+                if not path or path in leaves:
+                    raise ValueError('Duplicate archive leaf path')
+                leaves.add(path)
             if not member.isfile():
                 continue
-            path = member.name.partition('/')[2]
             lang = language(path)
             if not lang:
                 continue
@@ -55,7 +62,7 @@ def extract(pin, archive):
             print(json.dumps([path, blob, len(data), mode, base64.b64encode(data[:LIMIT]).decode()]))
     if not paths:
         raise ValueError('No source files in archive')
-    print(json.dumps(dict(totalFiles=count, commit=pin['commit'], tree=pin['tree'])))
+    print(json.dumps(dict(totalFiles=count, commit=pin['commit'], tree=pin['tree'], treePaths=sorted(leaves))))
 
 
 if __name__ == '__main__':

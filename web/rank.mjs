@@ -125,19 +125,23 @@ function shape(roots){
 // source envelope. Ignore housekeeping and asset directories unless the
 // inventory confirms that they contain real implementations.
 const supportFolders=wordset('assets build ci config contrib data doc docs documentation examples fixtures images media packaging scripts site static styles test tests tools vendor website');
-function incompleteTree(layout,found){
+function incompleteTree(layout,found,completed,known){
   if(!layout)return false;
   const expected=new Set(found);
   for(const root of layout){
     if(root.startsWith('.')||supportFolders.has(root)||/(?:^|[-_])(?:tests?|docs?|assets)$/.test(root))continue;
     expected.add(root);
   }
+  // Unvisited roots may contain source. A successfully exhausted directory
+  // with no eligible implementation is different from a missing one.
+  // A listed but unreadable implementation is not proof of an empty root.
+  const missing=root=>expected.has(root)&&!found.has(root)&&(!completed?.has(root)||known.has(root));
   if(expected.has('cmd')&&expected.has('pkg')){
-    for(const root of ['cmd','pkg','staging'])if(expected.has(root)&&!found.has(root))return true;
+    if(['cmd','pkg','staging'].some(missing))return true;
   }
-  if(expected.has('packages')&&expected.has('compiler')&&(!found.has('packages')||!found.has('compiler')))return true;
-  if(expected.has('src')&&expected.has('extensions')&&expected.has('cli')&&found.size<3)return true;
-  return expected.size>=4&&found.size<4;
+  if(expected.has('packages')&&expected.has('compiler')&&['packages','compiler'].some(missing))return true;
+  if(found.size<3&&['src','extensions','cli'].every(root=>expected.has(root))&&['src','extensions','cli'].some(missing))return true;
+  return expected.size>=4&&found.size<4&&[...expected].some(missing);
 }
 function areaOf(parts,name,layout){
   if(!parts.length)return '.';
@@ -300,14 +304,15 @@ function trim(rows,records,verified,capped){
 export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,sizeOf=()=>0,layout=null,_legacy=false,options=null){
   const tree=new Set(paths),name=projectName(repo),hints=options instanceof Map?options:options?.hints;
   const reserved=new Set(Array.isArray(seed)?seed:seed==null?[]:[seed]);
-  const roots=new Set(layout??[]),familiesWithCode=new Set(),entries=[];
+  const roots=new Set(layout??[]),familiesWithCode=new Set(),knownCode=new Set(),entries=[];
   for(const path of tree){
-    if(!reserved.has(path)&&!fits(path))continue;
     const lang=eligible(path);if(!lang)continue;
     const parts=path.toLowerCase().split('/'),file=parts.pop(),hint=hints?.get(path)||0;
     const family=parts[0]||'.',descriptor=priority(parts,file,name,lang);
     const generated=lang==='Go'&&(/^(?:zz_generated[._]|generated[._])|[_.](?:generated|gen|pb)\.go$/.test(file)||file==='doc.go');
     const source=!generated&&!projectFiles.has(lang)&&descriptor.tier<5;
+    if(source&&family!=='.')knownCode.add(family);
+    if(!reserved.has(path)&&!fits(path))continue;
     if(source&&family!=='.')familiesWithCode.add(family);
     roots.add(parts[0]||file);
     entries.push({path,parts,file,lang,hint,family,descriptor,generated,source});
@@ -315,7 +320,7 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,size
   // Cap physical top-level directories whenever four source families
   // exist. Only a genuinely narrow layout needs namespace expansion.
   const incomplete=options?.incomplete??(!hints&&layout!=null);
-  const blocked=incomplete&&incompleteTree(layout,familiesWithCode);
+  const blocked=incomplete&&incompleteTree(layout,familiesWithCode,options?.completedRoots,knownCode);
   const structure=shape(roots),{kernel}=structure;
   structure.physical=familiesWithCode.size>=4;
   if(roots.has('compiler')&&roots.has('library')&&!structure.rust){

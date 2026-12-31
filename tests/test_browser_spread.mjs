@@ -165,3 +165,105 @@ test('small complete trees never spend a request on a mathematically unusable sl
   assert.equal(unabridged.strict,false);
   assert.deepEqual(unabridged.planBatch(14).sort(),narrow.sort());
 });
+
+// Large repositories take the shallow survey path even when every requested
+// subtree arrives in full. A complete data directory is not a missing source
+// district, but an unfinished descendant may still contain implementation.
+function largeDataTree({nested=false,nestedCode=false,stall=false}={}){
+  const api='https://api.github.com/repos/fixture/project',commit='2'.repeat(40),root='3'.repeat(40);
+  const raw='https://raw.githubusercontent.com/fixture/project/'+commit+'/';
+  const trees=new Map(),bodies=new Map(),seen=new Set(),reads=[];
+  const digest=(kind,body)=>createHash('sha1').update(kind+' '+body.length+'\0').update(body).digest('hex');
+  const oid=p=>digest('tree',Buffer.from(p));
+  const dirs=['src','locales','resources','translations'];
+  const top=dirs.map(path=>({path,type:'tree',mode:'040000',sha:oid(path)}));
+  const row=(p,source,base)=>{
+    const body=Buffer.from(source);bodies.set(base+'/'+p,body);
+    return {path:p,type:'blob',mode:'100644',sha:digest('blob',body),size:body.length};
+  };
+  trees.set(root,top);
+  trees.set(oid('src'),inventory(['a/core','b/core','c/core','d/core'],180)
+    .map(p=>row(p,'export const value = 1;\n','src')));
+  for(const dir of dirs.slice(1))trees.set(oid(dir),[row('en.json','{"name":"Title"}\n',dir)]);
+  if(nested){
+    trees.get(oid('resources')).push({path:'sub',type:'tree',mode:'040000',sha:oid('resources/sub')});
+    trees.set(oid('resources/sub'),[row(nestedCode?'index.js':'nested.json',
+      nestedCode?'export const value = 2;\n':'{"name":"Nested"}\n','resources/sub')]);
+  }
+  const waiting=Promise.withResolvers();
+  async function fetcher(url,opts){
+    if(url===api)return Response.json({name:'project',private:false,default_branch:'main',size:300000});
+    if(url.startsWith(api+'/commits?'))return Response.json([{sha:commit,commit:{tree:{sha:root}}}]);
+    if(url.startsWith(api+'/git/trees/')){
+      const [sha,query]=url.slice((api+'/git/trees/').length).split('?');
+      assert.ok(trees.has(sha));seen.add(sha);
+      if(nested&&sha===oid('resources')&&query)
+        return Response.json({sha,tree:[],truncated:true});
+      if(stall&&sha===oid('resources/sub')){
+        waiting.resolve(opts.signal);
+        return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+      }
+      return Response.json({sha,tree:trees.get(sha),truncated:false});
+    }
+    assert.ok(url.startsWith(raw));
+    const p=decodeURIComponent(url.slice(raw.length));reads.push(p);
+    const body=bodies.get(p);assert.ok(body);
+    assert.equal(seen.size,trees.size,'decide spread from completed metadata, not from the first bodies');
+    return new Response(body);
+  }
+  return {fetcher,reads,seen,trees,waiting};
+}
+for(const nested of [false,true])test('complete data-only siblings are not missing source districts'+(nested?' after shallow fallback':''),async()=>{
+  clearWorldCache();const fixture=largeDataTree({nested});
+  const world=await scanGitHub('fixture/project',{core,fetcher:fixture.fetcher});
+  const paths=world.files.map(f=>f.path);
+  assert.equal(paths.length,80);
+  assert.equal(fixture.reads.length,80);
+  for(const dir of ['a','b','c','d']){
+    assert.equal(paths.filter(p=>p.startsWith('src/'+dir+'/')).length,20);
+  }
+  assert.equal(fixture.seen.size,fixture.trees.size);
+});
+
+test('a truncated shallow fallback cannot erase a possibly missing source family',async()=>{
+  clearWorldCache();const fixture=largeDataTree({nested:true});
+  await assert.rejects(scanGitHub('fixture/project',{core,fetcher:fixture.fetcher,limits:{trees:5}}),/representative file tree/);
+  assert.deepEqual(fixture.reads,[]);
+});
+
+test('a stalled descendant of an otherwise data-only root is not known empty',{timeout:4000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  const fixture=largeDataTree({nested:true,nestedCode:true,stall:true});
+  const pending=scanGitHub('fixture/project',{core,fetcher:fixture.fetcher});
+  const rejected=assert.rejects(pending,/representative file tree/);
+  // Even if the primary inventory fills a whole map, a shallow envelope is
+  // not evidence that all of its children contain data rather than source.
+  const signal=await Promise.race([fixture.waiting.promise,rejected.then(()=>null)]);
+  assert.ok(signal,'finish discovering the potential sibling, instead of declaring it absent');
+  t.mock.timers.tick(8601);
+  await rejected;
+  assert.ok(signal.aborted);assert.deepEqual(fixture.reads,[]);
+});
+
+
+test('an implementation found below a data envelope remains represented',async()=>{
+  clearWorldCache();const fixture=largeDataTree({nested:true,nestedCode:true});
+  const world=await scanGitHub('fixture/project',{core,fetcher:fixture.fetcher});
+  const paths=world.files.map(f=>f.path);
+  assert.equal(paths.length,80);
+  assert.ok(paths.includes('resources/sub/index.js'));
+  for(const dir of ['a','b','c','d']){
+    const n=paths.filter(p=>p.startsWith('src/'+dir+'/')).length;
+    assert.ok(n>0&&n<=20);
+  }
+});
+
+test('completed metadata is not proof that a listed but unavailable source area is empty',()=>{
+  const roots=new Set(['src','locales','resources','translations']);
+  const files=[...inventory(['src/a','src/b','src/c','src/d']),
+    'locales/en.json','resources/sub/index.js','translations/en.json'];
+  const plan=browserReadPlan(files,'project',80,p=>!p.startsWith('resources/'),null,()=>1024,roots,false,
+    {incomplete:true,completedRoots:roots});
+  assert.equal(plan.blocked,true);
+  assert.deepEqual(plan.planBatch(80),[]);
+});

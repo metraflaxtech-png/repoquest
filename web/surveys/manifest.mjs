@@ -11,8 +11,8 @@ export const surveys=[
     "repository": "microsoft/vscode",
     "commit": "2408febaae5dc4518a9a6a7fa1d6a3c49c7363e6",
     "tree": "4bf860f8202ffea0e1c4c26944ea65df650b839d",
-    "digest": "8f4e0ee9ee0086e4c1316d23e39f0239de13dbce6d16dcfaf0eb60850ebfe925",
-    "decoded": "a208d36c6ac18860a1098c730969e34ebfde14cadd9ae87de7ba3b47584cb14c"
+    "digest": "0907b611fb9e96838d0cb122adb6a4f9e7421f09d2ff7360be8858cd6f6ecdd0",
+    "decoded": "1c99b5b0e774e320246702a22e1cbebfd05f22988d65c6837f795440fec47f08"
   },
   {
     "repository": "django/django",
@@ -25,8 +25,8 @@ export const surveys=[
     "repository": "react/react",
     "commit": "599f5cd016e136d27f191af4312be13d20284397",
     "tree": "e5aea473f87d3719e8ef9d2f7e65a4113dfca591",
-    "digest": "211475d05ed66cd8af7492a96fd4d8fa11270f726e6e75b8de438ff90a58831f",
-    "decoded": "befcf7ed441eeb5ba52cd229bc3a8a82dbfdf33180cc884e4c2789d77632cac7"
+    "digest": "a677a8e22d08ba65f67627b794e4b892d35c5101bae4eba061b9042538b72851",
+    "decoded": "076b7eddbc8e60ed4ca9b58424608a1a5f65a1bf86a1a03bce4e12e1ac166f8f"
   },
   {
     "repository": "kubernetes/kubernetes",
@@ -39,8 +39,8 @@ export const surveys=[
     "repository": "vercel/next.js",
     "commit": "63358c8c38c4593efb5c4f3bae92b0550f611c24",
     "tree": "c1beba1e496ad6284d86d1200d0a3a48ea94b0a1",
-    "digest": "f98e100fd71ef4d256c0dd05bf903e8612c8851ac3283aee316d324b934d701b",
-    "decoded": "45f83cb8235339c07cb89d68aa3fb4331842c39bcb5c6d59acf84c92058744ec"
+    "digest": "17a6651e61b8bbd4e076f672446d6e6cc1815c1be259d87cc47f703c38e1eb8d",
+    "decoded": "14f3eac3e92f98ec43906f94187de04c98e6cde7aab351e689189ad6219c6081"
   },
   {
     "repository": "torvalds/linux",
