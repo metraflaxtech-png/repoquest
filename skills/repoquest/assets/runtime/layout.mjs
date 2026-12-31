@@ -79,6 +79,14 @@ function countTraffic(regions,objects,lookup,shelves,bridges){
   for(const b of bridges)b.traffic=b.horiz?cross[b.row][b.col-1]:vertical[b.row-1];
 }
 const roadRadius=n=>n>0?Math.min(6,2+Math.floor(Math.log2(n))):1;
+// Keep the standalone atlas's support classification aligned with the
+// browser planner. The checked world contains source paths even offline.
+const supportNames=new Set('test tests testing testkit testutil testutils testcases testenv unittest unittests mocks spec specs e2e fixture fixtures testdata bench benches benchmark benchmarks script scripts tool tools tooling example examples sample samples doc docs documentation demo demos tutorial tutorials automation __tests__ __fixtures__ __mocks__ __snapshots__ .github'.split(' '));
+const supportDir=part=>supportNames.has(part)||/(?:^|[-_])(?:tests?|specs?|e2e|fixtures?|benchmarks?|examples?|demos?|docs?|testdata|automation)(?:[-_]|$)/.test(part);
+function isSupportPath(path){
+  const parts=path.toLowerCase().split('/'),file=parts.pop();
+  return parts.some(supportDir)||supportNames.has(file)||/^(?:test|spec|bench|benchmark)[_.-]|[._-](?:tests?|spec|bench|benchmark|e2e)\.[^.]+$/.test(file);
+}
 // Imported copies and generated artefacts remain on the map, but shouldn't
 // stand in for the project being explored. Prefer implementation over docs
 // and test suites; an atlas containing only docs or tests can still have seals.
@@ -88,7 +96,7 @@ function guardianTier(f){
     /(?:^|\/)patched\/pip(?:\/|$)/.test(path)||
     /(?:[.](?:generated|gen|min|bundle)[.]|[.]pb[.]go$|_pb2(?:_grpc)?[.]py$)/.test(name)||
     /^(?:get-pip(?:env)?[.]py|package-lock[.]json|pnpm-lock[.]yaml|yarn[.]lock|cargo[.]lock)$/.test(name))return 2;
-  if(parts.some(p=>/^(?:docs?|documentation|guides?|manual|wiki|_?examples?|samples?|demos?|tutorials?|tests?|testing|specs?|__tests__|benchmarks?|benches|typings)$/.test(p))||
+  if(isSupportPath(path)||parts.some(p=>/^(?:docs?|documentation|guides?|manual|wiki|_?examples?|samples?|demos?|tutorials?|tests?|testing|specs?|__tests__|benchmarks?|benches|typings|ci|tasks?|workflows?)$/.test(p))||
     /[.]d[.]ts$/.test(name)||/(?:^test[_.-]|[_.-]test[_.-]|[.]spec[.])/.test(name)||
     /^(?:Markdown|Text|YAML|JSON|TOML|XML|Config|Make|Docker|CMake)$/.test(f.language))return 1;
   return 0;
@@ -101,22 +109,55 @@ function makeAtlas(w){
   const district=path=>declared.get(path)||(path.includes('/')?path.split('/')[0]:'.');
   for(const f of files){const key=district(f.path);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(f);}
   const survey=owns(w.repo,'primary_language')||w.repo.github?.kind==='scan';
-  const landscape=habitat(files,survey?w.repo:null);
+  const landscape=habitat(files,w.repo);
   const regions=[],lookup=new Map(),objects=[];
   const keys=[...grouped.keys()].sort(), gap=22, margin=14;
-  // Start in application code when a capped scan also contains examples or
-  // a documentation entry. Only count a route if its destination is mapped.
+  // Choose the landing inside the main body of implementation, before
+  // choosing its individual doorway. A tiny CLI with an index file should
+  // not outrank a broad source container simply for having an entry point.
   const paths=new Set(files.map(f=>f.path));
+  const counts=new Map(files.map(f=>[f.path,list(f.imports).filter(p=>p!==f.path&&paths.has(p)).length+
+    list(f.imported_by).filter(p=>p!==f.path&&paths.has(p)).length]));
+  const roads=f=>counts.get(f.path)||0;
   const priority=f=>{
     const path=f.path.toLowerCase(),bits=path.split('/'),name=bits.pop();
     const entry=/^(?:main|index|app|cli|__main__|__init__|lib|mod|server)\.[^.]+$/.test(name);
-    const auxiliary=bits.some(p=>/^(?:docs?|documentation|examples?|samples?|demos?|tutorials?|tests?|specs?|__tests__|__fixtures__|fixtures|benchmarks?|benches)$/.test(p))||
-      /^(?:Markdown|Text|YAML|JSON|TOML|XML|Config|Make|Docker|CMake)$/.test(f.language);
-    const links=list(f.imports).some(p=>p!==f.path&&paths.has(p));
-    return (auxiliary?0:16)+(entry&&links?12:links?8:entry?6:0)+
+    const links=roads(f);
+    return (guardianTier(f)===0?16:0)+(entry&&links?12:links?8:entry?6:0)+
       (/^(?:src|source|lib|app|cmd|pkg|crates|packages|internal|include)$/.test(bits[0])?1:0);
   };
-  let landing=null,best=-1;for(const f of files){const rank=priority(f);if(rank>best){landing=f;best=rank;}}
+  const pathOrder=(a,b)=>a<b?-1:a>b?1:0;
+  const weight=rows=>rows.reduce((n,f)=>n+priority(f)+Math.min(12,roads(f)),0);
+  let choices=files.filter(f=>guardianTier(f)===0),depth=0;
+  // A real majority may extend through more than one wrapper. Once it
+  // branches, choose the strongest of the actual mapped source districts.
+  while(choices.length){
+    const branches=new Map();
+    for(const f of choices){
+      const parts=f.path.split('/'),key=depth<parts.length-1?parts[depth]:'';
+      if(!branches.has(key))branches.set(key,[]);
+      branches.get(key).push(f);
+    }
+    const ranked=[...branches].sort(([ka,aa],[kb,bb])=>bb.length-aa.length||weight(bb)-weight(aa)||pathOrder(ka,kb));
+    const [key,pool]=ranked[0];
+    if(!key||(!(pool.length*2>choices.length)&&depth!==0))break;
+    if(pool.length===choices.length&&pool.every(f=>f.path.split('/').length<=depth+2))break;
+    choices=pool;depth++;
+  }
+  // Evenly distributed maps still start in a core district. Prefer a busy
+  // substantial one, but preserve stable path ordering when facts tie.
+  if(choices.length){
+    const main=new Map();
+    for(const f of choices){
+      const key=district(f.path);if(!main.has(key))main.set(key,[]);main.get(key).push(f);
+    }
+    choices=[...main.values()].sort((a,b)=>b.length-a.length||weight(b)-weight(a)||
+      pathOrder(district(a[0].path),district(b[0].path)))[0];
+  }else choices=files;
+  let landing=null,best=-1;
+  for(const f of choices){const rank=priority(f);if(rank>best||
+    rank===best&&landing&&roads(f)>roads(landing)||
+    rank===best&&landing&&roads(f)===roads(landing)&&pathOrder(f.path,landing.path)<0){landing=f;best=rank;}}
   const entryKey=landing?district(landing.path):null,hist=w.history||{};
   const archiveCount=Math.min(5,list(hist.contributors).length)+Math.min(5,list(hist.deleted).length);
   const archiveSlots=width=>Math.max(1,Math.min(10,Math.floor((width-56)/18)+1));
@@ -197,8 +238,10 @@ function makeAtlas(w){
         r.deco.push({x:x+57+j*32+v%6,y:y-3-v%14,n:v});}}
   }
   assignCrests(objects);countTraffic(regions,objects,lookup,shelves,bridges);
-  const largest=rows=>rows.reduce((best,o)=>!best||compareSize(o.f,best.f)<0?o:best,null);
-  const busiest=rows=>rows.reduce((best,o)=>!best||list(o.f.imported_by).length>list(best.f.imported_by).length?o:best,null);
+  const largest=rows=>rows.reduce((best,o)=>!best||
+    (compareSize(o.f,best.f)||pathOrder(o.f.path,best.f.path))<0?o:best,null);
+  const busiest=rows=>rows.reduce((best,o)=>!best||
+    (list(best.f.imported_by).length-list(o.f.imported_by).length||pathOrder(o.f.path,best.f.path))<0?o:best,null);
   const giant=largest(objects),hub=busiest(objects);
   const eligible=objects.filter(o=>guardianTier(o.f)<2),source=eligible.filter(o=>guardianTier(o.f)===0);
   const candidates=source.length?source:eligible;
@@ -231,6 +274,7 @@ function makeAtlas(w){
       relics.push({...v,x:home.x+42+(i%slots)*18,y:home.y+home.h-16-Math.floor(i/slots)*26,r:home}));
   }
   return {seed,regions,objects,lookup,bridges,cycles,giant,hub,guardians,start,relics,
+    guardianCandidates:candidates,guardianFloor:files.length>=64&&candidates.length>=6?6:candidates.length>=20?4:0,
     spine:margin+25,width:width+margin*2,height:Math.max(2*margin,bottom+margin-gap)};
 }
 function landAt(a,x,y){return a.regions.find(r=>x>=r.x+4&&x<r.x+r.w-4&&y>=r.y+5&&y<r.y+r.h-5);}
@@ -279,4 +323,4 @@ function walkingPath(player,x,y,canWalk){
   return [];
 }
 
-export { inBox, landAt, makeAtlas, npcPos, roadRadius, streets, walkingPath };
+export { inBox, isSupportPath, landAt, makeAtlas, npcPos, roadRadius, streets, walkingPath };

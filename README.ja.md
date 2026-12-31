@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click で実際の番人に挑戦</strong><br><img src="media/boss.webp" width="800" alt="不正解で盾に防がれ、異なる3問に正解して勝利"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">v1.3.5 のツアーを見る（MP4）</a> · <a href="#demo">手元でデモを動かす</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.6/demo.mp4">v1.3.6 のツアーを見る（MP4）</a> · <a href="#demo">手元でデモを動かす</a></p>
 
 <a id="quickstart"></a>
 

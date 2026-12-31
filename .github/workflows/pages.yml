@@ -25,11 +25,11 @@ jobs:
       - name: Verify staged worlds and cards
         run: python tests/integration/verify_site.py "$RUNNER_TEMP/site" --min-worlds 8 --strict-current-gallery
       - uses: actions/setup-node@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           node-version: '22'
       - name: Recheck release candidate before Pages deployment
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: |
           python -m unittest discover -v -s tests -p "test_*.py"
           python tests/integration/run_node_tests.py
@@ -43,13 +43,16 @@ jobs:
           python web/check_transport_page.py "$RUNNER_TEMP/site" --browser "$CHROME"
           python tests/integration/check_game_controls.py "$RUNNER_TEMP/site" --browser "$CHROME"
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           path: ${{ runner.temp }}/site
 
   deploy:
     name: Deploy reviewed gallery
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: repoquest-pages
+      cancel-in-progress: false
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 8

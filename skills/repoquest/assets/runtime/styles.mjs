@@ -79,21 +79,48 @@ const PROVINCES={
   quay:province('Indigo Quays','willow','harbor','planks','squall',
     '#739db1 #587f94 #3d5c76 #5b8192 #a2c2bc #788e9d #c5c7b6 #6f6260 #36576e #88b6c8 #ccaf90')
 };
+// The landscape is an identity-seeded choice of climate, gently biased by
+// measured extension bytes. Keep the seed stable so changing GitHub's
+// language label, display capitalization, file order, or revision alone
+// cannot reshuffle an atlas. The whole-tree profile precedes browser reads;
+// a stand-alone gallery has its immutable scanned-file bytes instead.
+const landscapes=Object.values(PROVINCES),landscapeSalt=70776;
+const extensionAffinities=[
+  [/^\.(?:py|rb|lua|ex|exs|hs)$/, [0,1]],
+  [/^\.(?:ts|tsx|mts|cts)$/, [2,3]],
+  [/^\.(?:js|jsx|mjs|cjs|html|css|vue|svelte|dart|php)$/, [3,4]],
+  [/^\.(?:rs|zig|swift|scala)$/, [5]],
+  [/^\.(?:c|h|cc|hh|cpp|cxx|hpp|hxx|cs)$/, [6]],
+  [/^\.(?:go|java|kt|kts|sql|r|jl)$/, [7]]
+];
+const extension=p=>String(p).toLowerCase().match(/\.[a-z0-9_+~-]{1,32}$/)?.[0]||'';
+function publicHabitat(files,repo){
+  const id=String(repo.github?.repository||repo.name||'').toLowerCase(),seed=hash(id),weights=new Float64Array(landscapes.length);
+  const census=Array.isArray(repo.extension_bytes)?repo.extension_bytes:files.map(f=>[extension(f.path),f.bytes]);
+  let total=0;
+  for(const row of census){
+    if(!Array.isArray(row)||row.length!==2)continue;
+    const [ext,n]=row;
+    if(typeof ext!=='string'||!Number.isSafeInteger(n)||n<=0)continue;
+    total+=n;
+    const match=extensionAffinities.find(([rule])=>rule.test(ext));
+    if(match)for(const i of match[1])weights[i]+=n;
+  }
+  let chosen=0,best=-1;
+  for(let i=0;i<landscapes.length;i++){
+    // The byte preference is deliberately bounded: it influences climate
+    // without giving a large generated file the power to recolor every district.
+    const rank=noise(i,landscapeSalt,seed)/4294967296+.16*(total?weights[i]/total:0);
+    if(rank>best){best=rank;chosen=i;}
+  }
+  return landscapes[chosen];
+}
+
 function habitat(files,repo){
+  if(repo&&(repo.github||Object.hasOwn(repo,'primary_language')||repo.extension_bytes))return publicHabitat(files,repo);
   const families=[['Python','Ruby','Lua','Elixir','Haskell'],['TypeScript','JavaScript','CSS','HTML','Vue','Svelte','Dart','PHP'],
     ['Rust','Zig','Swift','Scala'],['C','C++','C#'],['Go','Java','Kotlin','SQL','R','Julia']];
   const fixed=[null,null,PROVINCES.mesa,PROVINCES.glacier,PROVINCES.quay];
-  // A browser survey can end after just one language or directory arrives.
-  // Choose its climate from repository metadata, before inspecting any files.
-  if(repo){
-    const seed=hash(String(repo.name).toLowerCase()),language=repo.primary_language;
-    const family=families.findIndex(group=>group.includes(language));
-    if(family===0)return seed%2?PROVINCES.steppe:PROVINCES.terraces;
-    if(family===1)return language==='TypeScript'?PROVINCES.cloud:seed%2?PROVINCES.estuary:PROVINCES.theatre;
-    if(family>=0)return fixed[family];
-    const choices=Object.values(PROVINCES);
-    return choices[seed%choices.length];
-  }
   const counts=new Map(),paths=[];
   for(const f of files){
     if(!f.language)continue;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.6
+
+- Spend the browser sample on implementation files and spread it across the source folders inside large packages.
+- Rank connected neighborhoods, resolve runtime and standard-library imports, and keep verified maps usable as upstream branches move.
+- Give the featured worlds distinct palettes, start in a core district and publish the checked demo after each main-branch update.
+
 ## 1.3.5
 
 - Keep large repository maps balanced and their landscapes consistent even when a browser scan runs out of time.

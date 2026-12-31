@@ -5,6 +5,7 @@ Pass existing *clean* checkouts; this script does not fetch or modify them.
 An output directory must not already exist, so prior captures are never replaced.
 Use --cards to produce a complete Pages-ready gallery with actual canvas cards.
 Without it, this produces HTML and a manifest for local inspection only.
+Node.js evaluates the actual renderer's landscape signatures for the manifest.
 """
 import argparse
 import json
@@ -123,6 +124,18 @@ def main():
                     raise ValueError("Capture did not produce a valid PNG.")
             records.append({key: entry[key] for key in ("title", "slug", "repo", "commit")})
             records[-1].update(files=len(world["files"]), regions=len(world["regions"]))
+    # Read the signatures from the same renderer that will open these worlds.
+    # Never infer their climates from GitHub language labels or a slug table.
+    if records:
+        facts = run("node", ROOT / "tools/inspect_world_art.mjs",
+                    *(args.output / "worlds" / row["slug"] / "index.html" for row in records))
+        signatures = [json.loads(line) for line in facts.splitlines()]
+        if len(signatures) != len(records):
+            raise ValueError("Missing gallery signatures")
+        for row, art in zip(records, signatures):
+            row["palette"] = art["signature"]["name"]
+        if len(records) == len(entries) and len({r["palette"] for r in records}) != len(records):
+            raise ValueError("The complete gallery must have distinct landscapes.")
     manifest = args.output / ("gallery.json" if args.cards else "worlds.json")
     manifest.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
     print("Verified source revisions, built %d HTML worlds: %s" % (len(records), manifest.name))

@@ -2,6 +2,7 @@
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { eligible, lex, literalJS, goSelectors, bindings } from '../scan-facts.mjs';
+import { builtinRoot, builtinSyntax } from '../import-roots.mjs';
 import { readText } from '../scan.mjs';
 
 function goSyntax(facts) {
@@ -57,6 +58,7 @@ function projection(path,lang,facts) {
   if(lang==='Go')return goSyntax(facts);
   if(lang==='JavaScript'||lang==='TypeScript'){
     const refs=literalJS(facts).map(([s,kind])=>kind==='require'?'require('+JSON.stringify(s)+');':'import '+JSON.stringify(s)+';');
+    if(builtinRoot(path,facts.clean))refs.push(builtinSyntax);
     return [...new Set(refs)].join('\n');
   }
   if(lang==='Python')return facts.clean.filter(line=>/^\s*(?:from\s+[\w.]+\s+import|import\s+)/.test(line))

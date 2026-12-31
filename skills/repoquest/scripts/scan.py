@@ -356,9 +356,16 @@ class _ImportRoots:
     """Only infer named imports from project metadata actually read."""
     def __init__(self,tree):
         self.tree=tree; self.js={}; self.go={}; self.ws={}; self.names=defaultdict(list); self.configs={}; self.members={}
+        self.builtins=set()
 
     def observe(self,p,lines):
-        if not re.search(r'(?:^|/)(?:package\.json|[tj]sconfig(?:\.[\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$',p,re.ASCII):return
+        # A runtime's module registry is evidence; a lib directory isn't.
+        if (re.search(r'(?:^|/)lib/internal/bootstrap/[^/]+\.js$',p)
+                and any(re.fullmatch(r"""(?:(?:const\s+\{[\w,\s]*)?}\s*=\s*)?internalBinding\((['"])builtins\1\);""",s,re.ASCII) for s in lines)
+                and any(re.match(r'^class BuiltinModule\s*\{',s) for s in lines)
+                and any(re.match(r'^function requireBuiltin\(\w+\)\s*\{',s,re.ASCII) for s in lines)):
+            self.builtins.add(p.rsplit('/',3)[0])
+        if not re.search(r'(?:^|/)(?:package\.json|[tj]sconfig(?:[.-][\w.-]+)?\.json|go\.mod|go\.work|pnpm-workspace\.yaml)$',p,re.ASCII):return
         d=posixpath.dirname(p)
         if p.endswith(('go.mod','go.work')):
             name=None; replaces={}; uses=[]; requires={}; block=''
@@ -425,6 +432,14 @@ class _ImportRoots:
         d=posixpath.dirname(p)
         if s in ('.','..') or re.match(r'^\.{1,2}/',s):return _js_file(self.tree,_local(d,s))
         if not re.fullmatch(r'(?:[\w@#~.-]+)(?:/[\w@#~.+-]+)*',s,re.ASCII) or any(v in ('.','..') for v in s.split('/')):return None
+        if self.builtins and kind=='require' and p.endswith('.js'):
+            root=d
+            while root and root not in self.builtins:root=posixpath.dirname(root)
+            scope=_near(self.tree,d,['package.json'])
+            if root and not (scope and scope.startswith(root+'/')) and not p.startswith(root+'/internal/deps/'):
+                target=root+'/'+s+'.js'
+                if target not in self.tree or target.startswith(root+'/internal/deps/'):return None
+                return target if _near(self.tree,posixpath.dirname(target),['package.json'])==scope else None
         cfg=_near(self.tree,d,['tsconfig.json','jsconfig.json'])
         if cfg:
             base,aliases,anchor=self.config(cfg);a=_mapping(aliases,s)
@@ -467,6 +482,16 @@ class _ImportRoots:
         scope=_near(self.tree,posixpath.dirname(p),['go.mod']); mod=self.go.get(scope)
         if not mod or not mod[0]:return None
         work_path=_near(self.tree,posixpath.dirname(p),['go.work']);work=self.go.get(work_path);root=posixpath.dirname(scope);matches=[]
+        # The toolchain's std module uses unprefixed standard imports.
+        std=(root if mod[0]=='std' and re.search(r'(?:^|/)src$',root) else
+             posixpath.dirname(root) if mod[0]=='cmd' and re.search(r'(?:^|/)src/cmd$',root) else None)
+        if std and '.' not in ref.split('/')[0] and not re.match(r'^cmd(?:/|$)',ref):
+            manifest=std+'/go.mod'
+            if self.go.get(manifest,(None,))[0]!='std':return None
+            if re.match(r'^(?:std|C)(?:/|$)',ref) or 'vendor' in ref.split('/'):return None
+            path=std+'/'+ref;internal=(path+'/').rfind('/internal/')
+            if internal>=0 and not p.startswith(path[:internal+1]):return None
+            return path if _near(self.tree,path,['go.mod'])==manifest else None
         def offer(key,d):
             if d is not None and (ref==key or ref.startswith(key+'/')):matches.append((key,d))
         def declare(key,d):
@@ -661,7 +686,7 @@ def _resolved_imports(p, lang, lines, masks, paths, dirs, packages, roots, go_de
                     if dest is None:continue
                     if go_defs is not None:
                         decl=go_defs.get(dest)
-                        if not decl or len(decl[0])!=1: continue
+                        if not decl or len(decl[0])!=1 or 'main' in decl[0]: continue
                         hits.update(q for q in decl[2] if q!=p)
                         prefix=re.sub(r'^import(?:\s*\()?\s*','',ln[:match.start()].strip()).strip()
                         alias=prefix or next(iter(decl[0]))
@@ -730,6 +755,8 @@ def dependency_graph(rows, lines, masks, known_paths=None, constrained=()):
         lang=langs[p]
         roots.observe(p,lines[p])
         if lang=='Go' and not p.endswith('_test.go'):
+            # A build-tagged command beside a library is not part of its package.
+            if p in constrained and any(re.match(r'^package\s+main\b',s,re.ASCII) for s in masks[p]):continue
             names,decl,anchors=go_defs[d];group=False;nesting=0
             unconditional=p not in constrained and not re.search(r'_(?:aix|android|darwin|dragonfly|freebsd|illumos|ios|js|linux|netbsd|openbsd|plan9|solaris|wasip1|windows|386|amd64|arm(?:64)?|loong64|mips\w*|ppc\w*|riscv\w*|s390x|sparc\w*|wasm)\.go$',p,re.ASCII)
             if unconditional and go_counts[d]==1:anchors.add(p)

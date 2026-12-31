@@ -8,6 +8,7 @@ import functools
 import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import runpy
 import tempfile
 import threading
 
@@ -38,6 +39,7 @@ def measure(page, label):
 
 def run(site, browser_path=None, receipts=None):
     from playwright.sync_api import sync_playwright
+    mock_trace = runpy.run_path(str(Path(__file__).resolve().parents[2] / "web/_browser_fixture.py"))["mock_trace"]
     evidence = []
     if receipts:
         receipts.mkdir(parents=True, exist_ok=True)
@@ -69,6 +71,10 @@ def run(site, browser_path=None, receipts=None):
                 offline_url = None
 
                 def local_only(route):
+                    # A hosted page can send a sampled trace. The standalone
+                    # download must never send one, even during a reload.
+                    if not offline_url and mock_trace(route, site):
+                        return
                     url = route.request.url
                     if (url == offline_url if offline_url else url.startswith(base+'/')):
                         route.continue_()

@@ -63,7 +63,7 @@
 
 <p align="center"><strong>Click 中實際的頭目挑戰</strong><br><img src="media/boss.webp" width="800" alt="答錯時護盾擋下攻擊，答對三種不同的題目後獲勝"></p>
 
-<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.5/demo.mp4">觀看 v1.3.5 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
+<p align="center"><a href="https://github.com/metraflaxtech-png/repoquest/releases/download/v1.3.6/demo.mp4">觀看 v1.3.6 導覽（MP4）</a> · <a href="#demo">在本機執行示範</a></p>
 
 <a id="quickstart"></a>
 

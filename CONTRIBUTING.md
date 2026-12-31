@@ -145,5 +145,5 @@ allocation failure has no executed test steps and is not a passing run.
   and rerun failed jobs once after capacity clears. Do not skip the OS or
   change a failed check to optional. Keep the exact run links with the release.
 - Publish the tag's matching release notes and recorded files only after the
-  gate passes; dispatch the reviewed Pages deployment and verify the public
-  version, gallery routes and `?repo=pallets/click` in a clean browser.
+  gate passes; the Pages workflow now deploys each checked push to main. Verify
+  the public version, gallery routes and `?repo=pallets/click` in a clean browser.

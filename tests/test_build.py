@@ -68,6 +68,19 @@ class BuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "primary language"):
                 build.render(world)
 
+    def test_extension_byte_profile_survives_offline_export(self):
+        world = fixture()
+        world["repo"]["extension_bytes"] = [["", 120], [".py", 250000], [".ts", 9]]
+        exact = Document()
+        exact.feed(build.render(world))
+        self.assertEqual(json.loads(exact.raw)["world"], world)
+        for bad in (None, {}, [[".py", 1], [".py", 3]], [[".PY", 42]],
+                    [[".py", True]], [[".ts", 0]], [[".ts", 2**53]],
+                    [["../x", 4]], [[".py", 0.5]], [[".py"]]):
+            with self.subTest(profile=bad), self.assertRaisesRegex(ValueError, "extension byte profile"):
+                world["repo"]["extension_bytes"] = bad
+                build.render(world)
+
     def test_offline_runtime_resolves_only_shipped_module_exports(self):
         with tempfile.TemporaryDirectory() as tmp:
             assets = Path(tmp)

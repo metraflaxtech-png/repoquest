@@ -4,6 +4,8 @@ import mimetypes
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from _browser_fixture import mock_trace
+
 
 def verify(site, executable=None):
     from playwright.sync_api import expect, sync_playwright
@@ -18,6 +20,8 @@ def verify(site, executable=None):
                 external, failures, workers = [], [], []
 
                 def route(r):
+                    if mock_trace(r, root):
+                        return
                     url = r.request.url
                     f = (root / (unquote(urlsplit(url).path[len("/live/"):]) or "index.html")).resolve()
                     if not url.startswith(base) or root not in f.parents or not f.is_file():

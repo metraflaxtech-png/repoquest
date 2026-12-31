@@ -11,6 +11,8 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from _browser_fixture import mock_trace
+
 
 BASE = 'https://metraflaxtech-png.github.io/repoquest/'
 API = 'https://api.github.com/repos/'
@@ -136,6 +138,8 @@ def verify(site, executable):
                                       permissions=['clipboard-read', 'clipboard-write'])
             upstream, errors = [], []
             def route(r):
+                if mock_trace(r, site):
+                    return
                 url = r.request.url
                 if url.startswith(BASE):
                     leaf = unquote(urlsplit(url).path[len('/repoquest/'):]) or 'index.html'

@@ -1,7 +1,8 @@
 // A public, same-origin index of source metadata, not a map. Each entry is
-// usable only after GitHub confirms both immutable IDs, or proves its path
-// unchanged across a short, complete comparison. Ordinary discovery remains
-// independent of this optional accelerator.
+// usable only after GitHub confirms its immutable revision and tree, or
+// proves its path unchanged across a short, complete comparison. When a
+// default branch moves too far, a verified earlier revision is identified
+// as such. Explicit refs and folder requests never change revisions.
 import { surveys } from './surveys/manifest.mjs';
 import { compare as pathOrder, eligible } from './scan-facts.mjs';
 import { HEX, validPath } from './repository.mjs';
@@ -126,9 +127,9 @@ const canonicalPath=path=>path.normalize('NFC').toLowerCase();
 // A changed module/config can alter the meaning of unchanged imports. Go
 // also uses *absence* of package siblings as evidence; the comparison does
 // not supply regular-file modes or complete module inventories.
-const resolutionChange=path=>/(?:^|\/)(?:go\.(?:mod|work)|package\.json|[tj]sconfig(?:\.[\w.-]+)?\.json|pnpm-workspace\.yaml|\.gitattributes)$|\.go$/i.test(path);
+const resolutionChange=path=>/(?:^|\/)(?:go\.(?:mod|work)|package\.json|[tj]sconfig(?:[.-][\w.-]+)?\.json|pnpm-workspace\.yaml|\.gitattributes)$/i.test(path);
 
-export function unchangedSurvey(index,pin,commit,tree,comparison){
+export function unchangedSurvey(index,pin,commit,tree,comparison,refreshModified=false){
   // GitHub supplies up to 300 changed files, even on the first page of a
   // paginated comparison. A full page is ambiguous. Demand the entire
   // short linear ancestry rather than guessing about merges or omitted commits.
@@ -165,9 +166,13 @@ export function unchangedSurvey(index,pin,commit,tree,comparison){
     if(aliases.has(key)&&aliases.get(key)!==path)return null;
     aliases.set(key,path);
   }
-  function touch(path){
+  function touch(path,modified=false){
     if(!validPath(path)||/[:%]/.test(path)||
-       resolutionChange(path)||directTargets(path)||changed.has(path))return false;
+       resolutionChange(path)||changed.has(path))return false;
+    // Direct targets and package files require a verified replacement at
+    // the same path. A caller without that capability must rediscover them.
+    if((/\.go$/i.test(path)||directTargets(path))&&
+       !(refreshModified&&modified&&entriesByPath.has(path)))return false;
     const key=canonicalPath(path),prior=aliases.get(key);
     // Never substitute a similarly spelled or differently normalized path.
     if(prior!==undefined&&prior!==path)return false;
@@ -179,7 +184,7 @@ export function unchangedSurvey(index,pin,commit,tree,comparison){
   for(const file of c.files){
     const path=file?.filename,kind=file?.status;
     if(!objectId(file?.sha)||!['added','modified','removed','renamed'].includes(kind)||
-       !touch(path))return null;
+       !touch(path,kind==='modified'))return null;
     const old=kind==='renamed'?file.previous_filename:path;
     if(kind==='renamed'){
       if(!touch(old)||index.knownPaths.has(path))return null;
@@ -194,7 +199,7 @@ export function unchangedSurvey(index,pin,commit,tree,comparison){
     if(kind!=='removed')blocked.add(path);
   }
   const entries=index.entries.filter(e=>!changed.has(e.path));
-  if(entries.length<80)return null;
+  if(entries.length<80&&!refreshModified)return null;
   const kept=new Set(entries.map(e=>e.path));
   const knownPaths=new Set([...index.knownPaths].filter(p=>!removed.has(p)));
   for(const path of blocked)knownPaths.add(path);
@@ -227,21 +232,34 @@ async function within(task,signal){
 
 // Preserve permission/quota errors from the caller. Only an actual timeout
 // or cancellation makes this comparison an unavailable optimization.
-async function compareWithin(compare,pin,commit,signal){
+async function proofWithin(task,signal){
   const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),COMPARE_TIMEOUT);
-  const combined=AbortSignal.any([signal,stop.signal]);
-  try{return await within(()=>compare(pin.commit,commit,combined),combined);}
+  const combined=signal?AbortSignal.any([signal,stop.signal]):stop.signal;
+  try{return await within(()=>task(combined),combined);}
   finally{clearTimeout(timer)}
 }
 
-export async function surveyProof({commit,rootTree,repository,compare,signal},read){
+export function surveyPin(repository){
+  if(typeof repository!=='string')return null;
+  const matches=surveys.filter(p=>p.repository.toLowerCase()===repository.toLowerCase());
+  return matches.length===1?matches[0]:null;
+}
+
+// Keeping 80 paths is insufficient if a changed hub or newly added shadow
+// would remove most of their edges. Only carry the full graph forward when
+// every observed source and every alternative affecting resolution survived.
+function retainsAlternatives(index,delta){
+  const chosen=new Set(index.hints.keys());
+  const before=resolutionBlockers(index.knownPaths,chosen);
+  const after=resolutionBlockers(delta.knownPaths,chosen);
+  return before.length===after.length&&before.every((p,i)=>p===after[i]);
+}
+
+export async function surveyProof({commit,rootTree,repository,compare,confirmSnapshot,refresh,signal},read){
   let pin=surveys.find(p=>p.commit===commit&&p.tree===rootTree);
   const exact=!!pin;
   if(!exact&&surveys.some(p=>p.commit===commit))return null;
-  if(!exact&&typeof compare==='function'&&typeof repository==='string'&&objectId(commit)&&objectId(rootTree)){
-    const indexed=surveys.filter(p=>p.repository.toLowerCase()===repository.toLowerCase());
-    if(indexed.length===1&&indexed[0].commit!==commit)pin=indexed[0];
-  }
+  if(!exact&&typeof compare==='function'&&objectId(commit)&&objectId(rootTree))pin=surveyPin(repository);
   if(!pin||signal?.aborted||!globalThis.crypto?.subtle||!globalThis.DecompressionStream)return null;
   const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),INDEX_TIMEOUT);
   const requestSignal=signal?AbortSignal.any([signal,timeout.signal]):timeout.signal;
@@ -254,21 +272,53 @@ export async function surveyProof({commit,rootTree,repository,compare,signal},re
     }
   }
   try{
-    if(exact)return await load();
+    if(exact||pin.tree===rootTree)return await load();
     // Transfer the immutable pack and obtain proof in parallel. No facts can
     // be used until both independently validated responses have finished.
-    const [index,comparison]=await Promise.all([load(),compareWithin(compare,pin,commit,requestSignal)]);
-    if(requestSignal.aborted)return null;
-    return unchangedSurvey(index,pin,commit,rootTree,comparison);
+    const [index,comparison]=await Promise.all([load(),
+      proofWithin(s=>compare(pin.commit,commit,s),requestSignal)]);
+    if(!index||requestSignal.aborted)return null;
+    const fallback=typeof confirmSnapshot==='function';
+    const repair=fallback&&typeof refresh==='function';
+    const delta=unchangedSurvey(index,pin,commit,rootTree,comparison,repair);
+    if(!fallback)return delta;
+    if(delta&&retainsAlternatives(index,delta)){
+      if(delta.entries.length===index.entries.length)return delta;
+      const changes=comparison.files.filter(f=>index.sourceFacts.has(f.filename));
+      if(repair&&changes.length<=3&&changes.length===index.entries.length-delta.entries.length&&
+         changes.every(f=>f.status==='modified')){
+        const amended=await proofWithin(s=>refresh(index,delta,changes,s),signal);
+        if(amended&&!signal?.aborted)return amended;
+      }
+    }
+    // A truncated or non-linear comparison can still authenticate its base.
+    // If even that proof is missing, bound a separate immutable lookup. Never
+    // let the pack itself attest to a commit's availability in this repo.
+    const base=revision(comparison?.base_commit,pin.commit,pin.tree)?comparison.base_commit:
+      await proofWithin(s=>confirmSnapshot(pin.commit,s),signal);
+    if(signal?.aborted||!revision(base,pin.commit,pin.tree))return null;
+    return {...index,snapshotCommit:pin.commit};
   }finally{clearTimeout(timer);timeout.abort()}
 }
 
+const root=new URL(import.meta.url);
+const served=root.protocol==='https:'||root.protocol==='http:';
+async function readSurvey(pin,signal){
+  const response=await fetch(new URL('./surveys/'+pin.commit+'.json.gz',root),{credentials:'omit',
+    redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal});
+  return decodeSurvey(response,pin,signal);
+}
+
+// This only overlaps a same-origin asset with the public HEAD lookup. The
+// eventual caller still has to prove which exact revision may use it.
+export function preloadSurvey(repository,signal){
+  const pin=served&&surveyPin(repository);
+  if(!pin)return null;
+  return {pin,pending:surveyProof({commit:pin.commit,rootTree:pin.tree,signal},readSurvey)};
+}
+
 export async function indexedSurvey(options){
-  const root=new URL(import.meta.url);
-  if(root.protocol!=='https:'&&root.protocol!=='http:')return null;
-  return surveyProof(options,async (pin,signal)=>{
-    const response=await fetch(new URL('./surveys/'+pin.commit+'.json.gz',root),{credentials:'omit',
-      redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal});
-    return decodeSurvey(response,pin,signal);
-  });
+  if(!served)return null;
+  return surveyProof(options,(pin,signal)=>options.preload?.pin===pin?
+    options.preload.pending:readSurvey(pin,signal));
 }

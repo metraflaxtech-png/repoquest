@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 const get=(p)=>readFileSync(new URL(p,import.meta.url),'utf8');
-import {makeAtlas, roadRadius} from '../skills/repoquest/assets/runtime/layout.mjs';
+import {isSupportPath, makeAtlas, roadRadius} from '../skills/repoquest/assets/runtime/layout.mjs';
 import {building, civic, tourCaption, render, mapPaint} from '../skills/repoquest/assets/runtime/render.mjs';
 import {pal} from '../skills/repoquest/assets/runtime/shared.mjs';
 const palette=pal('overworld');
@@ -169,27 +169,82 @@ test('canvas underscores stay visible in scaled labels and centered captions',as
   assert.deepEqual(strokes.at(-1),[38,31,5,1]);
 });
 
-test('public scans keep their climate and district roles when only the compiler arrives',()=>{
+test('public scans keep their measured landscape despite language flips, partial reads and display changes',async()=>{
+  const {habitat}=await import('../skills/repoquest/assets/runtime/styles.mjs');
   const preview=fixture(['compiler/index.ts','outpost/config.json','README.md']);
   const complete=fixture(['packages/react/index.js','outpost/renderer.js','package.json']);
   for(const [world,languages] of [[preview,['TypeScript','JSON','Markdown']],[complete,['JavaScript','JavaScript','JSON']]])
-    world.files.forEach((file,i)=>file.language=languages[i]);
+    world.files.forEach((file,i)=>{file.language=languages[i];file.bytes=1000+i*100});
   const signature=(world,repo)=>{
     const atlas=makeAtlas({...world,repo}),district=key=>atlas.regions.find(r=>r.key===key).bio;
     return [atlas.start.r.landscape,district('outpost'),district('.')];
   };
-  for(const [repository,primary_language,climate] of [
-    ['react/react','JavaScript','Amethyst Vale'],['vercel/next.js','TypeScript','Cirrus Heights'],
-    ['microsoft/vscode','TypeScript','Cirrus Heights'],['kubernetes/kubernetes','Go','Indigo Quays'],
-    ['torvalds/linux','C','Frostbound Range'],['org/project',null],['org/project','Unlisted']
-  ]){
-    const github={kind:'scan',repository},name=repository.split('/')[1],repo={name,primary_language};
+  const identities=['react/react','vercel/next.js','microsoft/vscode','kubernetes/kubernetes',
+    'torvalds/linux','nodejs/node','angular/angular','golang/go','microsoft/typescript','expressjs/express'];
+  const triplet=new Set();
+  const bytes=[['.js',7000000],['.json',1200000],['.ts',12000000]];
+  for(const repository of identities){
+    const repo={name:repository.split('/')[1],primary_language:'JavaScript',
+      github:{kind:'scan',repository},extension_bytes:bytes};
     const first=signature(preview,repo);
-    assert.deepEqual(first,signature(complete,{...repo,name:name.toUpperCase(),github,commit:'b'.repeat(40)}));
-    if(climate)assert.equal(first[0].name,climate);
+    for(const primary_language of ['TypeScript','Go',null]){
+      assert.deepEqual(first,signature({...complete,files:complete.files.slice().reverse()},
+        {...repo,name:'Display title',primary_language,github:{kind:'scan',repository:repository.toUpperCase()},commit:'b'.repeat(40),
+          extension_bytes:bytes.slice().reverse()}));
+    }
+    if(['vercel/next.js','expressjs/express','nodejs/node'].includes(repository)){
+      triplet.add(first[0].name);
+      // The identity margin also keeps these three distinct even on a
+      // deliberately changed discovery profile.
+      for(const extension_bytes of [[['.c',80000]],[['.py',51000]],[['.ts',72000]]])
+        assert.equal(habitat(complete.files,{...repo,extension_bytes}),first[0]);
+    }
   }
+  assert.equal(triplet.size,3);
+  // Byte totals, not extension counts, sway a close identity-seeded choice.
+  const sample={github:{kind:'scan',repository:'sample/map'}};
+  const first=habitat([], {...sample,extension_bytes:[['.py',100],['.rs',1]]});
+  const second=habitat([], {...sample,extension_bytes:[['.py',1],['.rs',100]]});
+  assert.notEqual(first.name,second.name);
   const legacy={name:'project',github:{kind:'scan',repository:'org/project'}};
+  // Legacy missing-byte worlds still have a deterministic identity fallback.
+  for(const w of [preview,complete])for(const f of w.files)delete f.bytes;
   assert.deepEqual(signature(preview,legacy),signature(complete,legacy));
+});
+
+test('all eight pinned gallery landscapes have different signatures, colors and landmark styles',()=>{
+  const rows=JSON.parse(get('../web/gallery.json')),names=new Set(),colors=new Set(),landmarks=new Set();
+  for(const row of rows){
+    const {world}=JSON.parse(get('../web/worlds/'+row.slug+'/index.html').split('id="repoquest-data">')[1].split('</script>')[0]);
+    const land=makeAtlas(world).start.r.landscape;
+    assert.equal(row.palette,land.name);
+    names.add(land.name);colors.add(land.turf);landmarks.add(land.landmark);
+  }
+  assert.equal(rows.length,8);assert.equal(names.size,8);assert.equal(colors.size,8);assert.equal(landmarks.size,8);
+});
+
+test('offline arrival uses the same support-folder policy as the browser planner',async()=>{
+  const {isSupportPath:plannerSupport}=await import('../web/rank.mjs');
+  const names='test tests testing testkit testutil testutils testcases testenv unittest unittests mocks spec specs e2e fixture fixtures testdata bench benches benchmark benchmarks script scripts tool tools tooling example examples sample samples doc docs documentation demo demos tutorial tutorials automation __tests__ __fixtures__ __mocks__ __snapshots__ .github src source cmd pkg crates lib base editor workbench runtime contest inspector desktop example.org integration-test test-suite'.split(' ');
+  for(const key of names)for(const path of [key+'/a.py','src/'+key+'/a.py','src/'+key]){
+    assert.equal(isSupportPath(path),plannerSupport(path),path);
+  }
+});
+
+test('arrival stays inside a dominant source envelope, not a linked entry in an outpost',()=>{
+  const core=Array.from({length:60},(_,i)=>'src/engine/'+['base','editor','platform','workbench'][i%4]+'/piece'+i+'.py');
+  const side=['cli/lib.py',...Array.from({length:11},(_,i)=>'cli/module'+i+'.py')];
+  const support=Array.from({length:8},(_,i)=>'src/engine/tests/main'+i+'.py');
+  const paths=[...side,...support,...core],w=fixture(paths,{'cli/lib.py':side.slice(1),'src/engine/tests/main0.py':core});
+  w.regions=['cli','src/engine/base','src/engine/editor','src/engine/platform','src/engine/workbench','src/engine/tests']
+    .map(name=>({name,paths:paths.filter(p=>p.startsWith(name+'/'))}));
+  for(const world of [w,{...w,files:w.files.slice().reverse()}]){
+    const a=makeAtlas(world);
+    assert.ok(a.start.f.path.startsWith('src/engine/'));
+    assert.ok(!isSupportPath(a.start.f.path));
+    assert.equal(a.objects.filter(o=>o.entry).length,1);
+    assert.equal(a.start.f.path,makeAtlas(w).start.f.path);
+  }
 });
 
 test('local terrain follows folder purpose; the code mix, not the repo name, selects its landscape',()=>{

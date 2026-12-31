@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {makeAtlas} from '../skills/repoquest/assets/runtime/layout.mjs';
-import {bossQuestions,roundPrompt} from '../skills/repoquest/assets/runtime/guardians.mjs';
+import {bossQuestions,guardian,roundPrompt,tourChallenges} from '../skills/repoquest/assets/runtime/guardians.mjs';
 
 const world=files=>({repo:{name:'Guardian fixture'},files:files.map(f=>({
   language:'Python',imports:[],imported_by:[],symbols:[],exports:[],todos:0,lines:10,...f}))});
@@ -51,10 +51,12 @@ test('every guardian in each published world has honest, plausible questions',()
       if(v&&a.lookup.has(v.path)&&typeof v.subject==='string'&&v.subject.trim()&&[...v.subject].length<=100&&
         !/[\x00-\x1f\x7f]/.test(v.subject)&&!latest.has(v.path))latest.set(v.path,v.subject);
     }
+    const {challenges}=tourChallenges(a,world);
     let playable=0;
     for(const o of a.guardians){
       assert.doesNotMatch(o.f.path,/(?:^|\/)(?:_?vendor(?:ed|s)?|fixtures|__fixtures__|generated|patched\/pip)(?:\/|$)|(?:^|\/)get-pipenv\.py$/i);
-      const questions=bossQuestions(a,o,latest);
+      const questions=challenges.get(o.f.path);
+      assert.ok(questions?.length);
       if(questions.length)playable++;
       audit(a,o,questions,latest);
     }
@@ -119,4 +121,35 @@ test('a round label cannot disclose the answer',()=>{
   const a=makeAtlas(world(['round','alpha','beta','theta'].map((name,i)=>({
     path:'src/page'+i+'.py',symbols:[{name}]}))));
   assert.equal(bossQuestions(a,a.objects[0],new Map()).length,0);
+});
+
+test('large worlds replace fact-poor landmarks with six actual core encounters',()=>{
+  const silent=Array.from({length:12},(_,i)=>({path:'src/core/giant'+i+'.py',lines:20000+i,bytes:400000+i,scanned_bytes:131072}));
+  const real=Array.from({length:60},(_,i)=>({path:'src/core/module'+i+'.py',symbols:[{name:'observed_'+i}],lines:10,bytes:100+i}));
+  for(const [i,f] of real.entries()){
+    const prev=real[(i+59)%60],next=real[(i+1)%60];
+    f.imports=[next.path];f.imported_by=[prev.path];
+  }
+  const junk=Array.from({length:8},(_,i)=>({path:'src/scripts/support'+i+'.py',lines:50000,
+    symbols:[{name:'junk_'+i}],bytes:3000000}));
+  const w=world([...silent,...real,...junk]),a=makeAtlas(w);
+  assert.ok([...a.guardians].some(o=>silent.some(f=>f.path===o.f.path)));
+  const {challenges,latestSubject}=tourChallenges(a,w);
+  assert.equal(challenges.size,6);
+  assert.equal(a.guardians.size,6);
+  const names=new Set();
+  for(const o of a.guardians){
+    assert.ok(real.some(f=>f.path===o.f.path));
+    audit(a,o,challenges.get(o.f.path),latestSubject);names.add(guardian(o).name);
+  }
+  assert.equal(names.size,6);
+  const again=makeAtlas({...w,files:w.files.slice().reverse()});
+  tourChallenges(again,w);
+  assert.deepEqual([...again.guardians].map(o=>[o.f.path,guardian(o).name]).sort(),
+    [...a.guardians].map(o=>[o.f.path,guardian(o).name]).sort());
+  // A sparse real scan with no defensible options still gets no invented seal.
+  const sparse=world([...silent,...real.map(f=>({...f,symbols:[],imports:[],imported_by:[],lines:10,todos:0}))]);
+  const empty=makeAtlas(sparse);
+  assert.equal(tourChallenges(empty,sparse).challenges.size,0);
+  assert.equal(empty.guardians.size,0);
 });

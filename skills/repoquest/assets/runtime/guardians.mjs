@@ -198,11 +198,30 @@ function tourChallenges(a,world){
       latestSubject.set(v.path,v.subject);
   }
   // Only wardens with an honest four-way challenge appear on this map.
-  const challenges=new Map();
+  const challenges=new Map(),compared=new Set(a.guardians);
   for(const o of a.guardians){
     const rows=bossQuestions(a,o,latestSubject);
     if(rows.length)challenges.set(o.f.path,rows);else a.guardians.delete(o);
   }
+  // The largest files can lack a defensible four-way question. Refill a
+  // large atlas with other first-party lodges only when there is observed
+  // dependency, declaration, history or count evidence for a real encounter.
+  const target=a.guardianFloor||0;
+  if(challenges.size<target){
+    const represented=new Set([...a.guardians].map(o=>o.r.key));
+    const degree=o=>list(o.f.imports).length+list(o.f.imported_by).length;
+    const candidates=list(a.guardianCandidates).filter(o=>!compared.has(o)).sort((p,q)=>
+      Number(represented.has(p.r.key))-Number(represented.has(q.r.key))||degree(q)-degree(p)||
+      (q.f.bytes||0)-(p.f.bytes||0)||(p.f.path<q.f.path?-1:p.f.path>q.f.path?1:0));
+    for(const o of candidates){
+      const rows=bossQuestions(a,o,latestSubject);if(!rows.length)continue;
+      challenges.set(o.f.path,rows);a.guardians.add(o);
+      if(challenges.size>=target)break;
+    }
+  }
+  // Only the actual playable set receives unique species. The map and
+  // encounters now share the same allocation, including replacement lodges.
+  assignGuardians(a.guardians);
   return {latestSubject,challenges};
 }
 export { GUARDIANS, assignGuardians, bossQuestions, guardian, roundPrompt, tourChallenges };

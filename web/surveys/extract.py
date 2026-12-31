@@ -10,8 +10,8 @@ import tarfile
 
 HERE = Path(__file__).resolve().parent
 language = runpy.run_path(str(HERE.parents[1] / 'skills/repoquest/scripts/scan.py'))['lang_for']
-IGNORE = re.compile(r'(?:^|/)(?:__tests__|__fixtures__|__mocks__|fixtures|mocks|bench(?:es|marks?)?|e2e|tests?|testdata|specs?|samples?|examples?|docs?|documentation|demos?|tutorials?|node_modules|third_party|vendor|generated|dist|out|drivers|arch|agentHost|chat|[^/]+_shim)(?:/|$)|(?:[._-](?:spec|test|generated|gen)|\.d)\.\w+$', re.I)
-CONFIG = re.compile(r'(?:^|/)(?:go\.(?:mod|work)|package\.json|[tj]sconfig(?:\.[\w.-]+)?\.json|pnpm-workspace\.yaml)$')
+IGNORE = re.compile(r'(?:^|/)(?:__tests__|__fixtures__|__mocks__|fixtures|mocks|bench(?:es|marks?)?|e2e|tests?|testdata|specs?|scripts?|tools?|automation|samples?|examples?|docs?|documentation|demos?|tutorials?|node_modules|third_party|deps|vendor|generated|dist|out|drivers|arch|agentHost|chat|[^/]+_shim)(?:/|$)|(?:[._-](?:spec|test|generated|gen)|\.d)\.\w+$', re.I)
+CONFIG = re.compile(r'(?:^|/)(?:go\.(?:mod|work)|package\.json|[tj]sconfig(?:[.-][\w.-]+)?\.json|pnpm-workspace\.yaml)$')
 LANGUAGES = {'JavaScript', 'TypeScript', 'C', 'C++', 'Python', 'Rust', 'Go'}
 LIMIT = 128 * 1024
 
@@ -43,12 +43,9 @@ def extract(pin, archive):
             if not lang:
                 continue
             count += 1
-            # Include authored automation and examples' own source modules,
-            # not test cases, generated snapshots or arbitrary data fixtures.
-            auxiliary = re.match(r'^(?:tests?/automation|fixtures/[^/]+/src)/', path)
-            if (IGNORE.search(path) and not auxiliary) or (lang not in LANGUAGES and not CONFIG.search(path)):
+            if IGNORE.search(path) or (lang not in LANGUAGES and not CONFIG.search(path)):
                 continue
-            if member.size > 8 * 1024 * 1024:
+            if member.size > 8 * 1024 * 1024 or (member.size > LIMIT and CONFIG.search(path)):
                 continue
             if path in paths:
                 raise ValueError('Duplicate path')
@@ -62,7 +59,7 @@ def extract(pin, archive):
             print(json.dumps([path, blob, len(data), mode, base64.b64encode(data[:LIMIT]).decode()]))
     if not paths:
         raise ValueError('No source files in archive')
-    print(json.dumps(dict(totalFiles=count, commit=pin['commit'], tree=pin['tree'], treePaths=sorted(leaves))))
+    print(json.dumps(dict(name=pin.get('repository', '').split('/')[-1], totalFiles=count, commit=pin['commit'], tree=pin['tree'], treePaths=sorted(leaves))))
 
 
 if __name__ == '__main__':
