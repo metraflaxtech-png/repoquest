@@ -327,11 +327,11 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       catch(error){if(!(error instanceof SizeLimitError))throw error;sampled=true;}
       if(listing?.truncated)sampled=true;
     }else sampled=true;
-    const eligible=[],scope=path?path+'/':'';
-    const active=new Map(),finished=new Map(),fileStart=new Map(),earlyFiles=new Map();
+    const eligible=[],layout=new Set(),scope=path?path+'/':'';
+    const active=new Map(),finished=new Map(),fileStart=new Map(),earlyFiles=new Map(),earlyGoFacts=new Map();
     const fileTimeoutError=new Error('File read deadline reached.'),surveyEnd=new Error('Survey window ended.'),surveyStop=new AbortController();
     let dropped=0;
-    let sourceCount=0,treeTimeLimited=false,seed=null,bytes=0,attempted=0;
+    let sourceCount=0,treeTimeLimited=false,seed=null,bytes=0,attempted=0,lateHubPending=false,lateHubListed=false;
     const coreFloor=Math.min(16,limits.files,limits.fetches);
     function add(rows,base,shallow=false){
       for(const entry of rows){
@@ -350,7 +350,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       // Explicitly mark lower-bound coverage when the tree isn't exhaustive.
       const shallow=await treeRequest(scopeTree,false,limits.treeBytes);
       if(shallow.truncated)throw Error('GitHub truncated this folder listing. Use the local CLI.');
-      const queue=[],layout=new Set(),visits=new Map();
+      const queue=[],visits=new Map();
       function descend(rows,base){
         add(rows,base,true);
         for(const row of rows)if(row?.type==='tree'&&safeTreePath(row.path)&&!row.path.includes('/')&&isSha(row.sha)){
@@ -402,9 +402,12 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         Math.max(started+Math.min(6500,limits.timeout*.45),Date.now()+Math.min(2400,limits.timeout*.2)));
       // Count eligible source rows during ingestion; rescanning a completed
       // sibling tree here would delay the first raw-file request.
-      let modulePending=false,moduleCutoff=treeCutoff,treeTimer;
+      // Already-started header and module listings connect many source areas.
+      // Allow one bounded extra second for these trees, not for deeper walks.
+      let hubCutoff=Math.max(treeCutoff,Math.min(treeCutoff+1000,deadline-Math.min(4500,limits.timeout/3)));
+      let hubPending=false,headersListed=false,treeTimer;
       function stopOptional(){
-        const now=Date.now(),cutoff=modulePending?moduleCutoff:treeCutoff;
+        const now=Date.now(),cutoff=hubPending?hubCutoff:treeCutoff;
         if(now<cutoff){
           clearTimeout(treeTimer);treeTimer=setTimeout(stopOptional,cutoff-now);return;
         }
@@ -418,15 +421,19 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         // In an implementation tree, reserve a minority of the survey for
         // modest complete blobs. Never guess a filename or use a stub.
         const listed=new Map(),groups=new Map(),areas=new Set(),indexed=new Map(),counts=new Map(),texts=new Map();
+        // Keep room for process entry points as well as the four core
+        // layers. A streamed prefix often ends partway through one folder.
+        const groupLimit=g=>g==='src'?1:VS_CORE.has(g)?3:2;
         let firstAt=null,lastPump=-Infinity,covered=0,slow=false;
         const parse=observeTreeRows(node.sha,e=>{
           if(e?.type!=='blob'||!['100644','100755'].includes(e.mode)||!safeTreePath(e.path)||!isSha(e.sha)||
              !Number.isSafeInteger(e.size)||e.size<1||e.size>Math.min(limits.perFile,32*1024))return;
           const full='src/'+e.path,frags=e.path.split('/');
-          if(!core.canSamplePrefix?.(full)||/\.d\.[cm]?ts$|(?:^|[./_-])(?:test|spec|generated)(?:[./_-]|$)/i.test(full))return;
+          if(!/\.[cm]?[jt]sx?$/i.test(full)||!core.canSamplePrefix?.(full)||/\.d\.[cm]?ts$|(?:^|[./_-])(?:test|spec|generated)(?:[./_-]|$)/i.test(full))return;
+          const layer=frags[0]==='vs'&&frags.length>2?'src/vs/'+frags[1]:null;
           const group=frags.length===1&&/^(?:main|index|app|cli)\.[cm]?[jt]sx?$/.test(e.path)?'src':
-            frags[0]==='vs'&&VS_CORE.has('src/vs/'+frags[1])&&frags.length>2?'src/vs/'+frags[1]:null;
-          if(group&&!listed.has(full)&&(indexed.get(group)||0)<384&&(counts.get(group)||0)<(group==='src'?1:5)){
+            layer&&(VS_CORE.has(layer)||/(?:main|server|services|cli)\.[cm]?[jt]sx?$/i.test(e.path))?layer:null;
+          if(group&&!listed.has(full)&&(indexed.get(group)||0)<384&&(counts.get(group)||0)<groupLimit(group)){
             listed.set(full,{...e,path:full});groups.set(full,group);areas.add(group);indexed.set(group,(indexed.get(group)||0)+1);
           }
           return earlyFiles.size<22;
@@ -435,11 +442,11 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
           const now=Date.now();
           if(now-lastPump<100&&areas.size===covered||controller.signal.aborted||treeStop.signal.aborted||quota||
              remainingApi!==null&&remainingApi<1||active.size>=8||attempted>=22||!listed.size||
-             [...areas].every(g=>(counts.get(g)||0)>=(g==='src'?1:5)))return;
+             [...areas].every(g=>(counts.get(g)||0)>=groupLimit(g)))return;
           lastPump=now;covered=areas.size;
           const fits=p=>{
             const group=groups.get(p),e=listed.get(p);
-            return (counts.get(group)||0)<(group==='src'?1:5)&&bytes+e.size<=Math.min(limits.bytes/3,640*1024);
+            return (counts.get(group)||0)<groupLimit(group)&&bytes+e.size<=Math.min(limits.bytes/3,640*1024);
           };
           // Use the same source planner on the observed prefix of the tree.
           // Verified imports may nominate another *already listed* target.
@@ -500,6 +507,15 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
             limits.trees-treeRequests>=fastNodes.length+5&&limits.treeBytes-treeBytes>=6*1024*1024;
           const takeNode=node=>{const i=queue.indexOf(node);if(i>=0)queue.splice(i,1);};
           async function readStagedModules(){
+            // Reserve the existing staged window for the whole pinned walk,
+            // including the parent that proves which modules are present.
+            hubPending=true;
+            // The command and package reads already run during this walk.
+            // If the root arrived very late, an expired tree cutoff would
+            // otherwise discard every sibling of the fastest command tree.
+            // Keep only this initial wave alive, still inside the hard limit.
+            hubCutoff=Math.max(hubCutoff,Math.min(deadline-Math.min(900,limits.timeout/5),
+              Date.now()+Math.min(3000,limits.timeout/5)));
             const small=64*1024;
             let node=staged;
             for(const child of ['src',null]){
@@ -512,39 +528,144 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
             takeNode(node);if(!await readNode(node,false,small)||treeStop.signal.aborted)return;
             // API types and their schema/runtime helpers are useful hubs; a
             // generated client tree is larger and should not displace them.
-            const candidates=queue.filter(n=>n.full===node.full+'/api'||n.full===node.full+'/apimachinery');
+            let candidates=queue.filter(n=>n.full===node.full+'/api'||n.full===node.full+'/apimachinery');
+            // A late workspace walk still benefits from the shared schema
+            // module. Avoid waiting on the much wider versioned API surface
+            // when less than half of the survey window remains.
+            const hub=candidates.find(n=>n.full.endsWith('/apimachinery'));
+            const single=hub&&candidates.length>1&&limits.timeout===LIMITS.timeout&&Date.now()-started>=6000&&!treeStop.signal.aborted&&
+              primaryEntries.size>=limits.files*8;
+            if(single)candidates=[hub];
             const free=limits.treeBytes-treeBytes-treeReserved, room=limits.trees-treeRequests;
             if(free<256*1024||remainingApi<candidates.length+1)return;
-            // These pinned module roots resolve real cross-package imports.
-            // Once their requests have started, allow at most one extra
-            // second for their complete trees, without extending the scan
-            // deadline, request cap, byte cap or any other repository's walk.
-            const modules=candidates.slice(0,room);
-            modulePending=modules.length>0;
-            moduleCutoff=Math.max(treeCutoff,Math.min(treeCutoff+1000,deadline-Math.min(4500,limits.timeout/3)));
-            try{
-              await Promise.all(modules.map(async n=>{
-                takeNode(n);const bound=Math.floor(free*(candidates.length===1?1:n.full.endsWith('/api')?.70:.30));
-                if(!await readNode(n,true,bound)&&!treeStop.signal.aborted)queue.push(n);
-              }));
-            }finally{modulePending=false;stopOptional();}
+            const done=await Promise.all(candidates.slice(0,room).map(async n=>{
+              takeNode(n);const bound=Math.floor(free*(candidates.length===1?1:n.full.endsWith('/api')?.70:.30));
+              const ok=await readNode(n,true,bound);
+              if(ok&&single){lateHubListed=true;warming=false;}
+              if(ok&&single&&!controller.signal.aborted&&!quota&&attempted<limits.fetches&&
+                 remainingApi>0&&active.size<limits.concurrency-2){
+                const manifest=eligible.find(e=>e.path===n.full+'/go.mod');
+                if(manifest&&isSha(manifest.sha)&&Number.isSafeInteger(manifest.size)&&manifest.size>0&&
+                   manifest.size<=limits.perFile&&bytes+manifest.size<=limits.bytes&&!earlyFiles.has(manifest.path)){
+                  lateHubPending=true;
+                  earlyFiles.set(manifest.path,manifest);launch(manifest,manifest.size,false,()=>{lateHubPending=false});
+                  warmHubSources(n);
+                }
+              }
+              if(!ok&&!treeStop.signal.aborted)queue.push(n);
+              return ok;
+            }));
+            return done.length>=(single?1:2)&&done.every(Boolean);
           }
-          let active=fastNodes.length,stageStarted=Boolean(early);
-          const [completed]=await Promise.all([Promise.all(fastNodes.map(async node=>{
+          // While the mirror hierarchy is being listed, the completed
+          // command/package roots can yield real sources and observations.
+          // A reserve of attempts and bytes is left for the final planner.
+          const primaryEntries=new Map(),earlyTexts=new Map();
+          let areaCount=null,earlyAttemptLimit=0;
+          const earlyQuota=Math.floor(Math.min(limits.files,limits.fetches)*.6);
+          const earlyBytes=Math.floor(limits.bytes*.65);
+          const earlyWidth=Math.min(limits.concurrency-fastNodes.length-2,18);
+          let earlyPlan=null,observed=new Set(),warming=false;
+          function warmGoSources(node,first){
+            for(const e of eligible){
+              if(!e.path.startsWith(node.full+'/')||!e.path.endsWith('.go')||e.path.endsWith('_test.go')||
+                 !isSha(e.sha)||!Number.isSafeInteger(e.size)||e.size<1||e.size>limits.perFile&&!core.canSamplePrefix?.(e.path))continue;
+              primaryEntries.set(e.path,e);
+            }
+            if(primaryEntries.size<limits.files*2)return;
+            observed=new Set();
+            const root=eligible.find(e=>e.path===seed);
+            const ids=[seed,...[...primaryEntries.keys()].sort(core.compare)];
+            const slots=Math.floor(Math.min(limits.files,limits.fetches)/4);areaCount=new Map();
+            const bucket=p=>p.split('/').slice(0,2).join('/');
+            for(const p of earlyFiles.keys()){const k=bucket(p);areaCount.set(k,(areaCount.get(k)||0)+1)}
+            const fits=p=>{
+              const e=primaryEntries.get(p);
+              return e&&!earlyFiles.has(p)&&(areaCount.get(bucket(p))||0)<slots&&
+                bytes+Math.min(e.size,limits.perFile)<=earlyBytes;
+            };
+            earlyPlan=browserReadPlan(ids,meta.name,limits.files,fits,[...earlyFiles.keys()],
+              p=>primaryEntries.get(p)?.size||root?.size||0,layout);
+            // Keep room for the other root rather than commit the initial
+            // survey to whichever metadata raced ahead.
+            earlyAttemptLimit=first?Math.min(6,Math.floor(limits.files/10)):earlyQuota;
+            fillGoSources();
+          }
+          function fillGoSources(){
+            if(!warming||!earlyPlan||quota||controller.signal.aborted||treeStop.signal.aborted||
+               remainingApi<1||attempted>=earlyAttemptLimit)return;
+            for(const [id,{e,data,partial,skipped}] of [...finished].sort(([a],[b])=>a-b)){
+              if(observed.has(id)||(!primaryEntries.has(e.path)&&e.path!==seed))continue;
+              observed.add(id);
+              if(skipped)continue;
+              if(!earlyTexts.has(e.path))earlyTexts.set(e.path,core.readText(data,partial));
+              const txt=earlyTexts.get(e.path);
+              if(txt!==null)earlyGoFacts.set(e.path,earlyPlan.observeText(e.path,txt,earlyGoFacts.get(e.path)));
+            }
+            while(active.size<earlyWidth&&attempted<earlyAttemptLimit){
+              const [p]=earlyPlan.planBatch(1);if(!p)break;
+              const e=primaryEntries.get(p),key=p.split('/').slice(0,2).join('/');
+              areaCount.set(key,(areaCount.get(key)||0)+1);
+              earlyFiles.set(p,e);launch(e,Math.min(e.size,limits.perFile),false,fillGoSources);
+            }
+          }
+          function warmHubSources(node){
+            // A verified parent replacement names an exact pinned child
+            // module. Use the primary observations and the listed child
+            // files to start useful reads alongside its own manifest.
+            // Final graph resolution still requires that manifest's text.
+            if(!earlyGoFacts.has(seed)||quota||controller.signal.aborted)return;
+            const entries=new Map();
+            for(const e of eligible){
+              if(!e.path.startsWith(node.full+'/')||!e.path.endsWith('.go')||e.path.endsWith('_test.go')||
+                 !isSha(e.sha)||!Number.isSafeInteger(e.size)||e.size<1||e.size>limits.perFile&&!core.canSamplePrefix?.(e.path))continue;
+              entries.set(e.path,e);
+            }
+            if(!entries.size)return;
+            const ids=[...new Set([...earlyFiles.keys(),...entries.keys()])];
+            const known=new Map(eligible.map(e=>[e.path,e]));
+            const fits=p=>entries.has(p)&&!earlyFiles.has(p)&&
+              bytes+Math.min(entries.get(p).size,limits.perFile)<=Math.floor(limits.bytes*.9);
+            const stagePlan=browserReadPlan(ids,meta.name,limits.files,fits,[...earlyFiles.keys()],
+              p=>known.get(p)?.size||0,layout,true);
+            for(const [id,{e,data,partial,skipped}] of [...finished].sort(([a],[b])=>a-b)){
+              if(skipped||!earlyFiles.has(e.path))continue;
+              const txt=earlyTexts.has(e.path)?earlyTexts.get(e.path):core.readText(data,partial);
+              if(txt!==null)earlyGoFacts.set(e.path,stagePlan.observeText(e.path,txt,earlyGoFacts.get(e.path)));
+            }
+            const max=Math.floor(Math.min(limits.files,limits.fetches)*.85);
+            while(active.size<limits.concurrency-1&&attempted<max){
+              const [p]=stagePlan.planBatch(1);if(!p)break;
+              const e=entries.get(p);
+              earlyFiles.set(p,e);launch(e,Math.min(e.size,limits.perFile));
+            }
+          }
+          let pendingRoots=fastNodes.length,stageStarted=Boolean(early);
+          warming=Boolean(early);
+          const implementation=Promise.all(fastNodes.map(async node=>{
             const ok=await readNode(node,true,cap);
-            if(--active&&ok&&staged&&!stageStarted&&!treeStop.signal.aborted&&
-               remainingApi>active+1&&treeRequests<limits.trees&&limits.treeBytes-treeBytes-treeReserved>=3*1024*1024){
+            if(--pendingRoots&&ok&&staged&&!stageStarted&&!treeStop.signal.aborted&&
+               remainingApi>pendingRoots+1&&treeRequests<limits.trees&&limits.treeBytes-treeBytes-treeReserved>=3*1024*1024){
               queue.splice(queue.indexOf(staged),1);
               stageStarted=true;
               await readNode(staged,false,3*1024*1024);
             }
+            if(early&&ok)warmGoSources(node,pendingRoots>0);
             return ok;
-          })),early?readStagedModules():null]);
+          }));
+          const [completed,covered]=await Promise.all([implementation,
+            early?readStagedModules().finally(()=>{warming=false}):null]);
+          // Don't cut off a slower implementation sibling just because
+          // the mirror finished first. End the grace period with the wave.
+          if(early){hubPending=false;stopOptional();}
           for(const [index,node] of fastNodes.entries())if(completed[index])queue.splice(queue.indexOf(node),1);
           // Complete implementation roots are enough for these layouts;
           // retain the remaining major staged-module envelope, if any.
-          if(completed.every(Boolean)&&eligible.length>=limits.files*8)
-            for(let i=queue.length-1;i>=0;i--)if(queue[i].root!=='staging')queue.splice(i,1);
+          if(completed.every(Boolean)&&eligible.length>=limits.files*8){
+            // A successfully covered hub leaves the mirror survey enough
+            // material; don't delay source reads for more generated trees.
+            for(let i=queue.length-1;i>=0;i--)if(covered||queue[i].root!=='staging')queue.splice(i,1);
+          }
         }
         while(queue.length&&treeRequests<limits.trees&&treeBytes<limits.treeBytes-1024&&!treeStop.signal.aborted){
           checkAbort();stopOptional();if(treeStop.signal.aborted)break;
@@ -563,6 +684,21 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
             const envelope=recursiveTried.has(node.full)||(!(relative==='src'&&!(meta.size>LARGE_REPO_KIB))&&shallowEnvelope(relative,meta.name,layout));
             const success=await readNode(node,!envelope,cap);
             if(!success&&!envelope&&!treeStop.signal.aborted)await readNode(node,false,cap);
+            // A systems tree often exposes only namespaces under include/.
+            // Use its just-freed slot for the pinned header tree; waiting for
+            // every sibling first can leave an entire map without headers.
+            if(success&&node.full==='include'&&layout.has('kernel')&&layout.has('mm')&&
+               remainingApi>=2&&limits.concurrency>=6&&treeRequests<limits.trees&&
+               !treeStop.signal.aborted&&limits.treeBytes-treeBytes-treeReserved>=1024*1024){
+              const index=queue.findIndex(child=>child.full==='include/linux');
+              if(index<0)return;
+              const [headers]=queue.splice(index,1);
+              hubPending=true;
+              try{
+                headersListed=await readNode(headers,true,cap);
+                if(!headersListed&&!treeStop.signal.aborted)queue.push(headers);
+              }finally{hubPending=false;stopOptional();}
+            }
           }));
           // A delayed systems tree may already have enough actual source
           // across its core envelopes. Preserve the file-read window rather
@@ -572,7 +708,10 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
             const source=eligible.filter(e=>core.canSamplePrefix?.(e.path)&&KERNEL_FIRST.has(e.path.split('/')[0]));
             if(source.length>=limits.files&&new Set(source.map(e=>e.path.split('/')[0])).size>=4){treeTimeLimited ||= queue.length>0;break;}
           }
-          if(eligible.length>=limits.files*8&&first.priority===-8&&queue.every(n=>n.priority>=0))break;
+          // With the shared headers and system envelopes covered, leave
+          // the remaining window for source reads instead of driver subtrees.
+          if(eligible.length>=limits.files*8&&first.priority===-8&&
+             (headersListed||queue.every(n=>n.priority>=0)))break;
         }
       }finally{clearTimeout(treeTimer);}
     }
@@ -600,7 +739,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     const sampling=candidates.length>Math.min(limits.files,limits.fetches)||candidates.reduce((n,e)=>n+(canRead(e)?readSize(e):0),0)>limits.bytes;
     const capacity=Math.min(limits.files,limits.fetches,candidates.length);
     report('rank','Ranking source files · '+candidates.length+' eligible files discovered',1,4);
-    const plan=sampling&&capacity>=16?browserReadPlan(filesByPath.keys(),meta.name,capacity,p=>{const e=filesByPath.get(p);return canRead(e)&&bytes+readSize(e)<=limits.bytes},seeds.length>1?seeds:seeds[0]??null,p=>filesByPath.get(p).size):core.readPlan(filesByPath.keys(),meta.name,sampling),iter=plan[Symbol.iterator]();
+    const plan=sampling&&capacity>=16?browserReadPlan(filesByPath.keys(),meta.name,capacity,p=>{const e=filesByPath.get(p);return canRead(e)&&bytes+readSize(e)<=limits.bytes},seeds.length>1?seeds:seeds[0]??null,p=>filesByPath.get(p).size,layout,lateHubListed):core.readPlan(filesByPath.keys(),meta.name,sampling),iter=plan[Symbol.iterator]();
     const take=n=>plan.planBatch?plan.planBatch(n,true):(()=>{const next=iter.next();return next.done?[]:[next.value];})();
     const total=Math.min(candidates.length,limits.fetches);
     report('fetch','Reading files · 0 / '+total,0,total);
@@ -633,7 +772,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         }
         return {e,data,partial};
     }
-    function launch(e,size,rootManifest=false){
+    function launch(e,size,rootManifest=false,onDone=null){
       bytes+=size;const id=attempted++;
       // The timer covers the response body too. A local file timeout is not a
       // retry slot: its request and reserved bytes remain spent. A real HTTP
@@ -650,7 +789,9 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         .then(result=>finished.set(id,result),error=>{
           if(error===fileTimeoutError||error===surveyEnd)finished.set(id,{e,skipped:true,expired:error===fileTimeoutError});
           else controller.abort(error);
-        }).finally(()=>{clearTimeout(tick);active.delete(id);fileStart.delete(id)});
+        }).finally(()=>{clearTimeout(tick);active.delete(id);fileStart.delete(id);
+          try{onDone?.()}catch(error){controller.abort(error)}
+        });
       active.set(id,task);fileStart.set(id,Date.now());
     }
     function collect(){
@@ -659,7 +800,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         if(!filesByPath.has(e.path))continue;
         if(result.skipped){if(result.expired)dropped++;plan.reject?.(e.path);continue}
         records.set(e.path,data);fileSizes.set(e.path,e.size);if(partial)partialFiles.add(e.path);
-        const txt=core.readText(data,partial);if(txt!==null){accepted++;const facts=plan.observeText(e.path,txt);if(facts)preparedFacts.set(e.path,facts);}else plan.reject?.(e.path);
+        const txt=core.readText(data,partial);if(txt!==null){accepted++;const facts=plan.observeText(e.path,txt,earlyGoFacts.get(e.path));if(facts)preparedFacts.set(e.path,facts);}else plan.reject?.(e.path);
       }
       finished.clear();plan.finishBatch?.();
     }
@@ -668,8 +809,10 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
     // content, tokens and the live planner never cross into the UI.
     const largeSurvey=meta.size>LARGE_REPO_KIB&&capacity>=32,softAt=started+Math.min(8500,limits.timeout);
     let previewSent=false;
+    const overlappedGo=earlyGoFacts.size>0;
     function buildWorld(interim=false){
-      const world=core.scan(records,{name:meta.name,commit:sha,maxFiles:limits.files,maxBytes:limits.bytes,
+      const sample=plan.balance?.(records,preparedFacts)??records;
+      const world=core.scan(sample,{name:meta.name,commit:sha,maxFiles:limits.files,maxBytes:limits.bytes,
         perFile:limits.perFile,fileSizes,partialFiles,preparedFacts,knownPaths:filesByPath.keys()});
       if(meta.size>LARGE_REPO_KIB&&world.files.length>=(interim?8:16))world.regions=browserDistricts(world.files,meta.name);
       return world;
@@ -699,6 +842,14 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       // real sources. Small surveys and any caller's lower cap stay intact.
       const width=largeSurvey&&accepted>=8&&Date.now()-started>=4500?Math.min(24,limits.concurrency):readConcurrency;
       let room=Math.min(width-active.size,limits.files-accepted-active.size,limits.fetches-attempted);
+      // Usually the verified root replacement can already guide nominated
+      // reads. If its own manifest is still in flight, keep a fraction of
+      // slots ready rather than exhaust the survey on primary sources.
+      if(lateHubPending&&active.size&&!preparedFacts.has(seed)){
+        const spare=capacity-Math.floor(capacity/4)-attempted;
+        if(spare<=0){await waitUntil(Promise.race(active.values()),Math.max(1,deadline-Date.now()));continue;}
+        room=Math.min(room,spare);
+      }
       // A single slow entry point can still reveal the most useful imports.
       // Leave it a few slots, but release them before the overall deadline.
       if(catchUp&&reserve&&active.size&&Date.now()<releaseAt){
@@ -719,6 +870,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
       }
       // Keep the pool busy before building and painting the first frame.
       if(largeSurvey&&!previewSent&&preview&&accepted>=8&&accepted<capacity&&
+         (!overlappedGo||accepted<Math.floor(capacity/3)||!lateHubListed&&Date.now()<softAt)&&
          (active.size||attempted<capacity)){
         previewSent=true;
         const first=buildWorld(true);

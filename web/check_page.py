@@ -112,6 +112,8 @@ def verify(site, executable=None, screenshots=None):
                     e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
                 }"""), 'example clipped at ' + str(width)
                 assert not upstream, 'Landing unexpectedly requested GitHub'
+                hints = page.locator('link[rel="preconnect"]')
+                assert not hints.count()
                 if manifest:
                     scene = page.locator('#preview-scene')
                     scene.wait_for()
@@ -135,6 +137,13 @@ def verify(site, executable=None, screenshots=None):
                     assert page.locator('#game .rq-scene').evaluate('e=>e===document.activeElement')
                     assert page.locator('#game .rq').count() == 1
                     previous = page.locator('#playing').inner_text()
+                    page.locator('#repository').fill('https://github.com/atlas/fixture/blob/main/file.py')
+                    assert not hints.count() and not upstream
+                    page.locator('#repository').fill('atlas/fixture')
+                    assert hints.evaluate_all("els=>els.map(e=>[e.href,e.crossOrigin])") == [
+                        ['https://api.github.com/', 'anonymous']]
+                    assert not upstream, 'A connection hint must not fetch repository data'
+                    page.locator('#repository').fill('')
                     page.locator('#repository').fill('atlas/slow')
                     page.locator('#launch').click()
                     page.locator('#scan-progress').wait_for()
@@ -162,6 +171,8 @@ def verify(site, executable=None, screenshots=None):
                 page.locator('#launch').click()
                 page.locator('#game .rq-scene').wait_for()
                 assert page.locator('#playing').inner_text() == 'fixture'
+                assert hints.evaluate_all("els=>els.map(e=>[e.href,e.crossOrigin])") == [
+                    ['https://api.github.com/', 'anonymous'], ['https://raw.githubusercontent.com/', 'anonymous']]
                 assert 'Showing 2 of 2 eligible files.' in page.locator('#readout').inner_text()
                 assert page.locator('#game .rq-scene').evaluate('e => e === document.activeElement')
                 assert 'No history' in page.locator('#readout').inner_text()
@@ -257,3 +268,5 @@ if __name__ == '__main__':
     verify(args.site, args.browser, args.screenshots)
     from check_tour_worker import verify as verify_live_tour
     verify_live_tour(args.site, args.browser)
+    from check_shelf_loading import verify as verify_shelf_loading
+    verify_shelf_loading(args.site, args.browser)

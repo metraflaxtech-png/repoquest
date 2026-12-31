@@ -3,7 +3,7 @@ import {scanPublicWorld} from './scan-client.mjs';
 import {readSessionToken,saveSessionToken} from './session-token.mjs';
 import {standalone} from './export.mjs';
 import featured from './runtime/hero.mjs';
-import {previewLoop,workerTour} from './preview.mjs';
+import {afterPaint,previewLoop,workerTour} from './preview.mjs';
 const $=id=>document.getElementById(id);
 const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
 const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
@@ -108,7 +108,10 @@ function feature(){
       start({seekTour:draw,endTour(){}},()=>{if(version===previewVersion)showcase.hidden=true;});
     }catch{if(version===previewVersion)showcase.hidden=true;}
   }
-  try{start(workerTour({world,theme:initialTheme,win:window}),fallback);}catch{fallback();}
+  stopPreview=afterPaint(window,()=>{
+    if(version!==previewVersion)return;
+    try{start(workerTour({world,theme:initialTheme,win:window}),fallback);}catch{fallback();}
+  });
 }
 enter.addEventListener('click',async()=>{
   if(!featured||!stopPreview||job)return;
@@ -161,6 +164,16 @@ function enterShared(target){
   if(target?.file && !controller.fastTravel(target.file))
     status.textContent='This file is not on the map. The rest of the world is ready to explore.';
 }
+// Set up only the two fixed origins. A hint carries no repository path,
+// token or ref, and performs no metadata or source request. The shelf and
+// invalid inputs need neither connection.
+const hinted=new Set();
+function prepareOrigin(origin){
+  if(hinted.has(origin))return;
+  const link=document.createElement('link');
+  link.rel='preconnect';link.crossOrigin='anonymous';link.href=origin;
+  document.head.append(link);hinted.add(origin);
+}
 async function openWorld(value, target=null, picked=false){
   if(job)return;
   resetRetry();
@@ -201,6 +214,9 @@ async function openWorld(value, target=null, picked=false){
     }
     let scope={repository,ref:null,path:null};
     const token=tokenField.value.trim();saveSessionToken(tokenStorage,token);
+    // Let the cold source handshake run alongside metadata. The worker
+    // still waits for a public repository and a pinned tree before reading.
+    prepareOrigin('https://raw.githubusercontent.com');
     const scanJob=job;
     async function drawSurvey(partial,image){
       // A single still, not another game. Never replace the player's session,
@@ -258,6 +274,9 @@ input.addEventListener('input',()=>{
     try{parseRepo(value);}
     catch(error){status.textContent=error.message;invalidInput=true;return;}
   }
+  if(!hinted.size&&value.includes('/')){
+    try{parseRepo(value);prepareOrigin('https://api.github.com');}catch{/* Wait for a complete address. */}
+  }
   if(invalidInput){status.textContent='';invalidInput=false;}
 });
 form.addEventListener('submit',event=>{event.preventDefault();openWorld(input.value)});
@@ -269,22 +288,43 @@ randomButton.addEventListener('click',()=>{
 function el(tag,cls,text){
   const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
 }
+function loadShelfImages(images){
+  // Browser lazy loading may still fetch distant cards while the first
+  // playable preview is loading. Start each image about one tile before it
+  // reaches the viewport instead; the cards already reserve their size.
+  const pending=new Map(images);if(!pending.size)return;
+  let observer=null;
+  try{
+    observer=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries){
+        if(!isIntersecting||!pending.has(target))continue;
+        target.src=pending.get(target);pending.delete(target);observer.unobserve(target);
+      }
+      if(!pending.size)observer.disconnect();
+    },{rootMargin:'192px 0px'});
+    for(const image of pending.keys())observer.observe(image);
+  }catch{
+    // Native lazy loading still works when intersection observation is absent.
+    observer?.disconnect();for(const [image,src] of pending)image.src=src;
+  }
+}
 async function gallery(){
   const cards=$('cards');
   try {
     const res=await fetch('./gallery.json',{credentials:'omit',redirect:'error'});
     if(!res.ok)throw Error();const entries=await res.json();if(!Array.isArray(entries))throw Error();
-    const fragment=document.createDocumentFragment();
+    const fragment=document.createDocumentFragment(),images=[];
     for(const [i,item] of entries.entries()){
       if(typeof item.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)||!item.title||typeof item.repo!=='string'||!Number.isSafeInteger(item.files)||!Number.isSafeInteger(item.regions)||!/^[a-f0-9]{40}$/i.test(item.commit))throw Error();
       const a=el('a','card');a.href='./worlds/'+item.slug+'/index.html';
-      const img=el('img');img.alt='';img.src='./worlds/'+item.slug+'/card.png';img.loading='lazy';img.decoding='async';img.width=600;img.height=338;
+      const img=el('img');img.alt='';img.loading='lazy';img.decoding='async';img.width=600;img.height=338;
+      images.push([img,'./worlds/'+item.slug+'/card.png']);
       const info=el('div','card-info');
       info.append(el('p','eyebrow','FIELD '+String(i+1).padStart(2,'0')+' / '+item.commit.slice(0,8)),el('h3','',item.title),el('p','fine',item.repo+' · '+item.files+(item.files===1?' file · ':' files · ')+item.regions+(item.regions===1?' region':' regions')));
       a.append(img,info);fragment.append(a);
     }
     if(!entries.length)fragment.append(el('p','empty fine','No prebuilt worlds are included in this edition yet. Paste a repository above to map it.'));
-    replace(cards,fragment);return entries;
+    replace(cards,fragment);loadShelfImages(images);return entries;
   }catch{replace(cards,el('p','empty fine','The world index could not be loaded. Paste a repository above, or reload this page.'));return []}
 }
 const shelfReady=gallery();
