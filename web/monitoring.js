@@ -1,4 +1,4 @@
-// Error monitoring for the hosted demo only. The Pages staging step adds this
+// Error monitoring and light performance tracing for the hosted demo only. The Pages staging step adds this
 // file and its script tag, so the source page, the CLI and generated worlds never load it.
 (() => {
   'use strict';
@@ -46,9 +46,26 @@
     sdk = window.Sentry;
     sdk.init({
       dsn: 'https://bd17d9321b3c1fa008398b3f36f3ad10@o4512694046031872.ingest.us.sentry.io/4512694318858240',
-      environment: 'production', release: RELEASE, sendDefaultPii: false, tracesSampleRate: 0,
-      integrations: defaults => defaults.filter(i => i.name !== 'BrowserSession'),
-      beforeSend, beforeBreadcrumb(crumb) {
+      environment: 'production', release: RELEASE, sendDefaultPii: false, tracesSampleRate: selftest ? 1 : 0.1,
+      // Classic transactions, so the page can scrub URLs in one place before a trace leaves.
+      traceLifecycle: 'static',
+      integrations: defaults => [...defaults.filter(i => i.name !== 'BrowserSession'), sdk.browserTracingIntegration()],
+      beforeSend, beforeSendTransaction(event) {
+        // Same rule as error reports: no query strings, fragments or request headers leave the page.
+        const clean = holder => {
+          if (!holder) return;
+          for (const key of ['url', 'url.full', 'http.url', 'code.file.path']) if (typeof holder[key] === 'string') holder[key] = strip(holder[key]);
+        };
+        if (event.request) { clean(event.request); delete event.request.query_string; delete event.request.headers; }
+        clean(event.contexts?.trace?.data);
+        for (const span of event.spans || []) {
+          clean(span.data);
+          if (typeof span.description === 'string' && /^https?:[/][/]/.test(span.description)) span.description = strip(span.description);
+        }
+        for (const crumb of event.breadcrumbs || []) clean(crumb.data);
+        return event;
+      },
+      beforeBreadcrumb(crumb) {
         if (crumb.data?.url) crumb.data.url = strip(crumb.data.url);
         return crumb;
       },
@@ -57,6 +74,10 @@
     removeEventListener('unhandledrejection', onRejection);
     for (const item of early.splice(0)) sdk.withScope(scope => { context(scope); scope.setExtra('captured_at', new Date(item.at).toISOString()); sdk.captureException(item.error); });
     for (const note of notes.splice(0)) sdk.captureMessage(note, 'warning');
+    // A trace that started before the SDK loaded carries no tags yet; label it with the page as it is now.
+    readContext();
+    sdk.getIsolationScope().setTag('load_phase', phase);
+    if (repo) sdk.getIsolationScope().setTag('repo', repo);
   }
   function load() {
     if (loading) return;
