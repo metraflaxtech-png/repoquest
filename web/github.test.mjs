@@ -1022,3 +1022,83 @@ test('streaming tree overlap fails closed on untrusted rows, bad endings, trunca
     assert.equal(calls.filter(u=>u===api+'?recursive=1').length,1,mode);
   }
 });
+
+test('a system header tree uses the freed include slot before slow siblings finish', {timeout:5000}, async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['setTimeout','Date']});
+  const names=['fs','include','init','kernel','mm','net'],refs=new Map(names.map((name,i)=>[name,blob(300+i)]));
+  const ns=blob(397),header='include/linux/types.h',code='#include <linux/types.h>\nint run(void);\n';
+  const files=Object.fromEntries(names.filter(name=>name!=='include')
+    .flatMap(name=>Array.from({length:25},(_,i)=>[name+'/file'+i+'.c',code])));
+  files[header]='typedef int sample;\n';
+  const row=(path,key)=>({path,type:'blob',mode:'100644',size:raw(files[key]).length,sha:gitID(raw(files[key]))});
+  const tree=(sha,rows)=>Response.json({sha,tree:rows},{headers:{'x-ratelimit-remaining':'45'}});
+  const net=network({files,meta:{name:'map',private:false,default_branch:'trunk/v1',size:300000},intercept:url=>{
+    if(url===P+'/git/trees/'+TREE){
+      t.mock.timers.tick(4200);
+      return tree(TREE,names.map(path=>({path,sha:refs.get(path),type:'tree',mode:'040000'})));
+    }
+    if(url===P+'/git/trees/'+refs.get('include'))return tree(refs.get('include'),[{path:'linux',sha:ns,type:'tree',mode:'040000'}]);
+    if(url===P+'/git/trees/'+ns+'?recursive=1')return tree(ns,[row('types.h',header)]);
+    for(const [name,sha] of refs)if(url===P+'/git/trees/'+sha){
+      return tree(sha,Object.keys(files).filter(p=>p.startsWith(name+'/')).map(p=>row(p.slice(name.length+1),p)));
+    }
+  }});
+  const delayed=Promise.withResolvers(),release=Promise.withResolvers();
+  const waitForSlot=async(url,opts)=>{
+    if(url===P+'/git/trees/'+refs.get('net')){delayed.resolve();await release.promise;}
+    return net.fetcher(url,opts);
+  };
+  const pending=scanGitHub('org/map',{core,fetcher:waitForSlot});
+  await delayed.promise;await new Promise(resolve=>setImmediate(resolve));
+  const early=net.calls.filter(url=>url.includes(ns)).length;
+  t.mock.timers.tick(1900);release.resolve();
+  const world=await pending;
+  assert.equal(early,1,'look up the pinned header subtree before the delayed first wave ends');
+  assert.equal(net.calls.filter(url=>url.includes(ns)).length,1);
+  const target=world.files.find(f=>f.path===header);
+  assert.ok(target&&target.imported_by.length>0,'selected sources can link to their actual header');
+  assert.equal(world.files.length,80);
+});
+
+for(const delayed of [180,3100])test('a late Go workspace keeps its staging cap with a '+delayed+'ms package delay',{timeout:5000},async t=>{
+  clearWorldCache();t.mock.timers.enable({apis:['Date','setTimeout']});
+  const [cmd,pkg,stage,src,ns,api,schema]=Array.from({length:7},(_,i)=>blob(900+i));
+  const gate=Promise.withResolvers(),ready=Promise.withResolvers();
+  const dir=(path,sha)=>({path,sha,mode:'040000',type:'tree'});
+  const docs={'go.mod':'module org/map\n','go.work':'go 1.22\nuse .\n'};
+  const code='package fixture\nfunc Visit() {}\n';
+  const file=(path,text=code)=>({path,type:'blob',mode:'100644',size:raw(text).length,sha:gitID(raw(text))});
+  const files=folder=>Array.from({length:60},(_,i)=>file(folder+'/unit'+i+'.go'));
+  const data=new Map([
+    [TREE,[dir('cmd',cmd),dir('pkg',pkg),dir('staging',stage),...Object.entries(docs).map(([p,v])=>file(p,v))]],
+    [cmd,['one','two','three','four'].flatMap(files)],[pkg,['core','support'].flatMap(files)],
+    [stage,[dir('src',src)]],[src,[dir('org',ns)]],[ns,[dir('api',api),dir('apimachinery',schema)]],
+    [api,files('types')],[schema,files('schema')],
+  ]);
+  let aborted=false;
+  const json=body=>Response.json(body,{headers:{'x-ratelimit-remaining':'45'}});
+  async function fetcher(url,opts){
+    if(url===P){t.mock.timers.tick(11400);return json({private:false,name:'map',size:300000,default_branch:'main'});}
+    if(url.startsWith(P+'/commits?'))return json([{sha:SHA,commit:{tree:{sha:TREE}}}]);
+    if(url.startsWith(P+'/git/trees/')){
+      const id=url.split('/').at(-1).split('?')[0];
+      if(id===pkg){
+        await gate.promise;aborted=opts.signal.aborted;
+        if(aborted)throw opts.signal.reason;
+      }
+      if(id===schema)ready.resolve();
+      return json({sha:id,tree:data.get(id)});
+    }
+    const root='https://raw.githubusercontent.com/org/map/'+SHA+'/';
+    assert.ok(url.startsWith(root));return new Response(docs[url.slice(root.length)]??code);
+  }
+  const result=scanGitHub('org/map',{core,fetcher});
+  await ready.promise;await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(delayed);gate.resolve();
+  const world=await result,paths=world.files.map(f=>f.path);
+  assert.equal(aborted,delayed>3000);
+  assert.equal(paths.some(p=>p.startsWith('pkg/')),!aborted);
+  assert.ok(paths.some(p=>p.startsWith('cmd/')));
+  const staged=paths.filter(p=>p.startsWith('staging/')).length;
+  assert.ok(staged>0&&staged*4<=paths.length,staged+' staging files out of '+paths.length);
+});

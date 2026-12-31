@@ -1,3 +1,11 @@
+// A frame callback runs before paint. Queue a separate task from it so the
+// page and builder can paint before we start a worker or its DOM fallback.
+export function afterPaint(win,start){
+  let task=null;
+  const frame=win.requestAnimationFrame(()=>{task=win.setTimeout(start,0);});
+  return ()=>{win.cancelAnimationFrame(frame);if(task!==null)win.clearTimeout(task);};
+}
+
 // The shelf postcard is a renderer, never a hidden interactive game. Only one
 // frame may be in flight and every transferred bitmap is closed after use.
 export function workerTour({world,theme,win}){
@@ -30,12 +38,8 @@ export function workerTour({world,theme,win}){
   };
 }
 export function previewLoop({controller,canvas,button,viewport,doc,win,palette=()=>undefined,paletteInput=null,onFrame=()=>{},onFail=()=>{}}){
-  // A worker frame already owns a complete bitmap. Transfer it directly to
-  // the postcard instead of copying it through a second 2D drawing surface.
-  // The DOM renderer still uses the ordinary 2D fallback.
-  const bitmap=controller.offthread?canvas.getContext('bitmaprenderer'):null;
-  const context=bitmap?null:canvas.getContext('2d'),motion=win.matchMedia('(prefers-reduced-motion: reduce)');
-  if(!bitmap&&!context)throw Error('Canvas unavailable');
+  const motion=win.matchMedia('(prefers-reduced-motion: reduce)');
+  let bitmap=null,context=null;
   let stopped=false,paused=motion.matches,inView=true,id=0,last=null,t=0,delay=200,busy=false,painted=false,refreshPending=false;
   function visible(){return !stopped&&!paused&&!doc.hidden&&inView;}
   function cancel(){if(id)win.clearTimeout(id);id=0;last=null;}
@@ -50,6 +54,13 @@ export function previewLoop({controller,canvas,button,viewport,doc,win,palette=(
     function finish(source){
       try{
         if(!stopped&&(!painted||visible()||force)){
+          // Allocate the surface on first delivery, not in the task that
+          // starts the worker. A cancelled preview needs no context at all.
+          if(!painted){
+            if(controller.offthread)bitmap=canvas.getContext('bitmaprenderer');
+            if(!bitmap)context=canvas.getContext('2d');
+            if(!bitmap&&!context)throw Error('Canvas unavailable');
+          }
           if(bitmap)bitmap.transferFromImageBitmap(source);
           else{context.imageSmoothingEnabled=false;context.drawImage(source,0,0,canvas.width,canvas.height);}
           if(!painted){painted=true;onFrame();}

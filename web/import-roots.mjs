@@ -172,7 +172,7 @@ export class ImportRoots{
     }
     return file(this.tree,local(dir,sub||(typeof pkg.main==='string'?pkg.main:'index')));
   }
-  goDir(p,ref,nominate){
+  goDir(p,ref,nominate,planHints=false){
     if(!/^[\w.+~-]+(?:\/[\w.+~-]+)*$/.test(ref)||ref.split('/').some(s=>s==='.'||s==='..'))return null;
     const modPath=nearest(this.tree,dirname(p),['go.mod']),mod=this.go.get(modPath);
     if(!mod?.module){if(modPath&&!this.go.has(modPath))nominate?.(modPath);return null}
@@ -182,7 +182,14 @@ export class ImportRoots{
       if(d===null||!(ref===key||ref.startsWith(key+'/')))return;
       const f=local(d,'go.mod');
       if(!this.tree.has(f))return;
-      if(!this.go.has(f)){nominate?.(f);return}
+      if(!this.go.has(f)){
+        nominate?.(f);
+        // A literal local replacement in the verified parent manifest and
+        // a pinned child tree can guide *reads*. It is never evidence of
+        // an edge: final resolution still requires the child's declaration.
+        if(planHints)offer(key,d);
+        return;
+      }
       if(this.go.get(f)?.module===key)offer(key,d);
     };
     const inWork=work&&work.use.map(s=>local(dirname(workPath),s)).includes(root);

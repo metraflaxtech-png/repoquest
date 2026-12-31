@@ -347,7 +347,7 @@ function* goSelectors(code){
     if(before<0||code[before]!=='.')yield m;
   }
 }
-function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nominate=null){
+function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nominate=null,goPlanHints=false){
   const d=directory(p),hits=new Set();
   if(lang==='JavaScript'||lang==='TypeScript'){
     for(const [ref,kind] of literalJS(facts)){
@@ -371,7 +371,7 @@ function resolvedImports(p,lang,facts,paths,dirs,packages,roots,goDefs=null,nomi
     }else if(lang==='Go'){
       if(/^\s*import\s*\(/.test(bare))goBlock=true;
       if(goBlock||/^\s*import(?:\s|$)/.test(bare))for(const m of line.matchAll(/["`]([^"`]+)["`]/g)){
-        const dir=roots.goDir(p,m[1],nominate);if(dir===null)continue;
+        const dir=roots.goDir(p,m[1],nominate,goPlanHints&&!goDefs&&Boolean(nominate));if(dir===null)continue;
         const prefix=line.slice(0,m.index).trim().replace(/^import(?:\s*\()?\s*/,'').trim();
         if(goDefs){
           const decl=goDefs.get(dir);if(!decl||decl.names.size!==1)continue;

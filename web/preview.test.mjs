@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {previewLoop,workerTour} from './preview.mjs';
+import {afterPaint,previewLoop,workerTour} from './preview.mjs';
 function setup(reduced=false,frameCost=0){
   const bus=(props={})=>{const events=new Map();return Object.assign(props,{
     addEventListener(type,fn){if(!events.has(type))events.set(type,new Set());events.get(type).add(fn)},
@@ -71,5 +71,39 @@ test('worker bitmaps are transferred directly and closed; unsupported contexts k
     const stop=previewLoop({canvas,controller,button:{...hub},viewport:{},doc:{...hub},win});
     stop();
     assert.deepEqual(calls,supported?['bitmaprenderer','transfer','close','end']:['bitmaprenderer','2d','draw','close','end']);
+  }
+});
+
+test('postcard startup yields the paint, and a route change cancels either pending step',()=>{
+  for(const cancelAt of ['frame','task','never']){
+    let frame=null,task=null,starts=0;
+    const win={
+      requestAnimationFrame(fn){frame=fn;return 8},cancelAnimationFrame(id){assert.equal(id,8);frame=null},
+      setTimeout(fn,ms){assert.equal(ms,0);task=fn;return 12},clearTimeout(id){assert.equal(id,12);task=null},
+    };
+    const stop=afterPaint(win,()=>starts++);
+    assert.equal(starts,0);assert.equal(task,null);
+    if(cancelAt==='frame')stop();
+    frame?.();
+    assert.equal(starts,0,'rendering must not start inside the paint callback');
+    if(cancelAt==='task')stop();
+    task?.();
+    assert.equal(starts,cancelAt==='never'?1:0);
+  }
+});
+
+test('the worker opens the canvas context only once a live frame is ready',async()=>{
+  for(const cancel of [true,false]){
+    const calls=[],source={close(){calls.push('close')}};
+    let deliver;
+    const hub={addEventListener(){},removeEventListener(){},setAttribute(){}};
+    const win={matchMedia:()=>({...hub,matches:true}),performance:{now:()=>0}};
+    const controller={offthread:true,seekTour:()=>new Promise(resolve=>{deliver=resolve}),endTour(){calls.push('end')}};
+    const canvas={getContext(kind){calls.push(kind);return {transferFromImageBitmap(){calls.push('transfer')}}}};
+    const stop=previewLoop({canvas,controller,button:{...hub},viewport:{},doc:{...hub},win});
+    assert.deepEqual(calls,[]);
+    if(cancel)stop();
+    deliver(source);await Promise.resolve();stop();
+    assert.deepEqual(calls,cancel?['end','close']:['bitmaprenderer','transfer','close','end']);
   }
 });

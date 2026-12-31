@@ -161,12 +161,115 @@ function directoryRole(area,name){
   if(area==='.'||sourceRoots.has(root)||root===name||systems.has(root))return 1;
   return ancillary.has(root)?3:2;
 }
-export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,sizeOf=()=>0){
+// The tree gives sizes and module boundaries, not edges. Prefer coherent
+// starting points within an area while the first responses are in flight.
+function sourceRanks(rows,{sizeOf,kernel,roots,tree,name,capacity}){
+  const workspace=roots.has('compiler')&&roots.has('library'),packageRoot=tree.has(name+'/__init__.py');
+  if(!kernel&&!workspace&&!packageRoot)return;
+  const children=new Map(),branches=new Map();
+  if(workspace){
+    // Both foo.rs and foo/mod.rs are children of the same Rust module.
+    for(const {path,lang,tier} of rows){
+      if(lang!=='Rust'||tier)continue;
+      const dir=directory(path.endsWith('/mod.rs')?directory(path):path);
+      children.set(dir,(children.get(dir)||0)+1);
+    }
+    for(const [dir,n] of children){
+      const parent=directory(dir);
+      branches.set(parent,Math.max(branches.get(parent)||0,n));
+    }
+  }
+  for(const r of rows){
+    const size=sizeOf(r.path),file=r.path.slice(r.path.lastIndexOf('/')+1),depth=r.folders.length-1;
+    if(packageRoot&&r.lang==='Python'){
+      // Empty package markers are poor seeds. A real initializer can still
+      // be an excellent entry, and observed imports always get a vote.
+      const entry=file==='__init__.py'||file==='__main__.py';
+      r.seed=size?3*Math.log2(1+Math.min(size,65536)/1024)-2*depth+(entry?2:0):-20;
+    }else if(kernel&&r.lang==='C'){
+      // Prefer concise subsystem names and complete translation units near
+      // 16 KiB. Leave room for the headers shared by several implementations.
+      const stem=file.slice(0,-2),cost=Math.abs(Math.log2(Math.max(1024,size)/16384));
+      if(file.endsWith('.c'))r.seed=(r.seed>0&&size<=65536?4:0)+10-cost-Math.min(stem.length,12)/2-depth;
+      else if(r.area==='include')r.seed=(depth<=1&&roots.has(stem)&&size<=32768?8:0)-stem.length-cost-depth;
+      else {r.seed=-5;r.localHeader=true;}
+    }else if(workspace&&r.lang==='Rust'&&depth){
+      const dir=directory(r.path),entry=file==='lib.rs',module=entry||file==='mod.rs'?dir:r.path.slice(0,-3);
+      const root=r.path.split('/',2).join('/')+'/src';
+      const cost=Math.abs(Math.log2(Math.max(1024,size)/16384));
+      const hub=/^(?:context|interface|common|base|entry|types?|index|builder|parser|utils?)\.rs$/.test(file);
+      // Look for crates with both a broad public surface and a nontrivial
+      // implementation branch. A flat list of unrelated leaves is weaker.
+      const width=Math.min(children.get(root)||0,Math.ceil(capacity/4));
+      const breadth=Math.log2(1+width)+Math.log2(1+(branches.get(root)||0));
+      r.seed=6*breadth+Math.log2(1+(children.get(module)||0))+(entry&&dir===root?6:0)+
+        (hub?3:0)+(size>=1024&&size<=56*1024?4:0)-cost-depth*1.5;
+      r.rust=true;r.expensive=size>64*1024;
+    }
+  }
+}
+function surveyPriority(r){
+  // Avoid letting the fastest single response spend the rest of the budget
+  // on one huge module or private header. Independent votes still accumulate.
+  if(r.rust)return r.seed+6*Math.max(0,Math.min(128,r.votes)-(r.expensive?2:0));
+  return r.localHeader&&r.votes===1?0:Math.min(r.votes,128);
+}
+
+// Workspace shells tend to export just one file; start with the actual
+// application, rendering and service modules, then follow verified imports.
+function scriptRank(parts,file,area,name,size,layered){
+  const stem=file.replace(/\.[^.]+$/,'');
+  const leaf=parts.at(-1),local=area.split('/').at(-1);
+  if(layered){
+    const role=/(?:^|[.-])(?:main|app)$|(?:processmain|services|cli|server)$/.test(stem)?9:
+      /(?:actions|controller|workbench|commands|service|extensions|manager)$/.test(stem)?5:0;
+    return role + Math.min(5,Math.floor(Math.log2(size/1024+1))) +
+      (/^(?:common|node|browser|electron-main)$/.test(leaf)?2:0) - Math.max(0,parts.length-4)*2 -
+      (size<6000?4:0) - (size>64*1024?2:0);
+  }
+  const entryPoint=/(?:^|[.-])(?:main|index|app|client|server|router|render)$/.test(stem)||stem===local||stem===name;
+  return (entryPoint?3:0)+Math.min(7,Math.floor(Math.log2(size/512+1)))+(parts.includes('src')?2:0)-
+    (size<2500?4:0)-Math.max(0,parts.length-5)-(size>512*1024?4:0);
+}
+
+// A staged module belongs to the workspace mirror, not a separate district
+// for quota purposes. Other implementation roots can have many independent
+// packages or commands.
+const surveyArea=area=>area.startsWith('staging/')?'staging':area;
+function balancedGoSample(order,records,verified,strict){
+  // A family that fit when requests started can exceed its share if another
+  // request expired. Recompute the largest feasible quarter from real text,
+  // keeping each group's planned order rather than network arrival order.
+  const groups=new Map();
+  for(const {path,area} of order)if(verified.has(path)){
+    const key=surveyArea(area);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(path);
+  }
+  // Sparse workspaces may have just one command and one library. Their
+  // ordinary areas are soft targets, but the mirror is still one quarter.
+  const many=strict&&[...groups.keys()].filter(a=>a!=='.').length>=4;
+  const lists=many?[...groups.values()]:[groups.get('staging')??[]];
+  let limit=Math.floor(verified.size/4);
+  if(lists.every(g=>g.length<=limit))return records;
+  const free=verified.size-lists.reduce((n,g)=>n+g.length,0);
+  while(limit&&lists.reduce((n,g)=>n+Math.min(limit,g.length),free)<limit*4)limit--;
+  const sample=new Map(records);
+  for(const g of lists)for(const p of g.slice(limit))sample.delete(p);
+  return sample;
+}
+export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,sizeOf=()=>0,layout=null,goPlanHints=false){
   const name=repo.toLowerCase().replace(/\.(?:js|ts|rs|py|go)$/,'');
   const tree=new Set(paths),rows=[],areas=new Map(),counts=new Map(),dirs=new Map(),imports=new ImportRoots(tree),hints=new Map(),byPath=new Map();
   function inc(map,key,delta){map.set(key,(map.get(key)||0)+delta)}
   function append(map,key,path){if(!map.has(key))map.set(key,[]);map.get(key).push(path)}
   const roots=new Set([...tree].map(p=>p.split('/',1)[0])),kernel=roots.has('kernel')&&roots.has('mm');
+  const layered=roots.has('src')&&[...tree].some(p=>/^src\/vs\/[^/]+\/.*\.[cm]?[jt]sx?$/.test(p));
+  // A web client inside a Go or Python project doesn't own the survey.
+  const scripts=!tree.has('go.mod')&&!tree.has('pyproject.toml')&&!tree.has('setup.py')&&
+    (layered||roots.has('packages')&&tree.has('package.json')&&
+      [...tree].some(p=>/^packages\/.*\.[cm]?[jt]sx?$/.test(p)));
+  const stagedGo=tree.has('go.mod')&&(roots.has('pkg')&&roots.has('cmd')&&roots.has('staging')||layout?.has('staging')&&layout.has('cmd')&&layout.has('pkg'));
   const roles=new Map();
   for(const path of tree){
     const parts=path.toLowerCase().split('/'),file=parts.pop(),lang=eligible(path);
@@ -191,12 +294,38 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,size
     const defs=lang==='Go'&&/^(?:types|interface|register|constants|features|config)\.go$/.test(file)?2:0;
     const moduleStub=file==='go.mod'&&path!=='go.mod'&&!tree.has('go.mod');
     const r={weight,defs,path,lang,tier:moduleStub?3:tier,area,role,folders,seed:seedRank(parts,file,area,name)+gather,depth:parts.length,votes:0,chosen:false};
+    if(scripts){
+      const size=sizeOf(path),js=lang==='JavaScript'||lang==='TypeScript';
+      const app=parts[1]===name&&parts[2]==='src'&&
+        ['server','shared','lib','client','core','app','cli','pages'].includes(parts[3]);
+      r.primary=layered?area.startsWith('src/vs/'):parts[0]==='packages'&&
+        (role===0||app||/(?:^|[-_])(?:bindings|renderer)$/.test(parts[1]));
+      r.seed=js?scriptRank(parts,file,area,name,size,layered):r.seed-12;
+      r.hub=r.primary&&r.seed>=(layered?14:12);
+      r.large=size>48*1024;
+    }
+    if(stagedGo&&lang==='Go'){
+      // Substantial command implementations usually reveal more local
+      // imports than the small main wrappers that call them.
+      if(parts[0]!=='staging')r.seed+=2*weight+(/^(?:server|controller|manager|instance|core|validation)$/.test(basename)?5:0);
+      r.defs+=Math.min(3,weight)-(sizeOf(path)>64*1024?2:0);
+      if(basename===parts.at(-1)||basename+'s'===parts.at(-1))r.defs+=2;
+      if(/(?:^fake_|_(?:unsupported|linux|windows|fake)$)/.test(basename))r.defs-=5;
+    }
     if(tier===0)inc(areas,area,1);
     rows.push(r);byPath.set(path,r);
     if(lang==='Go')append(dirs,directory(path),path);
     const java=/(?:^|\/)src\/main\/java\/(.+)\.java$/.exec(path);
     if(java)append(hints,'Java:'+java[1].replace(/\//g,'.'),path);
   }
+  sourceRanks(rows,{sizeOf,kernel,roots,tree,name,capacity});
+  // Count available slots, not directory names. Three large areas plus
+  // go.mod or a tiny fourth package cannot support four whole quarters.
+  const spread=stagedGo&&roots.has('staging'),order=spread?[]:null;
+  const slots=new Map(),quarter=Math.floor(capacity/4);
+  if(spread)for(const [area,n] of areas)if(area!=='.')inc(slots,surveyArea(area),n);
+  // The root module uses one slot, not a whole additional district.
+  let strict=spread&&[...slots.values()].reduce((sum,n)=>sum+Math.min(quarter,n),1)>=capacity;
   const connected=roots.has('packages')||tree.has('go.mod')&&roots.has('pkg');
   const majors=[...areas].sort(([a,x],[b,y])=>directoryRole(a,name)-directoryRole(b,name)||
     Math.min(y,100)-Math.min(x,100)||compare(a,b)).slice(0,Math.max(4,Math.min(16,Math.floor(capacity/4)))).map(([k])=>k);
@@ -217,19 +346,44 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,size
     const bucket=buckets.get(row.area);row.index=bucket.rows.length;bucket.rows.push(row);
   }
   function better(a,b){if(!b)return true;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false}
+  function stagedRank(r,first,n){
+    // A Go package import may nominate several files. Prefer likely
+    // declarations over platform shims; repeated votes eventually saturate.
+    const interest=r.votes?2*Math.min(r.votes,5)+r.defs:0;
+    const excess=Math.max(0,n+1-Math.ceil((picked+1)/4));
+    return [r.tier,r.path==='go.mod'?0:r.metadata?1:2,first?0:1,
+      excess,-interest,-r.votes,n,r.role,-r.seed,-r.weight,r.depth,r.index];
+  }
   function choose(){
     let winner=null,wRank=null;
     const quota=Math.max(2,Math.ceil((picked+1)/4));
     for(const [area,bucket] of buckets){
       const n=counts.get(area)||0,m=major.has(area),family=area.split('/')[0];
+      const occupied=family==='staging'?(familyCounts.get(family)||0):n;
+      if((strict||spread&&family==='staging')&&occupied>=Math.ceil((picked+1)/4))continue;
       const familyPressure=useFamilies&&families.has(family)?Math.max(0,(familyCounts.get(family)||0)-quota+1):0;
       function consider(r){
         if(r.chosen||r.metadata&&metaRead>=8||wRank&&r.tier>wRank[0])return null;
         if(!fits(r.path)){r.chosen=true;return null;}
+        if(scripts){
+          // Target a fifth rather than a quarter: leave headroom for a late
+          // or missing response. Don't let votes bypass the area limit.
+          // A few substantial boot modules can nominate many shared targets.
+          // Avoid spending a whole wave on large, unreferenced siblings.
+          const defer=r.large&&(!r.votes&&n>0||picked>=capacity/2&&r.votes<3||picked>=capacity*3/4);
+          const rank=[r.tier,Math.max(0,n-Math.floor(capacity/5)+1),r.metadata?0:1,
+            m&&r.primary&&n===0?0:1,r.hub&&n<5?0:1,defer?1:0,m&&!familyCounts.has(family)?0:1,
+            -Math.min(r.votes,128),m&&n===0?0:1,r.primary?0:1,-r.seed,n,r.role,r.depth,r.index];
+          if(better(rank,wRank)){winner=r;wRank=rank}
+          return Number(defer); // a smaller unvoted sibling may still win
+        }
         let nested=0;
         for(let i=1;i<r.folders.length;i++)nested+=Math.max(0,(counts.get(r.folders[i])||0)-quota+1);
-        const rank=!connected?[r.tier,r.path==='go.mod'?0:r.metadata?1:2,familyPressure,Math.max(0,n-quota+1),nested,
-          m&&n===0?0:1,m&&n<3?0:1,-Math.min(r.votes,128),m?0:1,n,r.role,-r.seed,r.depth,r.index]:[r.tier,r.path==='go.mod'?0:r.metadata?1:2,m&&n===0?0:1,
+        let rank;
+        if(stagedGo)rank=stagedRank(r,m&&n===0,n);
+        else if(!connected)rank=[r.tier,r.path==='go.mod'?0:r.metadata?1:2,familyPressure,Math.max(0,n-quota+1),nested,
+          m&&n===0?0:1,m&&n<3?0:1,-surveyPriority(r),m?0:1,n,r.role,-r.seed,r.depth,r.index];
+        else rank=[r.tier,r.path==='go.mod'?0:r.metadata?1:2,m&&n===0?0:1,
           connected&&r.votes>=2?(tree.has('go.mod')?0:-Math.min(8,r.votes)):1,familyPressure,Math.max(0,n-quota+1),nested,connected&&r.votes?0:1,m&&n<3?0:1,
           -Math.min(r.votes,128),r.votes?-r.defs:0,connected&&r.votes?-r.weight:0,m?0:1,n,r.role,-r.seed,-r.weight,r.depth,r.index];
         if(better(rank,wRank)){winner=r;wRank=rank}
@@ -249,9 +403,19 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,size
         if(consider(r)===0)break;
       }
     }
+    // A district that looked full in the tree can run out of readable
+    // entries under the byte budget. Relax only the ordinary-area quota.
+    if(!winner&&strict&&picked<capacity){
+      strict=false;
+      const fallback=choose();
+      // Byte exhaustion alone isn't evidence of a sparse layout.
+      if(fallback===null)strict=true;
+      return fallback;
+    }
     return winner?select(winner):null;
   }
   function select(row){
+    order?.push(row);
     if(row.metadata)metaRead++;picked++;inc(familyCounts,row.area.split('/')[0],1);row.chosen=true;for(const f of row.folders)inc(counts,f,1);
     return row.path;
   }
@@ -272,18 +436,19 @@ export function browserReadPlan(paths,repo,capacity,fits=()=>true,seed=null,size
         if(requests.get(p).size<2)return;
       }
       v.metadata=true;v.tier=0;v.votes=1;buckets.get(v.area).nominated.add(v);
-    });
+    },stagedGo&&goPlanHints);
     for(const p of hits){
       const v=byPath.get(p);if(!v||v===r||v.chosen||seen?.has(p))continue;
       v.votes++;seen?.add(p);buckets.get(v.area).nominated.add(v);
     }
   }
   return {
+    balance:spread?(records,verified)=>balancedGoSample(order,records,verified,strict):null,
     planBatch(n){const out=[];while(out.length<n){const p=choose();if(p===null)break;out.push(p)}return out},
     finishBatch(){},
     reject(path){picked--;const r=byPath.get(path);inc(familyCounts,r.area.split('/')[0],-1);for(const f of r.folders)inc(counts,f,-1)},
-    observeText(path,txt){
-      const r=byPath.get(path),facts=lex(txt,r.lang);
+    observeText(path,txt,priorFacts=null){
+      const r=byPath.get(path),facts=priorFacts??lex(txt,r.lang);
       if(imports.observe(path,facts.clean)){
         for(const [q,f] of sources)vote(q,byPath.get(q),f);
       }
