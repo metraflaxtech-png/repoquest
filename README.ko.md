@@ -206,7 +206,7 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 ![실제로 확인한 GitHub 공개 스타 수](media/star-history.svg)
 
-각 점은 확인 시점의 GitHub 공개 스타 수입니다. 설치 수나 이용자 수를 뜻하지 않습니다. [GitHub 스타 목록](https://github.com/metraflaxtech-png/repoquest/stargazers).
+각 점은 확인 시점의 GitHub 공개 스타 수입니다. 설치 수나 이용자 수를 뜻하지 않습니다. [GitHub에서 RepoQuest에 스타 주기](https://github.com/metraflaxtech-png/repoquest).
 
 </details>
 

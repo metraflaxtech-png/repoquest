@@ -1,11 +1,12 @@
-import {coverageNote,displayTarget,LIMIT_WARNING,parseRepo,randomRepository,sharedTarget} from './repository.mjs';
+import {displayTarget,parseRepo,randomRepository,scanReadout,sharedTarget} from './repository.mjs';
 import {scanPublicWorld} from './scan-client.mjs';
 import {readSessionToken,saveSessionToken} from './session-token.mjs';
 import featured from './runtime/hero.mjs';
 import {afterPaint,previewLoop,workerTour} from './preview.mjs';
 const $=id=>document.getElementById(id);
 const form=$('scan-form'),input=$('repository'),launch=$('launch'),theme=$('theme'),cancel=$('cancel');
-const session=$('play'),game=$('game'),status=$('status'),title=$('playing'),readout=$('readout');
+const session=$('play'),game=$('game'),status=$('status'),title=$('playing');
+const scanSummary=$('scan-summary'),scanDetails=$('scan-details'),scanFacts=$('scan-facts');
 const showcase=$('showcase'),enter=$('enter-preview');
 let job=null,controller=null,currentWorld=null,stopPreview=null,retryTarget=null,retryTimer=null,invalidInput=false;
 const progressBar=$('scan-progress'),tokenField=$('scan-token'),retryButton=$('retry-scan');
@@ -63,6 +64,13 @@ function offerRetry(value,target,retryAt){
 }
 retryButton.addEventListener('click',()=>{if(retryTarget&&!retryButton.disabled)openWorld(retryTarget.value,retryTarget.target);});
 
+function showReadout(world,options){
+  const {summary,details,warnings}=scanReadout(world,options);
+  scanSummary.textContent=summary;
+  scanDetails.open=false;
+  scanFacts.textContent=details;
+  return warnings;
+}
 function mount(world,palette,lore=null,scanNotesInHeader=false,deferInitialPaint=false){
   const host=document.createElement('div');
   // Build first. A failed replacement must not take away the player's world.
@@ -122,7 +130,7 @@ enter.addEventListener('click',async()=>{
     await gameRuntime();if(version!==previewVersion||job)return;
     const {world,lore}=featured;
     mount(world,theme.value,lore);title.textContent=world.repo.name;
-    readout.textContent='Prebuilt world · '+world.repo.commit.slice(0,8)+' · '+world.files.length+' mapped files.';
+    showReadout(world,{prebuilt:true});
     nameWorld(world.repo.github?.repository);showSession();
   }catch(error){if(version===previewVersion)status.textContent=error.message;}
   finally{if(version===previewVersion)enter.disabled=false;}
@@ -206,7 +214,7 @@ async function openWorld(value, target=null, picked=false){
           throw Error('The saved world did not match the gallery. Use Build world for a fresh scan.');
         await ensureRuntime();
         mount(saved.world,saved.theme,saved.lore);theme.value=saved.theme;title.textContent=info.name;
-        readout.textContent='Prebuilt world · '+info.commit.slice(0,8)+' · '+item.files+' mapped files. Build again below to scan the latest revision.';
+        showReadout(saved.world,{prebuilt:true,rebuild:true});
         if(picked){
           const url=new URL(location.origin+location.pathname);
           url.searchParams.set('repo',repository);history.replaceState(null,'',url);
@@ -256,9 +264,7 @@ async function openWorld(value, target=null, picked=false){
     // first render does not rasterize a hidden canvas and then resize it.
     try{mount(world,theme.value,null,true,true)}catch{throw Error('The game could not open this world. Try a prebuilt world or use the local CLI.')}
     title.textContent=world.repo.name;
-    readout.textContent=world.repo.commit.slice(0,8)+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+coverageNote(world.repo)+' No history in browser scans.';
-    const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==LIMIT_WARNING);
-    if(warnings.length)readout.textContent += ' '+warnings.join(' ');
+    const warnings=showReadout(world);
     setRoute(canonical,world.repo.commit,scope,target?.file);nameWorld(canonical);
     const limited=warnings.find(w=>w.startsWith('GitHub limited '));
     status.textContent=limited?'Partial world. '+limited:'World ready. Use the arrow keys or touch controls to walk.';enterShared(target);

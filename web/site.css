@@ -8,7 +8,11 @@
 .play-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .75rem}
 .play-head>div{min-width:0}.play #playing,#readout{overflow-wrap:anywhere}
 .play-actions{display:flex;align-items:center;white-space:nowrap}.play-actions button+button{margin-left:.45rem}
-#readout{grid-column:1/-1;margin:.15rem 0 0}
+#readout{grid-column:1/-1;margin:.15rem 0 0;min-width:0;line-height:24px}
+#scan-summary,#scan-facts{margin:0}
+#scan-details summary{cursor:pointer;color:var(--green);font-weight:650;width:fit-content;max-width:100%;min-height:24px;align-content:center}
+#scan-details summary:focus-visible{outline:3px solid #c27622;outline-offset:2px}
+#scan-facts{padding:.15rem 0 .1rem}
 @media(max-width:600px){
   .builder .input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
   .builder #repository{width:100%;font-size:1rem}

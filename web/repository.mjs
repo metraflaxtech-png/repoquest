@@ -80,6 +80,25 @@ export function coverageNote({scanned_files:n,total_files:m,truncated,tree_sampl
   return count+(n<m?' Binary or non-UTF-8 files were not mapped.':'');
 }
 
+// The scanner emits this note only for an earlier, separately confirmed
+// revision. The detailed warning is also kept in exports and offline worlds.
+const REVISION_FALLBACK='The default branch moved to ';
+export function earlierRevisionWarning(requested,confirmed){
+  return REVISION_FALLBACK+requested.slice(0,8)+
+    '. Showing the verified source index at '+confirmed.slice(0,8)+' instead. Shared links use this revision.';
+}
+export function scanReadout(world,{prebuilt=false,rebuild=false}={}){
+  const n=world.files.length,commit=world.repo.commit.slice(0,8);
+  const count=n+' mapped '+(n===1?'file.':'files.');
+  if(prebuilt)return {summary:count,details:'Prebuilt world · '+commit+'.'+
+    (rebuild?' Build again below to scan the latest revision.':''),warnings:[]};
+  const warnings=world.warnings.filter(w=>!world.repo.truncated||w!==LIMIT_WARNING);
+  const earlier=warnings.some(w=>w.startsWith(REVISION_FALLBACK));
+  const details=commit+' · '+world.regions.length+(world.regions.length===1?' region. ':' regions. ')+
+    coverageNote(world.repo)+' No history in browser scans.'+(warnings.length?' '+warnings.join(' '):'');
+  return {summary:count+(earlier?' Showing an earlier confirmed revision.':''),details,warnings};
+}
+
 export function randomRepository(current,random=Math.random){
   const entered=current.toLowerCase();
   // GitHub now returns react/react for the existing facebook/react picker.

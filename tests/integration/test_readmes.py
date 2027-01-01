@@ -438,10 +438,20 @@ class Readmes(unittest.TestCase):
         points = svg.findall(".//{http://www.w3.org/2000/svg}circle")
         self.assertEqual([(p.attrib["data-observed-at"], int(p.attrib["data-stars"])) for p in points],
                          [(r["observed_at"], r["stars"]) for r in rows])
+        repo = "https://github.com/metraflaxtech-png/repoquest"
+        labels = {
+            "README.md": "Star RepoQuest on GitHub",
+            "README.zh-TW.md": "在 GitHub 上給 RepoQuest 一顆星",
+            "README.zh-CN.md": "在 GitHub 上为 RepoQuest 加星标",
+            "README.ja.md": "GitHub で RepoQuest にスターを付ける",
+            "README.ko.md": "GitHub에서 RepoQuest에 스타 주기",
+        }
         for name in NAMES:
-            text = (ROOT / name).read_text("utf-8")
-            self.assertEqual(text.count("](media/star-history.svg)"), 1)
-            self.assertIn("](https://github.com/metraflaxtech-png/repoquest/stargazers)", text)
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text("utf-8")
+                self.assertEqual(text.count("](media/star-history.svg)"), 1)
+                self.assertEqual(text.count(f"[{labels[name]}]({repo})"), 1)
+                self.assertNotIn(f"{repo}/stargazers", text)
 
     def test_examples_and_links_in_all_languages(self):
         english = (ROOT / NAMES[0]).read_text("utf-8")
