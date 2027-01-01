@@ -206,7 +206,7 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 ![实际查得的 GitHub 公开星标数](media/star-history.svg)
 
-每个点都是一次实际查得的 GitHub 公开星标数，不代表安装量或使用人数。 [GitHub 星标用户](https://github.com/metraflaxtech-png/repoquest/stargazers).
+每个点都是一次实际查得的 GitHub 公开星标数，不代表安装量或使用人数。 [在 GitHub 上为 RepoQuest 加星标](https://github.com/metraflaxtech-png/repoquest).
 
 </details>
 

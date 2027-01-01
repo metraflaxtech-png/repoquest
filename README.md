@@ -206,7 +206,7 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 ![Observed public GitHub star counts](media/star-history.svg)
 
-Each point is a checked public GitHub count, not an install or usage metric. [GitHub stargazers](https://github.com/metraflaxtech-png/repoquest/stargazers).
+Each point is a checked public GitHub count, not an install or usage metric. [Star RepoQuest on GitHub](https://github.com/metraflaxtech-png/repoquest).
 
 </details>
 

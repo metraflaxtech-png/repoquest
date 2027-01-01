@@ -2,7 +2,7 @@
 import {browserReadPlan,browserDistricts,coreAreas,isSupportPath} from './rank.mjs';
 import {indexedSurvey,preloadSurvey,surveyPin} from './survey.mjs';
 import {lex} from './scan-facts.mjs';
-import {HEX,parseRepo,sharedTarget,validPath,validRef} from './repository.mjs';
+import {HEX,earlierRevisionWarning,parseRepo,sharedTarget,validPath,validRef} from './repository.mjs';
 export {parseRepo,sharedTarget};
 export {coverageNote} from './repository.mjs';
 const BASE='https://api.github.com/repos/';
@@ -832,8 +832,7 @@ export async function scanGitHub(input,{core,fetcher=globalThis.fetch,signal,pro
         world.repo.github={repository:meta.full_name,kind:'scan'};
         if(mix.length)world.repo.extension_bytes=mix;
       }
-      if(sourceCommit!==sha)world.warnings.push('The default branch moved to '+sha.slice(0,8)+
-        '. Showing the verified source index at '+sourceCommit.slice(0,8)+' instead. Shared links use this revision.');
+      if(sourceCommit!==sha)world.warnings.push(earlierRevisionWarning(sha,sourceCommit));
       if(large&&world.files.length>=(interim?8:16))world.regions=browserDistricts(world.files,meta.name,plan.areaOf);
       if(world.files.some(f=>indexedFacts.has(f.path)&&!treeOnly.has(f.path)))
         world.warnings.push('Some import and line counts use indexed source facts at this exact revision. Symbols and descriptions may be incomplete.');

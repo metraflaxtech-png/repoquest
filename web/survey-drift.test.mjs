@@ -5,6 +5,7 @@ import test from 'node:test';
 import * as core from './scan.mjs';
 import { scanGitHub, clearWorldCache, LIMITS } from './github.mjs';
 import { browserReadPlan } from './rank.mjs';
+import { scanReadout } from './repository.mjs';
 import { decodeSurvey, surveyProof } from './survey.mjs';
 import { surveys } from './surveys/manifest.mjs';
 
@@ -60,6 +61,10 @@ test('a moved upstream commit retains all 80 files and at least 80% of indexed l
     assert.equal(world.files.length,80);
     assert.equal(world.warnings.some(w=>w.includes(pin.commit.slice(0,8))&&w.includes(live.sha.slice(0,8))),
       expected!==head);
+    const readout=scanReadout(world);
+    assert.equal(readout.summary,'80 mapped files.'+(expected!==head?' Showing an earlier confirmed revision.':''));
+    assert.ok(readout.details.startsWith(expected.sha.slice(0,8)));
+    assert.ok(readout.details.includes('No history in browser scans.'));
     return world;
   };
   const original=await run(indexed,null,indexed);

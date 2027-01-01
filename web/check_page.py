@@ -182,9 +182,25 @@ def verify(site, executable=None, screenshots=None):
                 assert page.locator('#playing').inner_text() == 'fixture'
                 assert hints.evaluate_all("els=>els.map(e=>[e.href,e.crossOrigin])") == [
                     ['https://api.github.com/', 'anonymous'], ['https://raw.githubusercontent.com/', 'anonymous']]
-                assert 'Showing 2 of 2 eligible files.' in page.locator('#readout').inner_text()
+                assert page.locator('#scan-summary').inner_text() == '2 mapped files.'
                 assert page.locator('#game .rq-scene').evaluate('e => e === document.activeElement')
-                assert 'No history' in page.locator('#readout').inner_text()
+                disclosure = page.locator('#scan-details')
+                facts = page.locator('#scan-facts')
+                assert not disclosure.evaluate('e => e.open')
+                assert not facts.is_visible()
+                assert 'No history' not in page.locator('#readout').inner_text()
+                # Keyboard navigation reaches the native disclosure after the
+                # world controls, and Enter and Space both toggle it.
+                page.locator('#close').focus()
+                page.keyboard.press('Tab')
+                summary = disclosure.locator('summary')
+                assert summary.evaluate('e => e === document.activeElement')
+                page.keyboard.press('Enter')
+                assert disclosure.evaluate('e => e.open') and facts.is_visible()
+                assert 'Showing 2 of 2 eligible files.' in facts.inner_text()
+                assert 'No history' in facts.inner_text()
+                page.keyboard.press('Space')
+                assert not disclosure.evaluate('e => e.open') and not facts.is_visible()
                 assert not page.locator('#game .rq-scan').count()
                 # Drive the actual built game after pasting a fixture repository.
                 # The minimap contains a player mark but no animated scenery, so
@@ -209,7 +225,12 @@ def verify(site, executable=None, screenshots=None):
                 assert 'XP' in page.locator('#game .rq-score').inner_text()
                 page.get_by_role('button', name='Back to file', exact=True).click()
                 # A report with several warnings must not bump either action below it.
-                page.locator('#readout').evaluate("(e)=>e.append(' '+('A long scan notice. '.repeat(20)))")
+                collapsed = page.locator('#readout').bounding_box()
+                facts.evaluate("(e)=>e.append(' '+('A long scan notice. '.repeat(20)))")
+                assert page.locator('#readout').bounding_box() == collapsed
+                summary.click()
+                assert facts.is_visible()
+                no_overflow()
                 header = page.locator('#readout').bounding_box()
                 for button in ('#download', '#close'):
                     b = page.locator(button).bounding_box()
@@ -279,3 +300,5 @@ if __name__ == '__main__':
     verify_live_tour(args.site, args.browser)
     from check_shelf_loading import verify as verify_shelf_loading
     verify_shelf_loading(args.site, args.browser)
+    from check_scan_details import verify as verify_scan_details
+    verify_scan_details(args.site, args.browser)

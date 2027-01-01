@@ -250,7 +250,8 @@ def capture(site, frames, click_checkout, browser_path=None):
             # This is a real browser scan, replayed from pinned local Git
             # objects. Verify the actual export rather than assuming the local
             # CLI's gallery facts exactly equal a browser scan.
-            readout = page.locator('#readout').inner_text()
+            # The pinned revision lives in the collapsed Scan details.
+            readout = page.locator('#readout').text_content()
             if row['commit'][:8] not in readout or 'Prebuilt' in readout or not pinned.requests:
                 raise ValueError('expected a scanned world at the pinned fixture revision')
             with page.expect_download() as pending:

@@ -206,7 +206,7 @@ python3 cli/repoquest ../my-project -o ../atlas.html --card ../atlas.png --gif .
 
 ![確認した GitHub の公開スター数](media/star-history.svg)
 
-各点は確認時点の GitHub の公開スター数です。インストール数や利用者数を表すものではありません。 [GitHub のスター一覧](https://github.com/metraflaxtech-png/repoquest/stargazers).
+各点は確認時点の GitHub の公開スター数です。インストール数や利用者数を表すものではありません。 [GitHub で RepoQuest にスターを付ける](https://github.com/metraflaxtech-png/repoquest).
 
 </details>
 
